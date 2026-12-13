@@ -210,7 +210,7 @@ socketio = SocketIO(
     engineio_logger=False
 )
 conexoes_mapa = {}
-url_do_jogo = "https://eldora-rpg.modappmania.workers.dev"
+url_do_jogo = os.getenv("ELDORA_URL_JOGO", "https://eldora-rpg.modappmania.workers.dev")
 
 db = client["eldora_bot"]
 chat_collection = db["chat_historico"]

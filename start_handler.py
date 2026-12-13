@@ -1,3 +1,4 @@
+import os
 import logging
 import re
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
@@ -10,7 +11,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     # ⚠️ ATENÇÃO: Atualize este link com o seu Cloudflare atual! (precisa ter https://)
-    url_do_jogo = "https://eldora-rpg.modappmania.workers.dev"
+    url_do_jogo = os.getenv("ELDORA_URL_JOGO", "https://eldora-rpg.modappmania.workers.dev")
 
     payload = context.args[0] if context.args else ""
     handoff_match = re.fullmatch(r"eldora_([A-Za-z0-9_-]{43})", payload)
@@ -49,7 +50,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [
             InlineKeyboardButton(
                 "🌐 JOGAR NA WEB",
-                url="https://eldora-rpg.modappmania.workers.dev"
+                url=url_do_jogo
             ),
             InlineKeyboardButton(
                 "👥 COMUNIDADE",
