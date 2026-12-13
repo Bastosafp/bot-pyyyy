@@ -1,0 +1,240 @@
+/* Tela de entrada com visual de RPG: só aparência. Não muda IDs nem a lógica do login. */
+
+body {
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    background:
+        radial-gradient(ellipse at 50% -10%, rgba(230, 197, 116, .18), transparent 55%),
+        linear-gradient(180deg, rgba(5, 6, 13, .30), rgba(5, 6, 13, .82) 65%, #05060d),
+        url('https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/loguin/fundo_login.jpg') center / cover no-repeat fixed;
+    background-color: #05060d;
+}
+
+.portal-main-container {
+    max-width: 400px;
+}
+
+/* Brasão com brilho */
+.logo-eldora {
+    width: 136px;
+    height: 136px;
+    margin-bottom: 6px;
+    filter: drop-shadow(0 0 18px rgba(230, 197, 116, .45)) drop-shadow(0 6px 10px rgba(0, 0, 0, .7));
+}
+
+/* Painel com moldura dupla dourada e cantos ornamentados */
+.portal-main-container .login-box {
+    position: relative;
+    padding: 30px 22px 26px;
+    border: 1px solid #c9a55a;
+    border-radius: 18px;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(230, 197, 116, .10), transparent 60%),
+        linear-gradient(170deg, rgba(24, 20, 40, .97), rgba(9, 13, 26, .98));
+    box-shadow:
+        0 0 0 4px rgba(9, 11, 22, .95),
+        0 0 0 5px rgba(201, 165, 90, .55),
+        0 26px 60px rgba(0, 0, 0, .75),
+        inset 0 1px 0 rgba(255, 228, 160, .22);
+}
+
+.portal-main-container .login-box::before,
+.portal-main-container .login-box::after {
+    content: "";
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border: 2px solid #e6c574;
+    pointer-events: none;
+    opacity: .9;
+}
+
+.portal-main-container .login-box::before {
+    top: 9px;
+    left: 9px;
+    border-right: 0;
+    border-bottom: 0;
+    border-top-left-radius: 10px;
+}
+
+.portal-main-container .login-box::after {
+    bottom: 9px;
+    right: 9px;
+    border-left: 0;
+    border-top: 0;
+    border-bottom-right-radius: 10px;
+}
+
+/* Título em dourado com filete embaixo */
+.login-box #titulo-caixa {
+    font-family: 'Cinzel', serif;
+    font-size: 1.5em !important;
+    font-weight: 900 !important;
+    letter-spacing: .08em;
+    text-align: center;
+    line-height: 1.15;
+    margin: 2px 0 18px !important;
+    color: #e6c574 !important;
+    text-shadow: 0 0 14px rgba(230, 197, 116, .35), 0 2px 0 #3b2a0c;
+}
+
+.login-box #titulo-caixa::after {
+    content: "";
+    display: block;
+    width: 72%;
+    height: 1px;
+    margin: 12px auto 0;
+    background: linear-gradient(90deg, transparent, #e6c574, transparent);
+}
+
+/* Abas Entrar / Criar conta */
+.login-box .portal-entry-tabs button {
+    font-family: 'Cinzel', serif;
+    font-weight: 700;
+    letter-spacing: .04em;
+    border: 1px solid #4a3e24;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #1a1d2e, #10131f);
+    color: #cdbf9c;
+}
+
+.login-box .portal-entry-tabs button[aria-pressed="true"] {
+    border-color: #e6c574;
+    background: linear-gradient(180deg, rgba(230, 197, 116, .22), rgba(230, 197, 116, .08));
+    color: #ffe9b0;
+    box-shadow: inset 0 0 0 1px rgba(255, 233, 176, .15), 0 0 12px rgba(230, 197, 116, .18);
+}
+
+/* Divisória com ornamento */
+.login-box .portal-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #c8b893;
+    font-family: Georgia, serif;
+    font-style: italic;
+}
+
+.login-box .portal-divider::before,
+.login-box .portal-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(230, 197, 116, .6));
+}
+
+.login-box .portal-divider::after {
+    background: linear-gradient(90deg, rgba(230, 197, 116, .6), transparent);
+}
+
+/* Campos */
+.login-box .input-container label {
+    font-family: 'Cinzel', serif;
+    color: #e6c574;
+    letter-spacing: .12em;
+    font-size: .68em;
+}
+
+.login-box .input-container input,
+.login-box .input-container select {
+    border: 1px solid #54462a;
+    border-radius: 10px;
+    background: #0a0f1d;
+    color: #f3e3b5;
+    font-family: Georgia, serif;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, .6);
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.login-box .input-container input:focus,
+.login-box .input-container select:focus {
+    outline: none;
+    border-color: #e6c574;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, .6), 0 0 0 3px rgba(230, 197, 116, .2);
+}
+
+/* Botão principal dourado com relevo */
+.login-box .btn-new {
+    border: 1px solid #fff1c4;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #f8e3a4 0%, #d4af37 55%, #a87a2c 100%);
+    color: #2a1a02;
+    font-family: 'Cinzel', serif;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    box-shadow: 0 5px 0 #6b4a14, 0 10px 22px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .5);
+    transition: transform .08s ease, box-shadow .08s ease, filter .2s ease;
+}
+
+.login-box .btn-new:hover {
+    filter: brightness(1.06);
+}
+
+.login-box .btn-new:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #6b4a14, 0 6px 14px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .4);
+}
+
+/* Botões de conta (Google/Telegram) mantêm o estilo próprio deles */
+#portal-identidade .btn-new {
+    box-shadow: none;
+    letter-spacing: normal;
+    text-transform: none;
+    font-family: Arial, sans-serif;
+}
+
+/* Botões de texto: mostrar senha, entrar com Google/Telegram */
+.login-box button.portal-back {
+    background: none;
+    border: 0;
+    color: #d9c48f;
+    font-family: Georgia, serif;
+    font-style: italic;
+    text-decoration: underline;
+    text-decoration-color: rgba(230, 197, 116, .45);
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.login-box button.portal-back:hover {
+    color: #ffe9b0;
+}
+
+/* Música: pílula discreta sob o brasão */
+#portal-sound {
+    padding: 5px 14px;
+    border: 1px solid rgba(230, 197, 116, .45);
+    border-radius: 999px;
+    background: rgba(9, 11, 22, .6);
+    color: #e6d3a1;
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    letter-spacing: .06em;
+    cursor: pointer;
+}
+
+/* Botão de baixar o APK no fim da página */
+.apk-download-fim {
+    box-sizing: border-box;
+    max-width: 400px;
+    margin: 0 auto;
+}
+
+.apk-download-fim .apk-download-botao {
+    box-sizing: border-box;
+    max-width: 100%;
+    box-shadow: 0 5px 0 #6b4a14, 0 10px 22px rgba(0, 0, 0, .55);
+    font-family: 'Cinzel', serif;
+    letter-spacing: .04em;
+    line-height: 1.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-box .btn-new,
+    .login-box .input-container input,
+    .login-box .input-container select {
+        transition: none;
+    }
+}
