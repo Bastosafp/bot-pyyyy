@@ -1,0 +1,3 @@
+Site oficial do Mundo de Eldora, servido pelo nginx da Oracle em /site/ (pasta /var/www/eldora-site).
+O APK fica em /var/www/eldora-site/downloads e não vai para o git.
+Os dados ao vivo da Central usam as rotas /api do próprio jogo.
