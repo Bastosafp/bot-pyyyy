@@ -2503,6 +2503,7 @@ SKILL_DATA = {
     },
     "samurai_active_parry_and_riposte": {
         "display_name": "Aparar e Ripostar", "type": "active", 
+        "anim_effect": "samurai_aparar_ripostar",
         "description": "Assume uma postura que, se atacado, anula o dano e contra-ataca.", 
         "allowed_classes": ["samurai"],
         "rarity_effects": {
@@ -2526,6 +2527,7 @@ SKILL_DATA = {
     },
     "samurai_active_banner_of_command": {
         "display_name": "Estandarte de Comando",
+        "anim_effect": "samurai_estandarte_comando",
         "type": "support",  # <--- IMPORTANTE: Define que vai para o party_engine
         "description": "Ergue um estandarte que inspira e protege os aliados.",
         "allowed_classes": ["samurai"],
@@ -2878,6 +2880,7 @@ SKILL_DATA = {
     },
     "samurai_sombra_demoniaca": {
         "display_name": "𝐒𝐨𝐦𝐛𝐫𝐚 𝐃𝐞𝐦𝐨𝐧𝐢́𝐚𝐜𝐚",
+        "anim_effect": "samurai_sombra_demoniaca",
         "description": "Ataca duas vezes com 100% de chance de acerto crítico.",
         "type": "active", 
         "allowed_classes": ["samurai"],

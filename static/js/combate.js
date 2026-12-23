@@ -3924,13 +3924,17 @@ window.abrirMenuMagias = function() {
 // ==========================================
 // Folhas de efeito das habilidades: static-img/assets/efeitos/<anim_effect>.png, grade 3x4 de quadros 128 px.
 // opcoes.semFallback: se a folha não existir, não desenha o corte genérico (quem chamou mostra o efeito do elemento).
+const EFEITOS_LOCAIS = new Set(['samurai_aparar_ripostar', 'samurai_estandarte_comando', 'samurai_sombra_demoniaca']);
 window.animarMagiaSpriteGrid = function(alvoId, nomeEfeito, opcoes = {}) {
     return new Promise(resolve => {
         const alvo = document.getElementById(alvoId);
         if (!alvo) { resolve(false); return; }
         const combate = window.dadosCombateAtual;
         if (!nomeEfeito || nomeEfeito === 'efeito_impacto_padrao') nomeEfeito = 'corte_perfurante';
-        const urlImagem = `https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/${nomeEfeito}.png`;
+        // Efeitos novos ficam no próprio servidor; os antigos seguem no static-img.
+        const urlImagem = EFEITOS_LOCAIS.has(nomeEfeito)
+            ? `/static/efeitos/${nomeEfeito}.png?v=1`
+            : `https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/${nomeEfeito}.png`;
         const img = new Image();
         let encerrado = false, anim = null, intervalo = null;
         const alvoValido = () => alvo.isConnected && window.dadosCombateAtual === combate && !combate?.rodadaVisualCancelada;
