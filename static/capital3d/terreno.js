@@ -2,7 +2,8 @@
 // Cada região passa os seus traçados em blocos do Tiled; 1 bloco de 32 px = 1,3 m e o meio do mapa fica em 0,0.
 // d: { estradas: [[meia largura em metros, pontos]], terreiros: [[x, z em metros, a, b]], morros: [[x, z, raio, altura]], planos: [[x, z, a, b]],
 //      serra: [alto, quinas], monte(x, z), rio: [[x, z, largura]], lago: [pontos], ponte: { x0, x1, z, l }, corre: [z do lago, z do rio], beira: [x0, x1, z0, z1],
-//      peixes: { x, z, a, b, regias }, grama: [r, g, b], terra: [r, g, b], folhas: 0 a 1 }
+//      peixes: { x, z, a, b, regias }, grama: [r, g, b], terra: [r, g, b], folhas: 0 a 1,
+//      nivel(x, z, fora, serra): altura própria da região, malha: divisões do chão, piso: textura de granito, ocre e mato, neve: altura da neve, semMato(x, z) }
 window.criarTerreno = function (d) {
   'use strict';
   const O = window.Oficina, C = window.Cidade, { T, rnd, TR, caixa, cilindro, por, malha, corLin, suave, ruido } = O;
@@ -52,7 +53,7 @@ window.criarTerreno = function (d) {
 
   // ---------- relevo ----------
   const MORROS = d.morros.map(([x, z, r, h]) => [m(x), m(z), r * BLOCO, h * 1.6]), PLANOS = d.planos.map(([x, z, a, b]) => [m(x), m(z), a * BLOCO, b * BLOCO]), [ALTO, QUINA] = d.serra || [19, 9];
-  const N = 128, CEL = LADO / N, alturas = new Float32Array((N + 1) * (N + 1));
+  const N = d.malha || 128, CEL = LADO / N, alturas = new Float32Array((N + 1) * (N + 1));
   function relevo(x, z) {
     let h = 0; for (const [a, b, r, q] of MORROS) { const d = Math.hypot(x - a, z - b) / r; if (d < 1) h += q * (1 - d * d) * (1 - d * d); }
     h += .22 * (ruido((x + 80) / 160, (z + 80) / 160, 18, 18, 4) - .3);
@@ -60,6 +61,7 @@ window.criarTerreno = function (d) {
     const estrada = dEstrada(x, z), agua = -molhada(x, z);
     // montanhas: começam fora do mapa e deixam um vale aberto em cada estrada e no rio
     const fora = Math.max(Math.abs(x), z, -z + 3) - 43.5, serra = .55 * ruido((x + 80) / 160, (z + 80) / 160, 9, 9, 7) + .45 * (1 - Math.abs(2 * ruido((x + 80) / 160, (z + 80) / 160, 14, 14, 8) - 1)), quina = 1 - Math.abs(2 * ruido((x + 80) / 160 + .13 * serra, (z + 80) / 160, 34, 34, 11) - 1);
+    if (d.nivel) return d.nivel(x, z, fora, ALTO * serra + QUINA * quina * quina, estrada);
     if (fora > 0) h += suave(0, 24, fora) * (2 + ALTO * serra + QUINA * quina * quina) * suave(1.5, 13, estrada) * suave(3, 14, agua) + suave(0, 5, fora) * 1.1 * suave(1, 5, estrada) * suave(2, 6, agua);
     if (d.monte) h = d.monte(x, z, h);
     return h * suave(.1, 3.4, estrada) * suave(1.6, 4.6, agua);
@@ -77,6 +79,11 @@ window.criarTerreno = function (d) {
     const N = 11, x = u * N, y = v * N, i = Math.floor(x), j = Math.floor(y), h = (q, s) => O.hash((i + q + N) % N, (j + q + N) % N, s); if (h(0, 1) > .55) { const d = Math.hypot(x - i - .3 - .4 * h(0, 2), y - j - .3 - .4 * h(0, 3)), r = .06 + .1 * h(0, 4); p = suave(r, r * .7, d); }
     const w = .62 + .2 * a + .12 * b + .1 * c; return [w * .86 * (1 - p) + p * .72, w * .63 * (1 - p) + p * .64, w * .38 * (1 - p) + p * .52, p * .8 + b * .3 + c * .12];
   }, 3);
+  const texLaje = () => O.textura(512, (u, v) => { // piso de granito rachado
+    const N = 9, x = u * N + .5 * ruido(u, v, 14, 14, 21), y = v * N + .5 * ruido(u, v, 14, 14, 22), i = Math.floor(x), j = Math.floor(y), a = ruido(u, v, 90, 90, 23), b = ruido(u, v, 12, 12, 24); let p = 9, q = 9, k = 0;
+    for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const I = (i + a + N) % N, J = (j + b + N) % N, r = Math.hypot(i + a + .15 + .7 * O.hash(I, J, 5) - x, j + b + .15 + .7 * O.hash(I, J, 6) - y); if (r < p) { q = p; p = r; k = O.hash(I, J, 7); } else if (r < q) q = r; }
+    const f = suave(.0, .07, q - p), w = (.5 + .1 * k + .16 * a + .16 * b) * (.74 + .26 * f); return [w * 1.02, w, w * .97, f * .5 + a * .25];
+  }, 3);
 
   function criarChao(grupo) {
     const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }), e = n / LADO, px = v => (v + LADO / 2) * e;
@@ -91,18 +98,19 @@ window.criarTerreno = function (d) {
     const im = g.getImageData(0, 0, n, n), gr = O.TEX.grama(), tg = gr.map.image, li = v => ((v % tg.width) + tg.width) % tg.width | 0;
     for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const q = v => (v / e - LADO / 2) * .043 * tg.width; im.data[(z * n + x) * 4 + 2] = Math.min(255, 510 * Math.pow(tg.data[(li(q(z)) * tg.width + li(q(x))) * 4 + 1] / 255, 2.2)); } // manchas largas do gramado
     g.globalCompositeOperation = 'copy'; g.putImageData(im, 0, 0); const mascara = new T.CanvasTexture(c); mascara.flipY = false;
-    const te = texTerra(), margem = Rio.margem, M = O.ajustar(new T.MeshStandardMaterial({ roughness: .95, map: gr.map, normalMap: te.normalMap, vertexColors: true }), { recorte: false });
+    const te = texTerra(), laje = d.piso && texLaje(), margem = Rio.margem, M = O.ajustar(new T.MeshStandardMaterial({ roughness: .95, map: gr.map, normalMap: te.normalMap, vertexColors: true }), { recorte: false });
     // cor do vértice: vermelho = quanto é pedra, verde = quanto é neve, azul = altura (para a pedra não esticar na encosta)
     const pintura = perto => s => {
-      Object.assign(s.uniforms, { tTer: { value: te.map }, tMas: { value: mascara }, tMargem: { value: margem } });
-      s.fragmentShader = 'uniform sampler2D tTer,tMas; float misto;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
+      Object.assign(s.uniforms, { tTer: { value: te.map }, tMas: { value: mascara }, tMargem: { value: margem } }); if (d.piso) Object.assign(s.uniforms, { tPiso: { value: d.piso }, tLaje: { value: laje.map } });
+      s.fragmentShader = 'uniform sampler2D tTer,tMas,tPiso,tLaje; float misto;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
         float grama=gramaRio(vUv); if(grama<0.) discard;
         vec3 g1=mapTexelToLinear(texture2D(map,vUv*.21)).rgb; vec4 tc=texture2D(tTer,vUv*.27); vec3 te=mapTexelToLinear(tc).rgb;
         vec3 mk=texture2D(tMas,vUv/${LADO.toFixed(1)}+.5).rgb; float onda=mk.b*.5, borda=g1.g*3.2-.42;
-        misto=smoothstep(.4,.62,mk.r+borda*.34);
+        misto=smoothstep(.4,.62,mk.r+borda*.34);${d.piso ? ` vec3 ps=texture2D(tPiso,(vUv+${(39 + .325).toFixed(3)})/78.65).rgb; misto=1.-smoothstep(.38,.6,ps.b+borda*.3); vec3 lj=mapTexelToLinear(texture2D(tLaje,vUv*.12)).rgb; te=mix(te,lj*vec3(.6,.575,.55),smoothstep(.36,.62,ps.r+borda*.3)); te=mix(te,vec3(.62,.27,.035)*(.35+tc.g*1.1),smoothstep(.2,.55,ps.g+borda*.4)*.8);` : ''}
         vec3 gm=g1*${vec(d.grama || [1.02, 1.3, .72])}*(.72+onda*3.6);${d.folhas ? ` gm=mix(gm,vec3(.2,.105,.04)*(.3+g1.g*5.),smoothstep(.045,.13,onda+borda*.05)*${d.folhas.toFixed(2)});` : ''} gm=mix(gm,vec3(.23,.17,.06)*(.5+g1.g*4.),smoothstep(.12,.5,mk.r+borda*.2)*.55);
         float duro=smoothstep(.3,.62,vColor.r+borda*.3); vec2 pe=vec2((vUv.x+vUv.y)*.7,vColor.b*30.); float veio=texture2D(map,pe*vec2(.035,.11)).g, fina=texture2D(map,pe*vec2(.16,.3)).g; vec3 ro=mix(vec3(.065,.06,.06),vec3(.2,.17,.14),smoothstep(.24,.36,veio+.12*sin(vColor.b*42.+vUv.x*.35)))*(.2+fina*2.6)*(.7+onda*1.2); gm=mix(gm,ro,duro); gm=mix(gm,vec3(.86,.9,.96),smoothstep(.35,.65,vColor.g+borda*.25));
-        diffuseColor.rgb*=mix(gm,te*${d.terra ? vec(d.terra) + '*' : ''}(.95+onda*.7),misto)*(1.-.5*mk.g)*(.5+.5*smoothstep(0.,.3,grama));`);
+        ${d.piso ? 'misto*=1.-duro;' : ''}
+        diffuseColor.rgb*=mix(gm,te*${d.terra ? vec(d.terra) + '*' : ''}(.95+onda*.7),misto)*(1.-.5*mk.g)*(.5+.5*smoothstep(0.,.3,grama));${d.piso ? ' misto*=1.-.9*smoothstep(.36,.62,ps.r+borda*.3);' : ''}`);
       if (perto) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', T.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vUv \)/g, 'texture2D( normalMap, vUv*.27 )').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*max(misto,duro);'));
     };
     M.onBeforeCompile = pintura(true); M.customProgramCacheKey = () => 'chaoRegiao'; const leve = O.barato(M); leve.onBeforeCompile = pintura(false); leve.customProgramCacheKey = () => 'chaoRegiaoLeve';
@@ -112,13 +120,13 @@ window.criarTerreno = function (d) {
       const p = [], q = [], u = [], cor = [], ix = [];
       for (let j = 0; j <= P; j++) for (let i = 0; i <= P; i++) {
         const I = a * P + i, J = b * P + j, x = I * CEL - LADO / 2, z = J * CEL - LADO / 2, y = h(I, J); no.set(h(I - 1, J) - h(I + 1, J), 2 * CEL, h(I, J - 1) - h(I, J + 1)).normalize();
-        p.push(x, y, z); q.push(no.x, no.y, no.z); u.push(x, z); cor.push(suave(.8, .62, no.y) * suave(2, 4.5, y), suave(15.5, 19, y + 2 * no.y), y / 30);
+        p.push(x, y, z); q.push(no.x, no.y, no.z); u.push(x, z); cor.push(suave(.8, .62, no.y) * suave(2, 4.5, y), suave(d.neve || 15.5, (d.neve || 15.5) + 3.5, y + 2 * no.y), y / 30);
         if (i < P && j < P) { const k = j * (P + 1) + i; ix.push(k, k + P + 1, k + 1, k + 1, k + P + 1, k + P + 2); }
       }
       const o = new T.Mesh(malha(p, q, u, cor, ix), M); o.receiveShadow = true; o.renderOrder = 1; o.name = 'chao'; grupo.add(o);
     }
     O.MAT.chao = M; const cor = im.data;
-    return (x, z) => { const i = (Math.floor(px(z)) * n + Math.floor(px(x))) * 4; return cor[i] > 70 || cor[i + 1] > 120 || molhada(x, z) > -1.6; };
+    return (x, z) => { const i = (Math.floor(px(z)) * n + Math.floor(px(x))) * 4; return cor[i] > 70 || cor[i + 1] > 120 || molhada(x, z) > -1.6 || !!(d.semMato && d.semMato(x, z)); };
   }
 
   // ---------- leito, areia e água ----------

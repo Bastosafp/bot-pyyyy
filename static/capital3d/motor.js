@@ -126,7 +126,7 @@
   function criarPortal() { // redemoinho
     const q = document.createElement('canvas'); q.width = q.height = 128; const d = q.getContext('2d'), gd = d.createRadialGradient(64, 64, 4, 64, 64, 64); gd.addColorStop(0, '#dff6ff'); gd.addColorStop(.3, '#3fb4ff'); gd.addColorStop(1, '#0a3fae'); d.fillStyle = gd; d.fillRect(0, 0, 128, 128);
     d.strokeStyle = 'rgba(214,244,255,.75)'; d.lineCap = 'round'; for (let k = 0; k < 5; k++) { d.beginPath(); for (let i = 0; i < 40; i++) { const r = 4 + i * 1.5, a = k * 1.257 + i * .11; d.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } d.lineWidth = 5 - k * .6; d.stroke(); }
-    const tp = new T.CanvasTexture(q); tp.encoding = T.sRGBEncoding; const eixoP = new T.Group(); espiral = new T.Mesh(new T.CircleGeometry(1.1, 32), new T.MeshBasicMaterial({ map: tp, fog: false, side: T.DoubleSide })); eixoP.scale.set(1, 1.35, 1); eixoP.position.set(C.PORTAL.x, 2, C.PORTAL.z); eixoP.add(espiral); cidade.add(eixoP); const bp = brilho(0x3fa8ff, 5); bp.position.set(C.PORTAL.x, 2, C.PORTAL.z + .4); bp.material.opacity = .45; cidade.add(bp);
+    const tp = new T.CanvasTexture(q); tp.encoding = T.sRGBEncoding; const eixoP = new T.Group(); espiral = new T.Mesh(new T.CircleGeometry(1.1, 32), new T.MeshBasicMaterial({ map: tp, fog: false, side: T.DoubleSide })); eixoP.scale.set(1, 1.35, 1); const yP = 2 + (C.PORTAL.y || 0); eixoP.position.set(C.PORTAL.x, yP, C.PORTAL.z); eixoP.add(espiral); cidade.add(eixoP); const bp = brilho(0x3fa8ff, 5); bp.position.set(C.PORTAL.x, yP, C.PORTAL.z + .4); bp.material.opacity = .45; cidade.add(bp);
   }
   const tBrilho = O.texBrilho(), brilhos = [];
   const brilho = (cor, s) => { const b = new T.Sprite(new T.SpriteMaterial({ map: tBrilho, color: cor, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); b.scale.set(s, s, 1); return b; };
@@ -307,9 +307,9 @@
       gr.position.copy(p.p); gr.quaternion.copy(p.q); gr.add(m); cidade.add(gr); portas.push({ m, c: p.centro, a: 0 });
     }
     for (const l of C.LAMPADAS) { const b = brilho(0xff9a3c, 3); b.position.copy(l); cidade.add(b); brilhos.push(b); }
-    fumaca = particulas(C.FUMACA, 7, 0, 0xb9b4ae); const soltos = []; for (let i = 0; i < 120; i++) soltos.push(new T.Vector3(rnd(cx0 + 8, cx1 - 8), rnd(.4, 2), rnd(cz0 + 5, cz1 - 1))); ar = particulas(soltos, 1, 1, 0xffd98a);
+    fumaca = particulas(C.FUMACA, 7, 0, 0xb9b4ae); const soltos = []; for (let i = 0; i < 120; i++) soltos.push(new T.Vector3(rnd(cx0 + 8, cx1 - 8), rnd(.4, 2), rnd(cz0 + 5, cz1 - 1))); if (W.avesAlto) for (const p of soltos) p.y += window.Rio.altura(p.x, p.z); ar = particulas(soltos, 1, 1, 0xffd98a);
     const ga = new T.BufferGeometry(); ga.setAttribute('position', new T.Float32BufferAttribute([0, 0, -.18, 0, 0, .18, .75, 0, -.05], 3)); const ma = new T.MeshBasicMaterial({ color: 0x2a2a33, side: T.DoubleSide });
-    for (let i = 0; W.aves !== null && i < 6; i++) { const g = new T.Group(), a = new T.Mesh(ga, ma), b = new T.Mesh(ga, ma); b.scale.x = -1; g.add(a, b); cidade.add(g); aves.push({ g, a, b, f: rnd(0, 6), r: rnd(9, 17), h: rnd(10, 12.5), v: rnd(.16, .26) }); }
+    for (let i = 0; W.aves !== null && i < 6; i++) { const g = new T.Group(), a = new T.Mesh(ga, ma), b = new T.Mesh(ga, ma); b.scale.x = -1; g.add(a, b); cidade.add(g); aves.push({ g, a, b, f: rnd(0, 6), r: rnd(9, 17), h: rnd(10, 12.5) + (W.avesAlto || 0), v: rnd(.16, .26) }); }
 
     await respiro('Chamando os moradores'); const S = window.SPRITES, im = {};
     if (CAPITAL) await moradoresDaCapital(S, im); else for (const [id, x, z, o] of W.gente) ator(await carregar(S[id]), x, z, { id, ...o });
@@ -329,7 +329,7 @@
   const aproximar = k => { zoom = Math.min(1.7, Math.max(.45, zoom * k)); };
 
   // ---------- caminho até um ponto: o herói contorna casas, muros e o rio ----------
-  const CEL = .8, grades = {}; let caminho = null, destino = null, refez = false;
+  const CEL = W.casa || .8, grades = {}; let caminho = null, destino = null, refez = false;
   function grade() {
     if (grades[lugar]) return grades[lugar];
     const [x0, z0, x1, z1] = (sala || RUA).limites, w = Math.ceil((x1 - x0) / CEL), h = Math.ceil((z1 - z0) / CEL), ok = new Uint8Array(w * h);
@@ -445,7 +445,7 @@
     U.heroi.value.set((v3.x * .5 + .5) * innerWidth * pr, (v3.y * .5 + .5) * innerHeight * pr, prof); U.raio.value = innerHeight * pr * 3.4 / (prof * .65);
 
     if (la) perto = sala.luzes; else perto = C.LAMPADAS.map(l => [l, (l.x - heroi.x) ** 2 + (l.z - heroi.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(a => a[0]);
-    pontos.slice(0, 3).forEach((p, i) => { const l = perto[i]; p.position.copy(l); p.distance = la ? 14 : 11; p.intensity = (la ? (i ? .75 : 1.7) : luz.noite * 1.7 * Math.max(0, 1 - Math.hypot(l.x - heroi.x, l.z - heroi.z) / 13)) * (calmo ? 1 : .94 + .06 * Math.sin(t * 9 + i * 2)); });
+    pontos.slice(0, 3).forEach((p, i) => { const l = perto[i]; if (!l) { p.intensity = 0; return; } p.position.copy(l); p.distance = la ? 14 : 11; p.intensity = (la ? (i ? .75 : 1.7) : luz.noite * 1.7 * Math.max(0, 1 - Math.hypot(l.x - heroi.x, l.z - heroi.z) / 13)) * (calmo ? 1 : .94 + .06 * Math.sin(t * 9 + i * 2)); });
     if (mudando > 0) { mudando -= dt * .55; misturarLuz(Math.min(1, dt * 3.4)); if (mudando <= 0) misturarLuz(1); }
     atores.forEach(a => desenharAtor(a, dt, giro)); if (heroi.corpo) { Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar }); desenhar3d(heroi.corpo, dt); }
     for (const c of cristais) { c.o.rotation.y = t * c.v; const a = (c.a || 0) + t * .5; c.o.position.set(Math.cos(a) * c.r, c.y + Math.sin(t * 1.3 + (c.a || 0)) * .13, Math.sin(a) * c.r); }
@@ -454,7 +454,7 @@
     for (const a of aves) { const k = a.f + t * a.v; a.g.position.set(Math.cos(k) * a.r, a.h + Math.sin(t + a.f), W.aves + Math.sin(k) * a.r); a.g.rotation.y = -k; const b = Math.sin(t * 9 + a.f * 5) * .6; a.a.rotation.z = b; a.b.rotation.z = -b; a.g.visible = luz.noite < .8; }
     fumaca.uniforms.forca.value = .34 - .16 * luz.noite; ar.uniforms.forca.value = .35 + .6 * luz.noite;
     if (Math.max(Math.abs(heroi.x - ancora.x), Math.abs(heroi.z - ancora.y)) > (leve ? 6 : 3)) { ancora.set(heroi.x, heroi.z); sombraNova = true; }
-    if (sombraNova) { if (!la) esconderMiudezas(); sol.target.position.set(ancora.x, 0, ancora.y); sol.position.copy(sol.target.position).addScaledVector(luz.dir, 65); render.shadowMap.needsUpdate = true; sombraNova = false; }
+    if (sombraNova) { if (!la) esconderMiudezas(); sol.target.position.set(ancora.x, W.avesAlto && !la ? window.Rio.altura(ancora.x, ancora.y) : 0, ancora.y); sol.position.copy(sol.target.position).addScaledVector(luz.dir, 65); render.shadowMap.needsUpdate = true; sombraNova = false; }
 
     proximo = null; let menor = 2.6; for (const a of atores) if (a.id && a.lugar === lugar) { const d = Math.hypot(a.x - heroi.x, a.z - heroi.z); if (d < menor) { menor = d; proximo = a; } }
     const dist2 = d => Math.hypot(heroi.x - d.porta.x, heroi.z - d.porta.z), porta = la ? null : Object.keys(SALAS).find(k => dist2(SALAS[k]) < 1.7); acao = null;

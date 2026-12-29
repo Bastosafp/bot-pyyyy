@@ -6,7 +6,7 @@ from unittest.mock import patch
 from modules import map_movement
 
 ABERTA, FECHADA = "0", "1"
-REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria")
+REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito")
 
 
 class Mapas3DTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertTrue(map_movement._collides(regiao + "_3d", *self.centro(FECHADA, regiao)))
 
     def test_limite_de_velocidade_continua(self):
-        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700)):
+        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088)):
             with self.subTest(regiao):
                 _, novo_y, corrigido = map_movement.authorize_move(self.estado(x, y, regiao), x, y + 1000, now=1.0)
                 self.assertTrue(corrigido)
@@ -78,12 +78,14 @@ class Mapas3DTests(unittest.TestCase):
             fila += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
         return [((a + 0.5) * cell, (b + 0.5) * cell) for a, b in vistas]
 
-    def test_quem_volta_da_floresta_chega_na_estrada_da_pradaria(self):
-        mapa = json.loads((map_movement.REGIONS_DIR / "floresta_sombria.tmj").read_text(encoding="utf-8"))
-        saida = next(c for c in mapa["layers"] if c["name"] == "Transicoes")["objects"][0]
-        ponto = {p["name"]: p["value"] for p in saida["properties"]}
-        x, y = ponto["nasce_x"] * 32, ponto["nasce_y"] * 32
-        self.assertEqual(map_movement.safe_position("pradaria_inicial_3d", x, y)[:2], (x, y))
+    def test_quem_volta_para_a_pradaria_chega_na_estrada(self):
+        for regiao in ("floresta_sombria", "pedreira_granito"):
+            with self.subTest(regiao):
+                mapa = json.loads((map_movement.REGIONS_DIR / f"{regiao}.tmj").read_text(encoding="utf-8"))
+                zonas = next(c for c in mapa["layers"] if c["name"] == "Transicoes")["objects"]
+                ponto = {p["name"]: p["value"] for p in zonas[0]["properties"]}
+                x, y = ponto["nasce_x"] * 32, ponto["nasce_y"] * 32
+                self.assertEqual(map_movement.safe_position("pradaria_inicial_3d", x, y)[:2], (x, y))
 
     def test_saidas_e_lugares_sao_alcancaveis(self):
         """Do ponto de chegada dá para ir andando até cada zona [x, y, largura, altura] do mapa."""
@@ -94,6 +96,10 @@ class Mapas3DTests(unittest.TestCase):
             ("floresta_sombria", 928, 1824): {
                 "pradaria": (896, 1868, 126, 50), "bruxa": (980, 300, 100, 60), "portal": (732, 1790, 104, 50),
                 "ruina": (1280, 1120, 160, 40), "ninho": (1600, 1230, 160, 50), "sylas": (1080, 450, 110, 40)},
+            ("pedreira_granito", 896, 128): {
+                "pradaria": (874, 0, 163, 86), "borin": (140, 590, 60, 60), "portal": (510, 235, 100, 50),
+                "rocha": (1440, 430, 70, 60), "patamar do oeste": (300, 400, 100, 60), "fundo da cava": (900, 1050, 100, 80),
+                "bacia do sul": (450, 1500, 100, 80)},
         }
         for (regiao, x, y), zonas in casos.items():
             vistas = self.alcancadas(regiao, x, y)

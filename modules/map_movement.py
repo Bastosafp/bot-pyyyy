@@ -26,7 +26,7 @@ DEFAULT_SPAWNS = {
 REGIONS_DIR = Path(__file__).resolve().parent.parent / "static" / "regions"
 CITY_3D_DIR = REGIONS_DIR.parent / "capital3d"
 SUFFIX_3D = "_3d"
-FILES_3D = {"capital_eldora": "colisoes.json", "pradaria_inicial": "colisoes_pradaria.json", "floresta_sombria": "colisoes_floresta.json"}
+FILES_3D = {"capital_eldora": "colisoes.json", "pradaria_inicial": "colisoes_pradaria.json", "floresta_sombria": "colisoes_floresta.json", "pedreira_granito": "colisoes_pedreira.json"}
 
 
 def _finite(value, fallback=0.0):

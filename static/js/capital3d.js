@@ -1,4 +1,4 @@
-// Mapas em 3D (Capital, Pradaria Inicial e Floresta Sombria). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
+// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria e Pedreira de Granito). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
 // pixels do mapa 2D); aqui a posição é convertida para o mundo 3D, que cuida da imagem, da câmera e de por onde se anda.
 // A cidade roda num iframe atrás do Phaser, para não misturar nomes, teclas e estilos com os do jogo.
 (function () {
@@ -37,6 +37,10 @@
         floresta_sombria: {
             pagina: 'floresta.html', titulo: 'Floresta Sombria em 3D', chao: [30, 56], lado: 120, ...RETA,
             toques: [{ x: -7.15, z: 33.28, w: 1.6, h: 3.6, r: 3, z1: 35.1, ac: { tipo: 'portal' } }]
+        },
+        pedreira_granito: {
+            pagina: 'pedreira.html', titulo: 'Pedreira de Granito em 3D', chao: [30, 4], lado: 120, ...RETA,
+            toques: [{ x: -16.25, z: -30.03, w: 1.6, h: 3.6, r: 3, z1: -28.2, ac: { tipo: 'portal' } }]
         }
     };
     let R = REGIOES.capital_eldora; // região aberta; só há uma por vez
@@ -44,7 +48,7 @@
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 3, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 4, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -351,7 +355,7 @@
     const objeto = (c, teste) => c.cena.children.list.find(o => o.input && teste(o));
     const npcDoJogo = (c, id) => { const n = c.cena.motorNPC?.npcs?.[id]; if (n) acionar(c, n, true); };
     const GENTE = {
-        varek: c => npcDoJogo(c, 'varek'), selene: c => npcDoJogo(c, 'selene'), paracelso: c => npcDoJogo(c, 'paracelso'), grom: c => npcDoJogo(c, 'grom'), elara: c => npcDoJogo(c, 'elara'), sylas: c => npcDoJogo(c, 'sylas'),
+        varek: c => npcDoJogo(c, 'varek'), selene: c => npcDoJogo(c, 'selene'), paracelso: c => npcDoJogo(c, 'paracelso'), grom: c => npcDoJogo(c, 'grom'), elara: c => npcDoJogo(c, 'elara'), sylas: c => npcDoJogo(c, 'sylas'), borin: c => npcDoJogo(c, 'borin'),
         bruxa: c => { const o = objeto(c, q => q.texture?.key === 'npc_bruxa_pocoes'); if (o) acionar(c, o, true); },
         flora: () => chamar('abrirLojaReino'), merlin: () => chamar('abrirLojaAventureiro'),
         thorek: { texto: 'O forno está quente e a bigorna não descansa. O que vai ser?', op: [['Abrir a forja', () => chamar('abrirUIForja')], ['Conversar com Thorek', c => npcDoJogo(c, 'thorek')]] },
