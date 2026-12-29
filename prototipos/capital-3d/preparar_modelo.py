@@ -1,0 +1,316 @@
+"""Prepara um personagem ou uma peça de equipamento gerados por IA (GLB em pose A, olhando para +z) para o esqueleto universal.
+Uso: python preparar_modelo.py entrada.glb nome [triangulos] [textura]. Arma (nome em ARMAS): GLB em pé, ponta para cima, lâmina de frente.
+Precisa de: numpy scipy trimesh xatlas pillow fast-simplification
+Saída: modelos/<nome>.json (malha, juntas e pesos) e modelos/<nome>.webp (pintura)."""
+import base64, json, sys, time
+import fast_simplification, numpy as np, trimesh, xatlas
+from PIL import Image
+from scipy.interpolate import RBFInterpolator
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
+
+DEDOS = ('dedo1', 'dedo2', 'dedo3', 'dedo4', 'polegar')  # indicador ao mínimo; cada um tem a base e a ponta que dobra (b)
+OSSOS = ['quadril', 'tronco', 'cabeca', 'capa', 'rabo'] + [n + s for s in 'ED' for n in ('braco', 'antebraco', 'mao', 'perna', 'canela', 'pe', *DEDOS, *(d + 'b' for d in DEDOS))]
+# juntas medidas no corpo do aventureiro com altura 2; lado E (+x), o D é espelhado. Todo corpo novo no mesmo padrão usa as mesmas.
+MEIO = {'quadril': (0, .62, .06), 'tronco': (0, .72, .07), 'cabeca': (0, 1.19, .02), 'capa': (0, 1.1, -.07), 'rabo': (0, 1.75, -.3)}
+LADO = {'braco': (.215, 1.06, .025), 'antebraco': (.313, .882, .028), 'mao': (.433, .747, .071), 'ponta': (.54, .63, .098), 'perna': (.12, .56, .06), 'canela': (.165, .335, -.01), 'pe': (.2, .09, -.035),
+        'dedo1': (.51, .666, .137), 'dedo1b': (.54, .63, .1445), 'dedo1c': (.572, .585, .158), 'dedo2': (.518, .664, .106), 'dedo2b': (.548, .628, .108), 'dedo2c': (.585, .577, .118),
+        'dedo3': (.517, .658, .075), 'dedo3b': (.546, .622, .075), 'dedo3c': (.578, .576, .079), 'dedo4': (.512, .65, .045), 'dedo4b': (.537, .614, .047), 'dedo4c': (.557, .583, .052),
+        'polegar': (.442, .705, .115), 'polegarb': (.455, .645, .146), 'polegarc': (.473, .595, .166), 'palma': (.478, .65, .092)}  # palma = onde o cabo da arma encosta
+
+# equipamentos: tamanho e lugar no corpo universal; cobre = partes do corpo que somem por baixo da peça, aperta = partes que só encolhem
+# (a roupa que ainda aparece na beirada); as duas em [|x| de, até, y de, até], e aperta diz também quanto vai para o centro do corpo e quanto desce; brilho = quanto clarear a pintura; alisa = voltas de alisamento
+# ombreira: corte = linha da cava; boca e normal = centro e direção da abertura na peça já no tamanho; braco = desvio do centro do braço em relação ao osso; desce = distância do ombro até a boca
+PECAS = {'peitoral_ferro': {'escala': (.85, .68, .8), 'lugar': (0, .838, .045), 'alisa': 6, 'ombreira': {'corte': (.23, .974, -.06), 'boca': (.357, .92, .045), 'normal': (.555, -.83, 0), 'braco': (0, 0, -.004), 'desce': .16, 'cresce': 1}, 'cobre': [[0, .2, .7, .9], [0, .15, .88, 1.1], [.2, .26, .68, .86]], 'aperta': [[0, .3, .63, .76, .06, 0], [.05, .3, 1.07, 1.19, .01, .04]], 'brilho': 1.15},
+         # osso = peça rígida, presa inteira nele; oco = fica com a parede de dentro, pintada de escuro; marrom = quanto vermelho a mais que azul já conta como couro; vota = até que claridade quem decide se é couro ou aço são os vizinhos; tinta = cor média de cada material, para as peças do conjunto combinarem
+         'elmo_ferro': {'escala': (1, 1, 1), 'lugar': (0, 1.63, -.1), 'alisa': 2, 'osso': 'cabeca', 'oco': (0, 1.63, 0), 'cobre': [[0, 1, 1.31, 2.1]], 'aperta': [[0, 1, 1.2, 1.38, .06, 0]], 'tinta': {'azul': (.11, .18, .35), 'couro': (.24, .15, .115), 'aco': .47}},
+         # niveis = alturas da peça que caem nas juntas do corpo: [altura no GLB, altura no corpo, quanto andar para a frente]; dobra com os mesmos pesos do corpo
+         'calcas_ferro': {'escala': (.76, 1, .8), 'lugar': (0, 0, 0), 'alisa': 3, 'niveis': [[-.5, .12, -.02], [-.43, .155, -.02], [-.07, .335, .0], [.22, .55, .055], [.5, .735, .06]], 'tira': 'calca', 'cobre': [], 'aperta': [[0, .32, .5, .682, .05, 0]], 'tinta': {'azul': (.11, .18, .35), 'couro': (.24, .15, .115), 'aco': .47}},
+         # par = o GLB traz um pé só: [onde fica o meio dele em x e z, quantos graus a ponta vira para fora]; o outro é espelhado
+         'botas_ferro': {'escala': (.42, .32, .38), 'lugar': (0, .1444, 0), 'par': [.215, .04, 20], 'marrom': 1.25, 'alisa': 3, 'tira': 'bota', 'cobre': [], 'aperta': [], 'tinta': {'azul': (.11, .18, .35), 'couro': (.24, .15, .115), 'aco': .47}},
+         # luva = a peça é uma mão E aberta (dedos para cima, costas para +z): onde ficam nela a boca do cano, o pulso e as três juntas de cada dedo; o par é espelhado
+         # apaga = [x de, até, y de, até] da palma que vira couro liso (a IA pôs argolas de metal ali)
+         'luvas_ferro': {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 6, 'luva': {'boca': (-.045, -.5), 'mao': (-.04, -.22), 'dedo1': [(.115, .1), (.119, .243), (.132, .42)], 'dedo2': [(-.03, .1), (-.03, .254), (-.03, .475)], 'dedo3': [(-.155, .1), (-.168, .23), (-.183, .42)], 'dedo4': [(-.252, .03), (-.275, .15), (-.298, .285)], 'polegar': [(.17, -.17), (.24, -.06), (.31, .075)]},
+                         'apaga': (-.25, .16, -.09, .09), 'marrom': 1.9, 'vota': 9, 'tira': 'mao', 'cobre': [], 'aperta': [], 'tinta': {'azul': (.11, .18, .35), 'couro': (.24, .15, .115), 'aco': .47}}}
+
+# colar: o GLB vem reto, de frente. meio = centro do laço; prende = altura onde o medalhão pendura no cordão; tamanho = escala do cordão e do medalhão no corpo
+PECAS['colar_ferro'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 2, 'osso': 'tronco', 'colar': {'meio': .2, 'prende': -.11, 'tamanho': .3}, 'cobre': [], 'aperta': [], 'tinta': {'azul': (.06, .2, .62), 'couro': (.24, .15, .115), 'aco': .55}}
+
+# joias: sob = lugar que, vestido, esconde a joia. anel: GLB em pé, furo ao longo de x, pedra em cima; furo = raio no GLB e no dedo, grossura = escala do aro
+_JOIA = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 2, 'cobre': [], 'aperta': [], 'tinta': {'azul': (.06, .2, .62), 'couro': (.24, .15, .115), 'aco': .55}}
+PECAS['anel_ferro'] = {**_JOIA, 'osso': 'dedo1E', 'sob': 'maos', 'anel': {'dedo': 'dedo1', 'onde': .45, 'furo': (.33, .018), 'grossura': .045, 'largura': .05}}
+# brinco: a argola abraça o lóbulo. fura = centro da argola no GLB; orelha = ponta do lóbulo no corpo; gira = graus: 0 vira a argola para a frente do rosto, 90 para o lado; o par é espelhado
+PECAS['brinco_ferro'] = {**_JOIA, 'osso': 'cabeca', 'sob': 'cabeca', 'brinco': {'fura': (0, .18, 0), 'orelha': (.268, 1.278, .06), 'tamanho': .095, 'gira': 50}}
+
+# armas: peça rígida, sem ossos. Sai com o meio do cabo na origem, a ponta para +z e o fio para baixo e para cima (y), do jeito que a palma segura.
+# comprimento = tamanho no corpo de altura 2; cabo = trecho de couro no GLB, em fração da altura; fino = quanto afinar o cabo para os dedos fecharem; couro = cor
+ARMAS = {'espada_ferro': {'comprimento': .95, 'cabo': (.105, .235), 'fino': .68, 'couro': (.24, .15, .115), 'brilho': 1.4}}
+
+def passa(v, a, b):
+    t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+
+def pesos(v, arestas):
+    x, y = np.abs(v[:, 0]), v[:, 1]; W = np.zeros((len(v), len(OSSOS))); i = OSSOS.index
+    j = {k: np.array(p) for k, p in LADO.items()}; e = v * [1, 1, 1]; e[:, 0] = x
+    fora = np.where(y > .9, .21, .21 + (.9 - y) * .45)  # linha entre a axila e o lado do corpo
+    braco = np.where(y > .88, passa(x - fora, -.045, .05), (x > fora).astype(float)) * (y > .53) * (y < 1.19)
+    def corte(a, b, c, larg):  # passagem de um osso para o outro na bissetriz da junta
+        n = (j[b] - j[a]) / np.linalg.norm(j[b] - j[a]) + (j[c] - j[b]) / np.linalg.norm(j[c] - j[b]); n /= np.linalg.norm(n); return passa((e - j[b]) @ n, -larg, larg)
+    cotovelo, pulso, joelho = corte('braco', 'antebraco', 'mao', .03), corte('antebraco', 'mao', 'ponta', .022), corte('perna', 'canela', 'pe', .05)
+    cabeca = passa(y, 1.165, 1.215) * (1 - braco); tronco = passa(y, .66, .82); perna = passa(y, .63, .5) * (1 - braco); pe = passa(y, .14, .08)
+    corpo = (1 - braco) * (1 - cabeca) * (1 - perna)
+    W[:, i('cabeca')] = cabeca; W[:, i('tronco')] = corpo * tronco; W[:, i('quadril')] = corpo * (1 - tronco)
+    for s, lado in (('E', v[:, 0]), ('D', -v[:, 0])):
+        b, p = braco * (lado > 0), perna * passa(lado, -.02, .02)
+        W[:, i('braco' + s)] = b * (1 - cotovelo); W[:, i('antebraco' + s)] = b * cotovelo * (1 - pulso); W[:, i('mao' + s)] = b * cotovelo * pulso
+        W[:, i('perna' + s)] = p * (1 - joelho); W[:, i('canela' + s)] = p * joelho * (1 - pe); W[:, i('pe' + s)] = p * joelho * pe
+    # espalha os pesos pela malha, para a manga e o ombro dobrarem sem rasgar
+    i0, i1 = np.concatenate([arestas, arestas[:, ::-1]]).T; g = np.bincount(i0, minlength=len(v))[:, None]; solto = np.maximum(g, 1); firme = W.copy()
+    for _ in range(8):
+        soma = np.zeros_like(W); np.add.at(soma, i0, W[i1]); W = np.where(g > 0, W * .4 + soma / solto * .6, W)
+    solta = passa(x, .245, .285)[:, None] * passa(y, .96, .92)[:, None] * (y > .53)[:, None]; W = W * (1 - solta) + firme * solta  # do cotovelo para baixo a dobra é seca, senão o braço vira borracha
+    perto = passa(x, .1, .19)[:, None]; ib = [i(n + s) for s in 'ED' for n in ('braco', 'antebraco', 'mao')]; W[:, [i('tronco')]] += W[:, ib].sum(1, keepdims=True) * (1 - perto); W[:, ib] *= perto  # a gola não acompanha o braço
+    # dedos: cada ponto da mão segue o dedo mais próximo, dobrando na base e no meio
+    def ate(a, b): d = j[b] - j[a]; t = ((e - j[a]) @ d) / (d @ d); return np.linalg.norm(e - j[a] - np.clip(t, 0, 1)[:, None] * d, axis=1), t * np.linalg.norm(d)
+    base, meio = [ate(d, d + 'b') for d in DEDOS], [ate(d + 'b', d + 'c') for d in DEDOS]; qual = np.argmin([np.minimum(p[0], q[0]) for p, q in zip(base, meio)], 0)
+    for n, d in enumerate(DEDOS):
+        larg = .014 if n < 4 else .022; f1, f2 = (qual == n) * passa(base[n][1], -larg, larg), passa(meio[n][1], -.01, .01)
+        for s in 'ED': m = W[:, i('mao' + s)]; W[:, i(d + s)], W[:, i(d + 'b' + s)] = m * f1 * (1 - f2), m * f1 * f2
+    for s in 'ED': W[:, i('mao' + s)] -= sum(W[:, i(d + b + s)] for d in DEDOS for b in ('', 'b'))
+    ordem = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ordem, 1); return ordem, w / w.sum(1, keepdims=True)
+
+def alisar(v, f, voltas):
+    """Tira rebites e asperezas menores que o contorno (viravam cacos pretos), sem encolher a peça (Taubin)."""
+    unicos, volta = np.unique(v.round(6), axis=0, return_inverse=True); volta = volta.ravel(); q = volta[f]; ar = np.unique(np.sort(np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 0]]]), 1), axis=0)
+    i0, i1 = np.concatenate([ar, ar[:, ::-1]]).T; g = np.maximum(np.bincount(i0, minlength=len(unicos)), 1)[:, None]
+    for _ in range(voltas):
+        for k in (.5, -.53): unicos = unicos + k * (np.stack([np.bincount(i0, unicos[i1, c], len(unicos)) for c in range(3)], 1) / g - unicos)
+    return unicos[volta]
+
+def calcar(v, luva):
+    """Leva cada junta da luva à mesma junta da mão do corpo e deforma o resto de forma suave, para ela dobrar onde a mão dobra. Em volta de cada junta vão também pontos de lado e de costas, que dão a grossura."""
+    J = {k: np.array(p) for k, p in LADO.items()}; un = lambda a: a / np.linalg.norm(a); h = un(J['ponta'] - J['mao']); costas = un(np.cross([0, 0, 1], h)); lado = np.cross(h, costas); A, B = [], []
+    def junta(a, da, b, db, larg, grossa):  # ponto e direção na luva e no corpo; [quanto na luva, quanto no corpo] para os lados e para as costas
+        a, da, z = np.array([*a, 0.]), un(np.array([*da, 0.])), np.array([0, 0, 1.]); n = un(costas - (costas @ db) * db)
+        for i, (p, q) in ((0, (0, 0)), (1, larg), (-1, larg)): A.append(a + np.cross(da, z) * i * p); B.append(b + np.cross(db, n) * i * q)
+        for i in (1, -1): A.append(a + z * i * grossa[0]); B.append(b + n * i * grossa[1])
+    braco = un(J['mao'] - J['antebraco']); boca = J['mao'] - braco * .092
+    junta(luva['boca'], (0, 1), boca, braco, (.21, .078), (.18, .074)); junta(luva['mao'], (0, 1), J['mao'], un(braco + h), (.19, .063), (.13, .052))
+    for (x, y), lat, alt in (((.1, -.01), .058, .08), ((-.03, -.01), .008, .082), ((-.2, -.03), -.052, .076), ((.07, -.12), .04, .04)): junta((x, y), (0, 1), J['mao'] + lado * lat + h * alt, h, (.05, .02), (.105, .036))  # os nós e a palma ficam firmes: sem isso o polegar puxava a base do indicador
+    for d in DEDOS:
+        a, b = np.array(luva[d]), np.array([J[d], J[d + 'b'], J[d + 'c']]); b += ((b - J['mao']) @ lado)[:, None] * lado * (.36 if d != 'polegar' else 0)  # a luva é mais larga que a mão: assim ela encosta na guarda da espada
+        for k in range(3): i = min(k, 1); junta(a[k], a[i + 1] - a[i], b[k], un(b[i + 1] - b[i]), (.062, .021), (.065, .022))
+    return RBFInterpolator(np.array(A), np.array(B), kernel='thin_plate_spline', degree=1)(v)
+
+def pendurar(v, c, roupas):
+    """Passa o colar reto em volta do pescoço, encostado por fora no corpo e nas roupas dadas (modelos já prontos), e pendura o medalhão no peito."""
+    partes = []
+    for n in roupas:
+        d = json.load(open(f'modelos/{n}.json')); p = np.frombuffer(base64.b64decode(d['pos']), '<f4').reshape(-1, 3); f = np.frombuffer(base64.b64decode(d['idx']), '<u2').reshape(-1, 3); m = p[f].mean(1); partes.append(trimesh.Trimesh(p, f[(np.abs(m[:, 0]) < .2) & (m[:, 1] > .7) & (m[:, 1] < 1.18)], process=False))
+    corpo, t, Q = trimesh.util.concatenate(partes), c['tamanho'], np.array([0, .95, .05]); a = np.linspace(-np.pi, np.pi, 96, endpoint=False)
+    guia = np.stack([.09 * np.sin(a), 1.07 - .09 * np.cos(a), .06 + .17 * np.cos(a)], 1); D = guia - Q; D /= np.linalg.norm(D, axis=1, keepdims=True)
+    onde, raio, _ = corpo.ray.intersects_location(np.tile(Q, (96, 1)), D); longe = np.zeros(96); np.maximum.at(longe, raio, np.linalg.norm(onde - Q, axis=1)); assert (longe > 0).all(), 'o cordão passou onde não há corpo'
+    P = Q + D * (gaussian_filter1d(maximum_filter1d(longe, 3, mode='wrap'), 2, mode='wrap') + .05 * t)[:, None]
+    p0 = P[48]; X, K = np.meshgrid(np.linspace(-.05, .05, 9), np.linspace(.03, .12, 10)); X, K = X.ravel(), K.ravel(); onde, raio, _ = corpo.ray.intersects_location(np.stack([X, p0[1] - K, np.ones(90)], 1), np.tile([0., 0, -1], (90, 1))); z = np.full(90, -1.); np.maximum.at(z, raio, onde[:, 2])
+    falta = z + .012 - p0[2]; inclina = min((falta / K).max(), .45); P[:, 2] += max((falta - inclina * K).max(), 0) * np.exp(-(a / .7) ** 2); p0 = P[48]  # peito saltado: o colar cai mais à frente em vez de o medalhão deitar
+    tg = np.roll(P, -1, 0) - np.roll(P, 1, 0); B = np.cross(tg, D); B /= np.linalg.norm(B, axis=1, keepdims=True); B *= np.sign((B * (P - P.mean(0))).sum(1))[:, None]
+    x, y = v[:, 0], v[:, 1] - c['meio']; ang, r = np.arctan2(x, -y), np.hypot(x, y); medalha = ((np.abs(x) < .2) & (v[:, 1] < -.16)) | ((np.abs(x) < .055) & (v[:, 1] < 0)); em = lambda M, q: np.stack([np.interp(q, np.append(a, np.pi), np.append(M[:, i], M[0, i])) for i in range(3)], 1)
+    k = ((ang[~medalha] + np.pi) / (2 * np.pi) * 96).astype(int) % 96; raios = np.array([(r[~medalha][k == i].min() + r[~medalha][k == i].max()) / 2 if (k == i).any() else np.nan for i in range(96)]); bom = np.isfinite(raios); raios = gaussian_filter1d(np.interp(a, a[bom], raios[bom]), 1, mode='wrap')
+    saida = em(P, ang) + em(D, ang) * (v[:, 2] * t)[:, None] + em(B, ang) * ((r - np.interp(ang, a, raios, period=2 * np.pi)) * t)[:, None]
+    baixo = np.array([0, -1, inclina]) / np.hypot(1, inclina); frente = np.array([0, inclina, 1]) / np.hypot(1, inclina); m = v[medalha]
+    saida[medalha] = p0 + m[:, :1] * t * [1, 0, 0] + (c['prende'] - m[:, 1:2]) * t * baixo + m[:, 2:] * t * frente; print('colar sobre', roupas, 'altura', saida[:, 1].min().round(3), 'a', saida[:, 1].max().round(3), 'inclina', round(float(inclina), 2)); return saida
+
+def por_joia(v, peca):
+    """Leva o anel ao dedo ou o brinco à orelha esquerda."""
+    if 'brinco' in peca: b = peca['brinco']; g = np.radians(b['gira']); q = (v - b['fura']) * b['tamanho']; return np.stack([q[:, 0] * np.cos(g) + q[:, 2] * np.sin(g), q[:, 1], q[:, 2] * np.cos(g) - q[:, 0] * np.sin(g)], 1) + b['orelha']
+    a = peca['anel']; A, B = np.array(LADO[a['dedo']]), np.array(LADO[a['dedo'] + 'b']); h = (B - A) / np.linalg.norm(B - A); costas = np.cross([0, 0, 1], h); costas /= np.linalg.norm(costas); lado = np.cross(h, costas)
+    r = np.hypot(v[:, 1], v[:, 2]); y, z = v[:, 1] / r, v[:, 2] / r; pedra = np.hypot(v[:, 0], v[:, 2]); alto = np.where((v[:, 1] > .47) & (pedra < .12), .16 * np.sqrt(np.clip(1 - (pedra / .12) ** 2, 0, 1)), 0)  # a IA fez a pedra chata: ganha uma cúpula
+    r = a['furo'][1] + (r + alto - a['furo'][0]) * a['grossura']; return A + (B - A) * a['onde'] + h * v[:, :1] * a['largura'] + costas * (y * r)[:, None] + lado * (z * r)[:, None]
+
+def separar_ombreiras(v, f, o):
+    """A IA cola a ombreira no peito: corta na cava e entorta cada uma até a boca ficar no eixo do braço, com o topo quase parado para não entrar no peito. Devolve pontos, faces e quem é ombreira."""
+    x0, y0, inclina = o['corte']; fora = np.abs(v[:, 0]) > x0 + (v[:, 1] - y0) * inclina; fora &= v[:, 1] > .8; n = fora[f].sum(1); f = f[(n == 0) | (n == 3)]; v = v.copy()
+    A, B = np.array(LADO['braco']), np.array(LADO['antebraco']); e = (B - A) / np.linalg.norm(B - A); n = np.array(o['normal']) / np.linalg.norm(o['normal'])
+    w = np.cross(n, e); w /= np.linalg.norm(w); ang = np.arccos(n @ e); gira = lambda p, k: p * np.cos(ang * k) + np.cross(w, p) * np.sin(ang * k) + (p @ w)[:, None] * w * (1 - np.cos(ang * k))  # Rodrigues, k = quanto do giro
+    leva = e * o['desce'] + o['braco'] - gira((np.array(o['boca']) - A)[None], np.ones((1, 1)))[0]; assert np.allclose(gira(n[None], np.ones((1, 1)))[0], e); print('ombreira gira', round(np.degrees(ang)), 'graus e anda', leva.round(3))
+    for lado in (1, -1):
+        k = fora & (v[:, 0] * lado > 0); p = v[k] * [lado, 1, 1] - A; q = passa(p @ e, -.06, .12)[:, None]; p = gira(p, q) + leva * q - o['braco']; t = (p @ e)[:, None] * e; v[k] = (t + (p - t) * o['cresce'] + A + o['braco'] + np.array([.012, 0, 0]) * q) * [lado, 1, 1]
+    enterrado = fora & (np.abs(v[:, 0]) < .17) & (v[:, 1] < 1); return v, f[~enterrado[f].any(1)], fora
+
+def por_dentro(p, n, centro):
+    """Parede de dentro de uma peça oca: perto do centro e virada para ele."""
+    d = p - centro; r = np.linalg.norm(d, axis=1); return ((n * d).sum(1) < -.35 * r) & (r < .5) & ((r < .33) | (d[:, 1] < .15))
+
+def acertar_cores(p, n, c, peca):
+    """A IA muda o azul e o couro de uma peça para outra e escurece as costas: leva cada material à cor do conjunto e deixa o aço igual em toda a volta."""
+    t, luz = peca['tinta'], c.max(1); azul = c[:, 2] > c[:, 0] * 1.5; azul &= luz > .15; couro = (c[:, 0] > c[:, 2] * peca.get('marrom', 1.6)) & (luz > .06); perto = cKDTree(p[::40]).query(p, k=25, workers=-1)[1]; couro = np.where(luz < peca.get('vota', .3), couro[::40][perto].mean(1) > .5, couro) & ~azul; aco = ~azul & ~couro; saida = c.copy()
+    for k, cor in ((azul, t['azul']), (couro, t['couro'])):
+        if k.any(): saida[k] = np.outer((luz[k] / np.median(luz[k])) ** .6, cor)
+    i = np.flatnonzero(aco); am = i[::max(1, len(i) // 30000)]; _, viz = cKDTree(p[am]).query(p[i], k=150, workers=-1); media = luz[am][viz].mean(1); cinza = luz[i] * (t['aco'] / np.maximum(media, .05)) ** .9
+    saida[i] = cinza[:, None] * [1, .98, 1.01]
+    if 'oco' in peca: saida[por_dentro(p, n, peca['oco'])] = (.05, .04, .05)
+    return np.clip(saida, 0, 1)
+
+def pesos_peca(v, fora):
+    """Armadura: o metal do tronco fica rígido, as ombreiras seguem os braços e as placas do quadril seguem um pouco as pernas."""
+    y = v[:, 1]; W = np.zeros((len(v), len(OSSOS))); i = OSSOS.index; A, B = np.array(LADO['braco']), np.array(LADO['antebraco']); e = (B - A) / np.linalg.norm(B - A)
+    braco = fora * (.7 + .3 * passa((np.abs(v) * [1, 1, 0] + v * [0, 0, 1] - A) @ e, -.05, .06)); perna = passa(y, .7, .62) * .4; tronco = np.maximum(passa(y, .68, .78), fora)
+    W[:, i('tronco')] = (1 - braco) * tronco; W[:, i('quadril')] = (1 - braco) * (1 - tronco)
+    for s, lado in (('E', v[:, 0]), ('D', -v[:, 0])):
+        W[:, i('braco' + s)] = braco * (lado > 0); p = perna * passa(lado, .02, .08) * (1 - braco); W[:, i('perna' + s)] = p; W[:, i('quadril')] -= np.minimum(p, W[:, i('quadril')])
+    ordem = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ordem, 1); return ordem, w / w.sum(1, keepdims=True)
+
+def visto_de_fora(cheio):
+    """Cubinhos vazios de onde se sai em linha reta para fora em pelo menos uma das 26 direções."""
+    ceu = np.zeros_like(cheio)
+    for d in np.ndindex(3, 3, 3):
+        d = np.array(d) - 1
+        if not d.any(): continue
+        eixo = int(np.flatnonzero(d)[0]); C = np.moveaxis(cheio, eixo, 0)[::d[eixo]]; U = np.moveaxis(ceu, eixo, 0)[::d[eixo]]; passo = tuple(np.delete(d, eixo)); luz = np.ones(C.shape[1:], bool)
+        for z in range(len(C)): luz = np.roll(luz, passo, (0, 1)) & ~C[z]; U[z] |= luz
+    return ceu
+
+def so_pele(v, f, passo=.005, ilha=0):
+    """A IA entrega o corpo oco, com uma parede de fora e outra de dentro, que aparecia nas dobras. Divide o espaço em cubinhos e fica só com as faces que alguém de fora enxerga, olhando de 26 direções. Ilhas tiradas com menos de `ilha` faces voltam: eram erro da conta e viravam buraco."""
+    m = trimesh.Trimesh(v, f, process=False); p = np.concatenate([trimesh.sample.sample_surface(m, 3000000, seed=2)[0], v]); o = v.min(0) - 6 * passo; n = np.ceil((np.ptp(v, 0) + 12 * passo) / passo).astype(int)
+    cheio = np.zeros(n, bool); cheio[tuple(((p - o) / passo).astype(int).T)] = True; ceu = visto_de_fora(cheio); voto = np.zeros(len(f)); c, nn = m.triangles_center, m.face_normals
+    for d in (1, 1.5, 2, 2.5, 3):  # o primeiro cubinho vazio na direção da face diz de que lado ela está
+        k = tuple(((c + nn * passo * d - o) / passo).astype(int).T); livre = (voto == 0) & ~cheio[k]; voto[livre] = np.where(ceu[k][livre], 1, -1)
+    unicos, volta = np.unique(v.round(6), axis=0, return_inverse=True); adj = trimesh.Trimesh(unicos, volta.ravel()[f], process=False).face_adjacency; i0, i1 = np.concatenate([adj, adj[:, ::-1]]).T; w = voto.astype(float)
+    for _ in range(30): w = voto + .9 * np.bincount(i0, w[i1], len(f)) / 3  # entre os dedos não cabe cubinho: vale o voto dos vizinhos
+    fica = w > 0; dentro = fica[adj].all(1); _, g = connected_components(coo_matrix((np.ones(dentro.sum()), adj[dentro].T), (len(f), len(f))), False); fica &= np.bincount(g, minlength=g.max() + 1)[g] > 40
+    if ilha: sai = ~fica[adj].any(1); _, g = connected_components(coo_matrix((np.ones(sai.sum()), adj[sai].T), (len(f), len(f))), False); fica |= np.bincount(g, minlength=g.max() + 1)[g] < ilha
+    print('pele de fora', fica.sum(), 'de', len(f)); return f[fica]
+
+def dividir(v, f, marca):
+    """Corta ao meio as arestas marcadas e refaz os triângulos dos dois lados, sem deixar fresta. marca(pontos médios, comprimentos) → quais."""
+    lados = np.sort(f[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2), 1); ar, qual = np.unique(lados, axis=0, return_inverse=True); qual = qual.reshape(-1, 3); meio = v[ar].mean(1)
+    corta = marca(meio, np.linalg.norm(v[ar[:, 0]] - v[ar[:, 1]], axis=1)); novo = np.full(len(ar), -1); novo[corta] = len(v) + np.arange(corta.sum()); m = novo[qual]; n = (m >= 0).sum(1); sai = [f[n == 0]]
+    k = n == 3; (a, b, c), (x, y, z) = f[k].T, m[k].T; sai += [np.stack(t, 1) for t in ((a, x, z), (x, b, y), (z, y, c), (x, y, z))]
+    for r in range(3):  # gira o triângulo até o corte ficar sempre no mesmo lugar
+        g, h = np.roll(f, -r, 1), np.roll(m, -r, 1); k = (n == 1) & (h[:, 0] >= 0); a, b, c = g[k].T; x = h[k, 0]; sai += [np.stack(t, 1) for t in ((a, x, c), (x, b, c))]
+        k = (n == 2) & (h[:, 2] < 0); a, b, c = g[k].T; x, y = h[k, 0], h[k, 1]; sai += [np.stack(t, 1) for t in ((x, b, y), (a, x, y), (a, y, c))]
+    return np.concatenate([v, meio[corta]]), np.concatenate(sai)
+
+def refinar_dedos(s, pts, nor, aresta=.014):
+    """A redução deixa cada dedo sem pontos no meio e ele rasga ao fechar: divide as arestas longas da mão e encosta os pontos novos no modelo original."""
+    A, B = np.array(LADO['mao']), np.array(LADO['ponta']); h = (B - A) / np.linalg.norm(B - A); v, f = np.asarray(s.vertices), np.asarray(s.faces); frente = lambda q: ((np.abs(q) * [1, 1, 0] + q * [0, 0, 1] - A) @ h) * (np.abs(q[:, 0]) > .4) * (q[:, 1] > .5)
+    zona = (np.abs(pts[:, 0]) > .4) & (pts[:, 1] > .5) & (pts[:, 1] < .8); arv, np_, nn = cKDTree(pts[zona]), pts[zona], nor[zona]; area = trimesh.Trimesh(v, f, process=False).area
+    for _ in range(3):
+        n = len(v); v, f = dividir(v, f, lambda q, c: (frente(q) > .055) & (c > aresta)); N = trimesh.Trimesh(v, f, process=False).vertex_normals[n:]
+        d, i = arv.query(v[n:], k=24); igual = (nn[i] * N[:, None]).sum(-1) > .6; ok = igual.any(1) & (d[np.arange(len(d)), igual.argmax(1)] < .006); v[n:][ok] = np_[i[np.arange(len(d)), igual.argmax(1)]][ok]
+    t = trimesh.Trimesh(v, f, process=False); assert abs(t.area / area - 1) < .02, 'a divisão mudou a superfície'; return t
+
+def normais(v, N, arestas, peca):
+    """O contorno cresce pela normal: suave e curta dentro das dobras, ele não solta cacos. Vale para a armadura toda e para as mãos do corpo."""
+    i0, i1 = np.concatenate([arestas, arestas[:, ::-1]]).T; g = np.maximum(np.bincount(i0, minlength=len(v)), 1)[:, None]; media = lambda a: np.stack([np.bincount(i0, a[i1, c], len(v)) for c in range(a.shape[1])], 1) / g; S = N
+    for _ in range(3): S = S + media(S); S = S / (np.linalg.norm(S, axis=1, keepdims=True) + 1e-9)
+    funda = ((media(v) - v) * S).sum(1, keepdims=True) / (np.bincount(i0, np.linalg.norm(v[i0] - v[i1], axis=1), len(v))[:, None] / g + 1e-9); S = S * (1 - .92 * passa(media(funda), .0, .2)) * (1 if peca else .75)
+    return S if peca else np.where(((np.abs(v[:, 0]) > .4) & (v[:, 1] > .5) & (v[:, 1] < .8))[:, None], S, N)
+
+def limpar_pintura(p, c):
+    """A IA escurece as costas: iguala a cor da camisa e da calça em volta do corpo e apaga as pontas pretas dos dedos."""
+    x, y = np.abs(p[:, 0]), p[:, 1]; claro, sat = c.max(1), (c.max(1) - c.min(1)) / (c.max(1) + 1e-6); pele = (c[:, 0] > c[:, 2] * 1.35) & (claro > .45)
+    verde = (c[:, 1] > c[:, 0] * 1.03) & (sat > .22)
+    for zona in ((y > .66) & (y < 1.18) & (x < .34) & ~pele & ~verde & (claro > .42), (y > .19) & (y < .74) & (x < .3) & (c[:, 1] >= c[:, 0] * .95) & (sat > .15)):
+        idx = np.flatnonzero(zona & (claro > .1)); frente = idx[p[idx, 2] > .1]; alvo = np.median(c[frente], 0)
+        am = idx[:: max(1, len(idx) // 30000)]; arv = cKDTree(p[am]); _, viz = arv.query(p[idx], k=60, distance_upper_bound=.09, workers=-1); viz = np.minimum(viz, len(am) - 1)
+        media = c[am][viz].mean(1); c[idx] = np.clip(c[idx] * (alvo / np.maximum(media, .08)) ** .85, 0, 1)
+        if alvo.min() > .6:  # camisa: some com o recorte que a IA desenhou nas costas
+            k = (passa(-p[idx, 2], 0, .05) * passa(p[idx, 1], .74, .8) * passa(p[idx, 1], 1.12, 1.07) * passa(np.abs(p[idx, 0]), .2, .15) * .85)[:, None]; c[idx] = c[idx] * (1 - k) + alvo * k
+            risco = (p[:, 2] < -.01) & (x < .19) & (y > .77) & (y < 1.1) & ~verde & (claro < .6); c[risco] = alvo
+    mao = (x > .415) & (y < .8) & (y > .5); escuro = mao & (claro < .5); c[escuro] = np.median(c[mao & pele], 0) * .93
+    return c
+
+def main(entrada, nome, tri=14000, lado=1024):
+    t0 = time.time(); m = trimesh.load(entrada, force='mesh', process=False); v = np.asarray(m.vertices, float); peca = PECAS.get(nome); esc = 2 / np.ptp(v[:, 1]); f = np.asarray(m.faces); v = v * peca['escala'] + peca['lugar'] if peca else (v - [0, v[:, 1].min(), 0]) * esc; uv = np.asarray(m.visual.uv)
+    img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
+    if peca and 'par' in peca:
+        x, z, g = peca['par']; g = np.radians(g); v = np.stack([v[:, 0] * np.cos(g) + v[:, 2] * np.sin(g) + x, v[:, 1], v[:, 2] * np.cos(g) - v[:, 0] * np.sin(g) + z], 1)
+    if peca and 'luva' in peca:
+        a, b, c, d = peca['apaga']; liso = (v[:, 0] > a) & (v[:, 0] < b) & (v[:, 1] > c) & (v[:, 1] < d) & (v[:, 2] < -.04); liso = np.tile(liso, 2); f = so_pele(v, f, ilha=1500); v = calcar(v, peca['luva'])  # a parede de dentro sai antes de encolher: depois ela fica fina demais para separar
+    if peca and ('par' in peca or 'luva' in peca): f = np.concatenate([f, f[:, ::-1] + len(v)]); v = np.concatenate([v, v * [-1, 1, 1]]); uv = np.concatenate([uv, uv])
+    if peca: v = alisar(v, f, peca['alisa'])
+    if peca and 'niveis' in peca: a, b, z = np.array(peca['niveis']).T; v = np.stack([v[:, 0], np.interp(v[:, 1], a, b), v[:, 2] + np.interp(v[:, 1], a, z)], 1)
+    if peca and 'ombreira' in peca: v, f, fora = separar_ombreiras(v, f, peca['ombreira'])
+    if peca and 'oco' in peca:  # engrossa a parede para dentro: fina, a redução misturava os dois lados e saíam cacos pretos
+        d = v - peca['oco']; k = por_dentro(v, trimesh.Trimesh(v, f, process=False).vertex_normals, np.array(peca['oco'])); v[k] -= d[k] * .07
+    elif not peca or 'luva' not in peca: f = so_pele(v, f, ilha=1500 if peca else 0)
+    orig = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(orig, 1500000, seed=1)
+    bar = trimesh.triangles.points_to_barycentric(orig.triangles[fi], pts); q = (uv[f[fi]] * bar[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = orig.face_normals[fi]
+    if peca and 'brinco' in peca:  # a IA pintou o brinco todo de vermelho: separa o nó pelo tom e a conta pela altura
+        luz = .3 + .7 * cor.max(1, keepdims=True); no = cor[:, 0] > cor[:, 2] * 3.5; conta = ~no & (pts[:, 1] < -.18); cor = luz * np.where(no[:, None], (1, .5, .3), np.where(conta[:, None], (.3, .4, 1), (1, 1, 1)))
+    escuro = (cor.max(1) < .12) & ((pts[:, 1] > -.1) | (np.abs(pts[:, 0]) > .2))  # sombra preta que a IA pintou no cordão do colar
+    cor = acertar_cores(pts, nor, cor, peca) if peca and 'tinta' in peca else np.clip(cor * peca['brilho'], 0, 1) if peca else limpar_pintura(pts, cor)
+    if peca and 'colar' in peca: cor[escuro] = np.array(peca['tinta']['couro']) * .85
+    if peca and 'luva' in peca: cor[liso[f[fi]].all(1)] = peca['tinta']['couro']
+    print('pintura lida', round(time.time() - t0, 1), 's', len(f), 'triângulos')
+    s = trimesh.Trimesh(v, f, process=False); s.merge_vertices(merge_tex=True, merge_norm=True)
+    if peca:  # pedacinhos soltos da IA
+        partes = trimesh.graph.connected_components(s.face_adjacency, nodes=np.arange(len(s.faces))); s.update_faces(np.concatenate([p for p in partes if len(p) > 200])); s.remove_unreferenced_vertices()
+    a, b = fast_simplification.simplify(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.int32), target_count=tri, agg=4); s = trimesh.Trimesh(a, b); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices(); print('leve', len(s.faces), 'triângulos')
+    if peca:  # a redução dobra alguns triângulos por cima dos vizinhos, e o contorno aparecia neles: vira de volta quem está contra todos os lados
+        adj = s.face_adjacency; i0, i1 = np.concatenate([adj, adj[:, ::-1]]).T; n = len(s.faces); contra = np.bincount(i0, (s.face_normals[i0] * s.face_normals[i1]).sum(1), n) / np.maximum(np.bincount(i0, minlength=n), 1) < -.2
+        s = trimesh.Trimesh(s.vertices, np.where(contra[:, None], s.faces[:, ::-1], s.faces), process=False); print('dobrados', contra.sum())
+    if not peca or 'luva' in peca: s = refinar_dedos(s, pts, nor, .02 if peca else .014); print('com dedos', len(s.faces), 'triângulos')
+    atlas = xatlas.Atlas(); atlas.add_mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.uint32), np.asarray(s.vertex_normals, np.float32)); op = xatlas.PackOptions(); op.resolution = lado; op.padding = 3; op.bilinear = True; atlas.generate(pack_options=op)
+    vm, nf, nuv = atlas[0]; N = normais(np.asarray(s.vertices), np.asarray(s.vertex_normals), s.edges_unique, peca)
+    P, N = np.asarray(s.vertices)[vm], N[vm]; print('recorte', round(time.time() - t0, 1), 's', len(P), 'pontos', atlas.chart_count, 'recortes')
+    tex, cheio = assar(P, N, nf, nuv, lado, pts, nor, cor, .2 if peca and 'oco' in peca else .02); Image.fromarray((tex * 255).astype(np.uint8)).save(f'modelos/{nome}.webp', quality=90, method=6)
+    sv = np.asarray(s.vertices); arestas = s.edges_unique
+    if peca and 'osso' in peca: osso, w = np.zeros((len(sv), 4), int), np.tile([1., 0, 0, 0], (len(sv), 1)); osso[:, 0] = OSSOS.index(peca['osso'])
+    elif peca and 'ombreira' in peca:  # cada pedaço inteiro é ombreira ou peito: ponto a ponto, a cava esticava junto com o braço
+        n, g = connected_components(coo_matrix((np.ones(len(arestas)), arestas.T), (len(sv), len(sv))), False); voto = np.bincount(g, fora[cKDTree(v).query(sv)[1]], n) / np.bincount(g, minlength=n); print('pedaços', n, 'ombreira', np.bincount(g)[voto > .5], 'dúvida', voto[(voto > .1) & (voto < .9)].round(2)); osso, w = pesos_peca(sv, voto[g] > .5)
+    else: osso, w = pesos(sv, arestas)
+    outra = {}
+    if peca and 'colar' in peca:  # dois caimentos da mesma malha: sobre a camisa e sobre o peitoral
+        (P, N), (P2, N2) = [(q[vm], normais(q, trimesh.Trimesh(q, s.faces, process=False).vertex_normals, arestas, peca)[vm]) for q in (pendurar(sv, peca['colar'], r) for r in (['aventureiro'], ['aventureiro', 'peitoral_ferro']))]; outra = {'pos_peito': P2, 'nor_peito': N2}
+    osso, w = osso[vm], w[vm]
+    if peca and 'sob' in peca:
+        q = por_joia(sv, peca); P, N = q[vm], normais(q, trimesh.Trimesh(q, s.faces, process=False).vertex_normals, arestas, peca)[vm] * .6  # contorno mais fino: a joia é miúda
+        if 'brinco' in peca: nf = np.concatenate([nf, nf[:, ::-1] + len(P)]); P, N = (np.concatenate([k, k * [-1, 1, 1]]) for k in (P, N)); nuv, osso, w = (np.concatenate([k, k]) for k in (nuv, osso, w))
+    juntas = {k: list(p) for k, p in MEIO.items()}
+    for s_, k in (('E', 1), ('D', -1)): juntas.update({n + s_: [p[0] * k, p[1], p[2]] for n, p in LADO.items()})
+    assert np.isfinite(w).all() and np.allclose(w.sum(1), 1), 'peso inválido'; assert len(P) < 65536, 'pontos demais para índice de 16 bits'
+    b64 = lambda a, t: base64.b64encode(np.asarray(a, t).tobytes()).decode()
+    json.dump({**{k: b64(q, '<f4') for k, q in outra.items()}, **({k: peca[k] for k in ('cobre', 'aperta', 'tira', 'sob') if k in peca} if peca else {}), 'ossos': OSSOS, 'juntas': juntas, 'pos': b64(P, '<f4'), 'nor': b64(N, '<f4'), 'uv': b64(nuv, '<f4'), 'idx': b64(nf, '<u2'), 'osso': b64(osso, 'u1'), 'peso': b64(w, '<f4')}, open(f'modelos/{nome}.json', 'w'))
+    if not peca: marcar_roupa(nome)
+    print('pronto', round(time.time() - t0, 1), 's; textura coberta', round(cheio * 100), '%')
+
+def marcar_roupa(nome):
+    """Anota no corpo quais triângulos são da calça de pano (verde), das botas e das mãos, para sumirem quando a pessoa veste outras."""
+    d = json.load(open(f'modelos/{nome}.json')); le = lambda k, t, n: np.frombuffer(base64.b64decode(d[k]), t).reshape(-1, n); T = le('uv', '<f4', 2)[le('idx', '<u2', 3)]; Y = le('pos', '<f4', 3)[le('idx', '<u2', 3)][:, :, 1].mean(1)
+    img = np.asarray(Image.open(f'modelos/{nome}.webp').convert('RGB'), float) / 255; m = T.mean(1, keepdims=True); q = (np.concatenate([m, T * .7 + m * .3], 1) * len(img)).astype(int).clip(0, len(img) - 1); c = img[q[..., 1], q[..., 0]]
+    verde = ((c[..., 1] > c[..., 0] * 1.03) & (c.max(-1) - c.min(-1) > .22 * c.max(-1))).sum(1) >= 2; maos = [OSSOS.index(o) for o in OSSOS if o.startswith(('mao', 'dedo', 'polegar'))]; mao = (np.isin(le('osso', 'u1', 4), maos) * le('peso', '<f4', 4)).sum(1)[le('idx', '<u2', 3)]; A, B = np.array(LADO['antebraco']), np.array(LADO['mao']); longe = ((le('pos', '<f4', 3) * [1, 0, 0]).__abs__() + le('pos', '<f4', 3) * [0, 1, 1] - B) @ (B - A) / np.linalg.norm(B - A); mao = (mao.max(1) > .02) & (longe[le('idx', '<u2', 3)].min(1) > -.075); partes = {'calca': verde & (Y > .1) & (Y < .75), 'bota': ~verde & (Y < .23), 'mao': mao}
+    d.pop('calca', None); d['roupa'] = {k: base64.b64encode(np.flatnonzero(p).astype('<u2').tobytes()).decode() for k, p in partes.items()}; json.dump(d, open(f'modelos/{nome}.json', 'w')); print('roupa do corpo:', {k: int(p.sum()) for k, p in partes.items()})
+
+def arma(entrada, nome, tri=3000, lado=512):
+    a = ARMAS[nome]; m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = np.asarray(m.vertices, float), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
+    alt = (v[:, 1] - v[:, 1].min()) / np.ptp(v[:, 1]); c0, c1 = a['cabo']; k = 1 - (1 - a['fino']) * passa(alt, c0 - .02, c0 + .005) * (1 - passa(alt, c1 - .005, c1 + .02)); v = np.stack([v[:, 2] * k, v[:, 0] * k, (alt - (c0 + c1) / 2) * np.ptp(v[:, 1])], 1) * a['comprimento'] / np.ptp(v[:, 1])
+    o = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]
+    couro = (cor[:, 0] > cor[:, 2] * 1.5) & (abs(pts[:, 2]) < (c1 - c0) * a['comprimento'] * .8); luz = cor[couro].max(1); cor = np.clip(cor * a['brilho'], 0, 1); cor[couro] = np.clip(np.outer(luz / np.median(luz), a['couro']), 0, 1)  # a IA avermelha o couro
+    o.merge_vertices(merge_tex=True, merge_norm=True); partes = trimesh.graph.connected_components(o.face_adjacency, nodes=np.arange(len(o.faces))); o.update_faces(np.concatenate([p for p in partes if len(p) > 200])); o.remove_unreferenced_vertices()
+    s = trimesh.Trimesh(*fast_simplification.simplify(np.asarray(o.vertices, np.float32), np.asarray(o.faces, np.int32), target_count=tri, agg=4)); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices()
+    atlas = xatlas.Atlas(); atlas.add_mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.uint32), np.asarray(s.vertex_normals, np.float32)); op = xatlas.PackOptions(); op.resolution = lado; op.padding = 3; op.bilinear = True; atlas.generate(pack_options=op)
+    vm, nf, nuv = atlas[0]; P, N = np.asarray(s.vertices)[vm], np.asarray(s.vertex_normals)[vm]; assert np.isfinite(N).all() and len(P) < 65536
+    tex, cheio = assar(P, N, nf, nuv, lado, pts, nor, cor); Image.fromarray((tex * 255).astype(np.uint8)).save(f'modelos/{nome}.webp', quality=92, method=6)
+    b64 = lambda x, t: base64.b64encode(np.asarray(x, t).tobytes()).decode(); json.dump({'pos': b64(P, '<f4'), 'nor': b64(N, '<f4'), 'uv': b64(nuv, '<f4'), 'idx': b64(nf, '<u2')}, open(f'modelos/{nome}.json', 'w'))
+    print('arma', len(nf), 'triângulos', P.min(0).round(3), P.max(0).round(3), 'couro', couro.sum(), 'coberta', round(cheio * 100), '%')
+
+def assar(P, N, F, UV, lado, pts, nor, cor, lados=.02):
+    """Pinta a textura nova: para cada ponto dela, a cor do lugar mais próximo no modelo original."""
+    onde = np.full((lado, lado), -1); bc = np.zeros((lado, lado, 3)); T = UV[F] * lado
+    for k, t in enumerate(T):
+        x0, y0 = np.maximum(np.floor(t.min(0)).astype(int) - 1, 0); x1, y1 = np.minimum(np.ceil(t.max(0)).astype(int) + 1, lado)
+        X, Y = np.meshgrid(np.arange(x0, x1) + .5, np.arange(y0, y1) + .5); (ax, ay), (bx, by), (cx, cy) = t; d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(d) < 1e-9: continue
+        u = ((by - cy) * (X - cx) + (cx - bx) * (Y - cy)) / d; v = ((cy - ay) * (X - cx) + (ax - cx) * (Y - cy)) / d; w = 1 - u - v; ok = (u >= -.02) & (v >= -.02) & (w >= -.02)
+        yy, xx = np.nonzero(ok); onde[yy + y0, xx + x0] = k; bc[yy + y0, xx + x0] = np.stack([u, v, w], -1)[ok]
+    ys, xs = np.nonzero(onde >= 0); k = F[onde[ys, xs]]; b = bc[ys, xs][..., None]; p, n = (P[k] * b).sum(1), (N[k] * b).sum(1)
+    d, i = cKDTree(pts).query(p, k=8, workers=-1); custo = d + lados * (1 - (nor[i] * n[:, None]).sum(-1)); o = np.argsort(custo, 1)[:, :3]; tex = np.zeros((lado, lado, 3)); tex[ys, xs] = cor[np.take_along_axis(i, o, 1)].mean(1)
+    vaz = np.argwhere(onde < 0); _, j = cKDTree(np.stack([ys, xs], 1)).query(vaz, workers=-1); tex[vaz[:, 0], vaz[:, 1]] = tex[ys[j], xs[j]]; return tex, len(ys) / lado ** 2
+
+if __name__ == '__main__':
+    (arma if sys.argv[2] in ARMAS else main)(sys.argv[1], sys.argv[2], *map(int, sys.argv[3:5]))
