@@ -1,4 +1,4 @@
-<button id="eldora-hub-toggle" onclick="alternarHubControles()">🎮</button>
+<button id="eldora-hub-toggle" onclick="const e = Capital3D.estado(); document.getElementById('check-capital3d').checked = e.quer; document.getElementById('check-capital3d-leve').checked = e.leve; alternarHubControles()">🎮</button>
 
 <div id="eldora-controles-hub" class="hud-panel oculta-hub">
     <div class="hub-header">
@@ -23,6 +23,22 @@
         <div class="hub-setting">
             <label>Tamanho</label>
             <input type="range" id="slider-tamanho" min="50" max="150" value="100" oninput="ajustarTamanhoJoystick()">
+        </div>
+
+        <div class="hub-setting">
+            <label for="check-capital3d">Capital em 3D</label>
+            <label class="switch">
+                <input type="checkbox" id="check-capital3d" onchange="Capital3D.escolher(this.checked)">
+                <span class="slider-round"></span>
+            </label>
+        </div>
+
+        <div class="hub-setting">
+            <label for="check-capital3d-leve">Gráficos 3D leves</label>
+            <label class="switch">
+                <input type="checkbox" id="check-capital3d-leve" onchange="Capital3D.qualidade(this.checked)">
+                <span class="slider-round"></span>
+            </label>
         </div>
     </div>
 </div>

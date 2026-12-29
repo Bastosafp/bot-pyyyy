@@ -64,6 +64,8 @@
     for (const p of C.PORTAS) g.fillRect(px(p.centro.x - .9), px(p.centro.z - .4), 1.8 * e, 2.6 * e);
     const mask = new T.CanvasTexture(c); mask.flipY = false;
     const gr = O.TEX.grama(), ca = O.TEX.calcada(), m = O.ajustar(new T.MeshStandardMaterial(Object.assign({ roughness: .95 }, { map: gr.map, normalMap: ca.normalMap })), { recorte: false });
+    // manchas largas da grama guardadas no azul da máscara: o chão leve lê tudo de uma vez
+    const im = g.getImageData(0, 0, n, n), tg = gr.map.image, lin = v => { v = ((v % tg.width) + tg.width) % tg.width; return v | 0; }; for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const c = v => (v / e - TAM / 2) * .043 * tg.width; im.data[(z * n + x) * 4 + 2] = Math.min(255, 510 * Math.pow(tg.data[(lin(c(z)) * tg.width + lin(c(x))) * 4 + 1] / 255, 2.2)); } g.putImageData(im, 0, 0);
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, { tCal: { value: ca.map }, tMas: { value: mask } });
       s.fragmentShader = 'uniform sampler2D tCal,tMas; float misto;\n' + window.Rio.GLSL + s.fragmentShader.replace('#include <map_fragment>', `
@@ -76,9 +78,20 @@
         .replace('#include <normal_fragment_maps>', T.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vUv \)/g, 'texture2D( normalMap, vUv*.36 )').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*misto;'));
     };
     m.customProgramCacheKey = () => 'chao';
+    // no leve o chão ocupa quase a tela toda: menos leituras de pintura, e a conta da margem só perto do rio
+    const l = O.barato(m); l.onBeforeCompile = s => {
+      Object.assign(s.uniforms, { tCal: { value: ca.map }, tMas: { value: mask } });
+      s.fragmentShader = 'uniform sampler2D tCal,tMas;\n' + window.Rio.GLSL + s.fragmentShader.replace('#include <map_fragment>', `
+        float grama=vUv.y>50.?gramaRio(vUv):1.; if(grama<0.) discard;
+        vec4 g1=mapTexelToLinear(texture2D(map,vUv*.21)), tc=texture2D(tCal,vUv*.36), ca=mapTexelToLinear(tc);
+        vec3 mk=texture2D(tMas,(vUv+${(TAM / 2).toFixed(1)})/${TAM.toFixed(1)}).rgb; float borda=tc.g-.42, onda=mk.b*.5;
+        vec3 gm=g1.rgb*(.5+onda*3.4); gm=mix(gm,vec3(.16,.11,.065)*(.6+g1.g*3.),smoothstep(.02,.5,mk.r+borda*.4)*.75);
+        diffuseColor.rgb*=mix(gm,ca.rgb*(.75+onda*1.8),smoothstep(.44,.56,mk.r+borda*1.1))*(1.-.62*mk.g)*(.45+.55*smoothstep(0.,.3,grama));`);
+    }; l.customProgramCacheKey = () => 'chaoLeve';
     const p = new T.PlaneGeometry(TAM * 1.7, TAM * 1.7).rotateX(-Math.PI / 2), uv = p.attributes.uv, po = p.attributes.position; for (let i = 0; i < 4; i++) uv.setXY(i, po.getX(i), po.getZ(i));
     mask.wrapS = mask.wrapT = T.ClampToEdgeWrapping;
-    const chao = new T.Mesh(p, m); chao.receiveShadow = true; cidade.add(chao); MAT.chao = m;
+    const chao = new T.Mesh(p, m); chao.receiveShadow = true; chao.renderOrder = 1; cidade.add(chao); // por último entre os opacos: não pinta o que as casas já cobrem
+    MAT.chao = m;
     const dados = g.getImageData(0, 0, n, n).data;
     return (x, z) => { const i = (Math.floor(px(z)) * n + Math.floor(px(x))) * 4; return dados[i] > 60 || dados[i + 1] > 150 || window.Rio.molhado(x, z, 1.7) || window.Rio.altura(x, z) > 0; };
   }
@@ -141,7 +154,7 @@
     const s = new T.Mesh(g.clone().rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: t, color: 0x05060c, transparent: true, opacity: .42, alphaTest: .1, depthWrite: false }));
     const pe = new T.Mesh(new T.PlaneGeometry(1.1, .7).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tBrilho, color: 0x05060c, transparent: true, opacity: .6, depthWrite: false }));
     s.position.y = .065; pe.position.y = .06; cena.add(m, s, pe);
-    const a = Object.assign({ m, s, pe, t, x, z, olha: 0, anda: false, fase: rnd(0, 3), lugar: 'cidade', alt, base: g.attributes.position.array.slice() }, o); atores.push(a);
+    const a = Object.assign({ m, s, pe, t, x, z, olha: 0, anda: false, fase: rnd(0, 3), lugar: 'cidade', alt }, o); atores.push(a); if (a.id || a.pose) a.dobra = dobravel(m.material, a);
     if (a.id && !a.rota && a.lugar === 'cidade') C.REDONDOS.push([x, z, .3]);
     if (a.braco) { // braço solto: gira no cotovelo, na frente do corpo; a malha é filha do corpo e segue posição, giro e visibilidade
       const [im, ex, ey] = a.braco, tb = new T.Texture(im); tb.encoding = T.sRGBEncoding; tb.needsUpdate = true; tb.anisotropy = 4; const px = ex * alt, py = ey * alt - .04;
@@ -185,23 +198,29 @@
   const ACENO = { lyria: [.1, .6, .53, 2, .3], mercadora: [-.1, .55, .4, .66, .2], costureira: [-.12, .52, .45, .8, .14], refinador: [.12, .52, .32, .62, .16], selene: [.15, .44, .38, .6, .12], paracelso: [.183, .4, .27, .72, .15], flora: [-.138, .47, .38, .56, .12], intendente: [-.15, .51, .34, .6, .1] };
   // uma batida: ergue o martelo devagar, segura e desce rápido. Devolve o ângulo do braço e a força do impacto.
   const batida = t => t < .5 ? [.4 + 1.4 * (1 - Math.cos(t * 6.283)) / 2, 0] : t < .62 ? [1.8, 0] : t < .72 ? [1.8 - 1.4 * Math.pow((t - .62) / .1, 2), 0] : [.4 + .12 * Math.sin((t - .72) * 11.2), 1 - (t - .72) / .28];
+  // a dobra é calculada na placa de vídeo: refazer a malha no processador a cada quadro travava o desenho todo
+  function dobravel(material, a) {
+    const D = { uSopro: { value: new T.Vector3() }, uPasso: { value: new T.Vector2() }, uAceno: { value: new T.Vector4(...(a.aceno || [0, 0, 9, 9])) }, uAlt: { value: a.alt } };
+    material.onBeforeCompile = s => {
+      Object.assign(s.uniforms, D);
+      s.vertexShader = 'uniform vec3 uSopro; uniform vec2 uPasso; uniform vec4 uAceno; uniform float uAlt;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec2 q=position.xy/uAlt; float y0=max(0.,q.y), f=uSopro.x, g=uSopro.z, lado=sign(uAceno.x);
+        float w=clamp((q.x*lado-uAceno.x*lado)/.1,0.,1.)*(q.y>uAceno.z&&q.y<uAceno.w?1.:0.), c=cos(uSopro.y*w), n=sin(uSopro.y*w); vec2 d=q-uAceno.xy; q=uAceno.xy+vec2(d.x*c-d.y*n,d.x*n+d.y*c);
+        q.x*=1.+.016*sin(f)*sin(min(1.,y0)*3.14); q.y+=.012*sin(f)*y0; q.x+=.011*sin(f*.6)*y0*y0;
+        float perna=max(0.,1.-y0/.3), p=sin(uPasso.y); q.y+=uPasso.x*(max(0.,q.x>0.?p:-p)*.075*perna+abs(cos(uPasso.y))*.022*(1.-perna)); q.x+=uPasso.x*p*.035*y0;
+        q+=vec2(.05,-.13)*g*y0; transformed.xy=q*uAlt;`);
+    };
+    material.customProgramCacheKey = () => 'dobra'; return D;
+  }
   function dobrar(a, dt) {
-    if (calmo) return; const p = a.m.geometry.attributes.position, b = a.base, H = a.alt, f = a.fase * .24, passo = a.pose && a.anda ? a.fase * .95 : null, lado = a.anda && a.pose ? (Math.sin(a.olha - giro) < 0 ? -1 : 1) : 1;
+    if (calmo) return; const f = a.fase * .24, passo = a.pose && a.anda ? a.fase * .95 : null, lado = a.anda && a.pose ? (Math.sin(a.olha - giro) < 0 ? -1 : 1) : 1;
     a.m.scale.x = lado; a.golpe = Math.max(0, (a.golpe || 0) - dt); let g = 0;
     if (a.braco) { // bate por conta própria; quando alguém conversa, só bate se houver um pedido
       const forja = a.golpe > 0 || (falando !== a && Math.sin(f * .35) > -.3); a.bate = forja ? (a.bate + dt / 1.15) % 1 : 0; const [ang, imp] = forja ? batida(a.bate) : [0, 0]; g = imp * .3;
       a.braco.rotation.z += (ang - a.braco.rotation.z) * Math.min(1, dt * (a.bate > .62 ? 40 : 14)); a.braco.position.y = a.cotovelo[1] + (.012 * Math.sin(f) - .13 * g) * a.cotovelo[1]; a.braco.position.x = a.cotovelo[0] + .05 * g * a.cotovelo[1]; a.faisca.material.opacity = imp * imp * .9;
     }
     const ac = a.aceno && (falando === a || Math.sin(f * .5) > .55) ? a.aceno[4] * Math.sin(f * 5) : 0;
-    for (let i = 0; i < p.count; i++) {
-      let x = b[i * 3] / H, y = b[i * 3 + 1] / H; const y0 = Math.max(0, y);
-      if (ac) { const [ox, oy, base, topo] = a.aceno, s = Math.sign(ox), w = Math.min(1, Math.max(0, (x * s - ox * s) / .1)) * (y > base && y < topo ? 1 : 0); if (w) { const c = Math.cos(ac * w), n = Math.sin(ac * w), dx = x - ox, dy = y - oy; x = ox + dx * c - dy * n; y = oy + dx * n + dy * c; } }
-      x *= 1 + .016 * Math.sin(f) * Math.sin(Math.min(1, y0) * 3.14); y += .012 * Math.sin(f) * y0; x += .011 * Math.sin(f * .6) * y0 * y0;
-      if (passo !== null) { const perna = Math.max(0, 1 - y0 / .3), s = Math.sin(passo); y += Math.max(0, x > 0 ? s : -s) * .075 * perna + Math.abs(Math.cos(passo)) * .022 * (1 - perna); x += s * .035 * y0; }
-      if (g) { y -= .13 * g * y0; x += .05 * g * y0; }
-      p.setXY(i, x * H, y * H);
-    }
-    p.needsUpdate = true;
+    const D = a.dobra; D.uSopro.value.set(f, ac, g); D.uPasso.value.set(passo === null ? 0 : 1, passo || 0);
   }
 
   // ---------- estátua do criador: o cristal some, o cavaleiro ergue o teclado e a mensagem abre (mapa_interativo.js) ----------
@@ -384,13 +403,20 @@
   el('golpe').onclick = atacar; if (!toque) el('golpe').textContent = 'Atacar (F)';
 
   // ---------- qualidade ----------
-  const baratear = (g, l) => g.traverse(o => { if (!o.isMesh) return; if (o.name === 'capim') o.visible = !l; const m = o.material; if (l && m.isMeshStandardMaterial) o.material = O.barato(m); else if (!l && m.caro) o.material = m.caro; });
+  const baratear = (g, l) => g.traverse(o => { if (!o.isMesh) return; if (o.name === 'capim') o.visible = !l; const m = o.material; if (Array.isArray(m)) { o.varios = m; if (l) o.material = O.barato(MAT.liso); } else if (!l && o.varios) o.material = o.varios; else if (l && m.isMeshStandardMaterial) o.material = O.barato(m); else if (!l && m.caro) o.material = m.caro; });
   function qualidade(l) {
     leve = l; sol.shadow.mapSize.setScalar(l ? 1024 : 2048); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; }
     baratear(cena, l);
-    render.shadowMap.type = l ? T.PCFShadowMap : T.PCFSoftShadowMap; cena.traverse(o => { if (o.isMesh) o.material.needsUpdate = true; });
+    render.shadowMap.type = l ? T.BasicShadowMap : T.PCFSoftShadowMap; // no leve, uma leitura de sombra por ponto em vez de 17
+    cena.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     escala = l && fraca && lugar === 'cidade' ? .7 : 1; misturarLuz(1); acertarLuzes();
     el('quali').textContent = l ? 'Qualidade: leve' : 'Qualidade: alta'; medir();
+  }
+  // no leve, as miudezas de quarteirões longe do herói somem: a essa distância a névoa já as cobre
+  const LONGE = 14; let miudezas = null;
+  function esconderMiudezas() {
+    miudezas = miudezas || cidade.children.filter(o => o.userData.miudo);
+    for (const o of miudezas) { const e = o.geometry.boundingSphere; o.visible = !leve || Math.hypot(e.center.x - heroi.x, e.center.z - heroi.z) - e.radius < LONGE; }
   }
   el('quali').onclick = () => { escolheu = true; qualidade(!leve); };
   function medir() {
@@ -435,8 +461,8 @@
     for (const p of portas) { const d = Math.hypot(heroi.x - p.c.x, heroi.z - p.c.z) < 2.9 ? -1.75 : 0; p.a += (d - p.a) * Math.min(1, dt * 5); p.m.rotation.y = p.a; }
     for (const a of aves) { const k = a.f + t * a.v; a.g.position.set(Math.cos(k) * a.r, a.h + Math.sin(t + a.f), -6 + Math.sin(k) * a.r); a.g.rotation.y = -k; const b = Math.sin(t * 9 + a.f * 5) * .6; a.a.rotation.z = b; a.b.rotation.z = -b; a.g.visible = luz.noite < .8; }
     fumaca.uniforms.forca.value = .34 - .16 * luz.noite; ar.uniforms.forca.value = .35 + .6 * luz.noite;
-    if (Math.abs(heroi.x - ancora.x) > 3 || Math.abs(heroi.z - ancora.y) > 3) { ancora.set(heroi.x, heroi.z); sombraNova = true; }
-    if (sombraNova) { sol.target.position.set(ancora.x, 0, ancora.y); sol.position.copy(sol.target.position).addScaledVector(luz.dir, 65); render.shadowMap.needsUpdate = true; sombraNova = false; }
+    if (Math.max(Math.abs(heroi.x - ancora.x), Math.abs(heroi.z - ancora.y)) > (leve ? 6 : 3)) { ancora.set(heroi.x, heroi.z); sombraNova = true; }
+    if (sombraNova) { if (!la) esconderMiudezas(); sol.target.position.set(ancora.x, 0, ancora.y); sol.position.copy(sol.target.position).addScaledVector(luz.dir, 65); render.shadowMap.needsUpdate = true; sombraNova = false; }
 
     proximo = null; let menor = 2.6; for (const a of atores) if (a.id && a.lugar === lugar) { const d = Math.hypot(a.x - heroi.x, a.z - heroi.z); if (d < menor) { menor = d; proximo = a; } }
     const dist2 = d => Math.hypot(heroi.x - d.porta.x, heroi.z - d.porta.z), porta = la ? null : Object.keys(SALAS).find(k => dist2(SALAS[k]) < 1.7); acao = null;

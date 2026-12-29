@@ -29,6 +29,7 @@
         const cam = c.cameras && c.cameras.main;
         const canvas = c.game && c.game.canvas;
         if (!cam || !canvas) return null;
+        if (window.Capital3D?.ativa()) return window.Capital3D.paraTela(x, y);
         const r = canvas.getBoundingClientRect();
         const escala = r.width / (c.scale.width || r.width);
         return { x: r.left + (x - cam.worldView.x) * cam.zoom * escala, y: r.top + (y - cam.worldView.y) * cam.zoom * escala };

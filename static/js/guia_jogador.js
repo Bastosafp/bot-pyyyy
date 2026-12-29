@@ -132,9 +132,10 @@
         if (Math.hypot(dx, dy) < 110) return esconder(); // já está perto do NPC
         const r = canvas.getBoundingClientRect();
         const escala = r.width / (cena.scale.width || r.width);
-        const sx = r.left + (jogador.x - cam.worldView.x) * cam.zoom * escala;
-        const sy = r.top + (jogador.y - cam.worldView.y) * cam.zoom * escala;
-        const ang = Math.atan2(dy, dx);
+        const c3 = window.Capital3D?.ativa() ? window.Capital3D : null, eu = c3?.paraTela(jogador.x, jogador.y);
+        const sx = eu ? eu.x : r.left + (jogador.x - cam.worldView.x) * cam.zoom * escala;
+        const sy = eu ? eu.y : r.top + (jogador.y - cam.worldView.y) * cam.zoom * escala;
+        const ang = c3 ? c3.angulo(jogador.x, jogador.y, npc.x, npc.y) : Math.atan2(dy, dx);
         const raio = 46;
         seta.style.left = (sx + Math.cos(ang) * raio - 13) + 'px';
         seta.style.top = (sy + Math.sin(ang) * raio - 12) + 'px';

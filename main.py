@@ -3148,8 +3148,9 @@ espelhos_coliseu_ativos = set()
 fila_coliseu_evento_id = None
 fila_coliseu_entrada = {}
 COLISEU_ENTRADAS_DIARIAS = DAILY_FREE_ENTRIES
-COLISEU_ENTRADA_X = 4 * 32
-COLISEU_ENTRADA_Y = 35 * 32
+# Diante do portão do Coliseu no mapa atual (o mesmo ponto para onde o ícone leva o herói).
+COLISEU_ENTRADA_X = 9 * 32 + 16
+COLISEU_ENTRADA_Y = 55 * 32 + 48
 COLISEU_RAIO_FILA = 150
 
 

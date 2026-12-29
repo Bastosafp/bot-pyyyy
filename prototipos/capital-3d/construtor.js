@@ -173,12 +173,12 @@
   const mundo = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(topo());
   const cores = {};
   const corLin = h => cores[h] || (cores[h] = new T.Color(h).convertSRGBToLinear());
-  const QUARTEIRAO = 26;
+  const QUARTEIRAO = 26, MIUDO = .5; // peças com raio menor que MIUDO ficam em malhas à parte, que o modo leve esconde ao longe
 
   function por(mat, g, m, hex = 0xffffff, ao = 1) {
     const M = m ? topo().clone().multiply(m) : topo(), N = new T.Matrix3().getNormalMatrix(M), e = M.elements;
-    const k = mat + '|' + Math.floor(e[12] / QUARTEIRAO) + ',' + Math.floor(e[14] / QUARTEIRAO);
-    const L = LOTES[k] || (LOTES[k] = { mat, p: [], n: [], u: [], c: [], i: [] });
+    g.computeBoundingSphere(); const miudo = g.boundingSphere.radius < MIUDO && mat !== 'capim' && mat !== 'poca', k = mat + '|' + Math.floor(e[12] / QUARTEIRAO) + ',' + Math.floor(e[14] / QUARTEIRAO) + (miudo ? '|m' : '');
+    const L = LOTES[k] || (LOTES[k] = { mat, miudo, p: [], n: [], u: [], c: [], i: [] });
     const P = g.attributes.position, No = g.attributes.normal, Uv = g.attributes.uv, C = g.attributes.color, base = L.p.length / 3, c = corLin(hex), v = new T.Vector3();
     let ymin = Infinity; if (ao < 1) for (let i = 0; i < P.count; i++) ymin = Math.min(ymin, P.getY(i));
     for (let i = 0; i < P.count; i++) {
@@ -190,12 +190,21 @@
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) L.i.push(base + g.index.getX(i)); else for (let i = 0; i < P.count; i++) L.i.push(base + i);
   }
+  // sem pintura, estes só diferem no brilho, que o modo leve não usa: viram uma malha só, com um grupo para cada
+  const LISOS = ['liso', 'metal', 'vidroEscuro'];
+  function juntarLisos() {
+    for (const k of Object.keys(LOTES)) {
+      const L = LOTES[k]; if (!LISOS.includes(L.mat)) continue; const j = 'lisos' + k.slice(L.mat.length), J = LOTES[j] || (LOTES[j] = { mat: 'liso', miudo: L.miudo, p: [], n: [], u: [], c: [], i: [], grupos: [] }), base = J.p.length / 3;
+      J.grupos.push([J.i.length, L.i.length, MAT[L.mat]]); for (const q of ['p', 'n', 'u', 'c']) for (const v of L[q]) J[q].push(v); for (const v of L.i) J.i.push(base + v); delete LOTES[k];
+    }
+  }
   function fechar(cena) {
-    let tri = 0;
+    let tri = 0; juntarLisos();
     for (const k in LOTES) {
       const L = LOTES[k], g = new T.BufferGeometry(), f = (n, a, s) => g.setAttribute(n, new T.Float32BufferAttribute(a, s));
       f('position', L.p, 3); f('normal', L.n, 3); f('uv', L.u, 2); f('color', L.c, 3); g.setIndex(L.i); tri += L.i.length / 3;
-      const m = new T.Mesh(g, MAT[L.mat]); m.name = L.mat;
+      if (L.grupos) L.grupos.forEach(([a, n], i) => g.addGroup(a, n, i));
+      const m = new T.Mesh(g, L.grupos ? L.grupos.map(q => q[2]) : MAT[L.mat]); m.name = L.mat; if (L.miudo) { g.computeBoundingSphere(); m.userData.miudo = true; }
       m.castShadow = !['capim', 'poca', 'interior', 'raio', 'janelaCeu'].includes(L.mat); m.receiveShadow = L.mat !== 'poca';
       if (MAT[L.mat].sombra) m.customDepthMaterial = MAT[L.mat].sombra;
       if (L.mat === 'poca') m.renderOrder = 2;

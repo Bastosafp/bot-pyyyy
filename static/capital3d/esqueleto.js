@@ -1,0 +1,93 @@
+// Esqueleto universal: prende um modelo pintado (modelos/<nome>.json + .webp, feitos por preparar_modelo.py) e dá movimento a ele.
+// O personagem olha para +z. E = esquerda dele (+x), D = direita dele (-x). Altura total 2.
+(function () {
+  'use strict';
+  const T = window.THREE, PI = Math.PI, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const PAI = { tronco: 'quadril', cabeca: 'tronco', capa: 'tronco', rabo: 'cabeca' }; for (const s of 'ED') Object.assign(PAI, { ['braco' + s]: 'tronco', ['antebraco' + s]: 'braco' + s, ['mao' + s]: 'antebraco' + s, ['perna' + s]: 'quadril', ['canela' + s]: 'perna' + s, ['pe' + s]: 'canela' + s });
+  const MEMBRO = {}; for (const s of 'ED') Object.assign(MEMBRO, { ['braco' + s]: 'antebraco' + s, ['antebraco' + s]: 'mao' + s, ['mao' + s]: 'ponta' + s, ['perna' + s]: 'canela' + s, ['canela' + s]: 'pe' + s });
+  const DEDOS = ['dedo1', 'dedo2', 'dedo3', 'dedo4', 'polegar']; for (const s of 'ED') for (const d of DEDOS) { PAI[d + s] = 'mao' + s; PAI[d + 'b' + s] = d + s; MEMBRO[d + s] = d + 'b' + s; MEMBRO[d + 'b' + s] = d + 'c' + s; }
+
+  // mão fechada de 0 (aberta) a 1 (punho no cabo da arma); fechaE e fechaD de cada movimento. Sem nada, a mão fica relaxada
+  function dobrarDedos(pose, preso) {
+    for (const s of 'ED') { const k = preso[s] ? 1 : pose['fecha' + s] ?? .22, l = s === 'E' ? -1 : 1; for (const d of DEDOS) { const p = d === 'polegar'; pose[d + s] = p ? [.3 * k, 0, l * .95 * k] : [0, 0, l * 1.35 * k]; pose[d + 'b' + s] = p ? [.55 * k, 0, l * .7 * k] : [0, 0, l * 1.55 * k]; } } return pose;
+  }
+
+  // fora do golpe, a arma vai baixa e ao lado do corpo. O pulso fica firme: a mão e a arma acompanham o braço, que balança menos para a lâmina não chegar ao rosto
+  function carregarArma(pose) { const b = clamp(pose.bracoD[0] * .5, -.4, .3); return Object.assign(pose, { bracoD: [b + .1, 0, -.26], antebracoD: [-.3 + Math.min(0, b) * .3, 0, 0], maoD: [.05, 0, 0] }); }
+
+  // ---------- movimentos: valem para qualquer personagem. t em segundos → { osso: [rx, ry, rz, torção em volta do próprio osso] } com braços e pernas retos para baixo em zero ----------
+  const S = Math.sin, base = { bracoE: [0, 0, .2], bracoD: [0, 0, -.2], antebracoE: [-.18, 0, 0], antebracoD: [-.18, 0, 0] };
+  const GOLPE = 1.15; // segundos de um golpe inteiro
+  const MOVIMENTOS = {
+    parado: t => ({ ...base, tronco: [.012 * S(t * 2), 0, 0], cabeca: [.02 * S(t * 2 - .6), .1 * S(t * .5), .015 * S(t * .9)], bracoE: [.03 * S(t * 2), 0, .2 + .025 * S(t * 2)], bracoD: [.03 * S(t * 2), 0, -.2 - .025 * S(t * 2)], capa: [.05 + .03 * S(t * 1.3), 0, 0], rabo: [.03 * S(t * 1.5), 0, .04 * S(t * 1.1)] }),
+    andar: t => { const p = t * 7.2, s = S(p), c = Math.cos(p); return { pernaE: [-s * .62, 0, 0], canelaE: [.12 + Math.max(0, c) * .85, 0, 0], peE: [-s * .1, 0, 0], pernaD: [s * .62, 0, 0], canelaD: [.12 + Math.max(0, -c) * .85, 0, 0], peD: [s * .1, 0, 0], bracoE: [s * .6, 0, .16], bracoD: [-s * .6, 0, -.16], antebracoE: [-.45 - .15 * s, 0, 0], antebracoD: [-.45 + .15 * s, 0, 0], quadril: [0, -s * .1, c * .03], tronco: [.07, s * .2, 0], cabeca: [-.04, -s * .1, -c * .02], capa: [.32 + .08 * S(p * 2), 0, .04 * s], rabo: [.18 + .1 * S(p * 2 - .8), 0, .1 * s] }; },
+    correr: t => { const p = t * 11.5, s = S(p), c = Math.cos(p); return { pernaE: [-s * .9 - .12, 0, 0], canelaE: [.3 + Math.max(0, c) * 1.25, 0, 0], peE: [-s * .15, 0, 0], pernaD: [s * .9 - .12, 0, 0], canelaD: [.3 + Math.max(0, -c) * 1.25, 0, 0], peD: [s * .15, 0, 0], bracoE: [s * .95, 0, .22], bracoD: [-s * .95, 0, -.22], antebracoE: [-1.35, 0, 0], antebracoD: [-1.35, 0, 0], quadril: [0, -s * .14, 0], tronco: [.2, s * .28, 0], cabeca: [-.16, -s * .14, 0], capa: [.5 + .1 * S(p * 2), 0, .04 * s], rabo: [.25 + .1 * S(p * 2 - .8), 0, .1 * s], pula: .07 * Math.abs(s) }; },
+    acenar: t => ({ ...MOVIMENTOS.parado(t), bracoE: [.25, -.65, 1.65], antebracoE: [0, 0, 1.35 + .34 * S(t * 8), .5], maoE: [0, 0, .1, .5], cabeca: [.03, 0, -.08 + .025 * S(t * 4)], tronco: [0, 0, -.03] }),
+    conversar: t => ({ ...MOVIMENTOS.parado(t), bracoE: [-.35 + .1 * S(t * 2.3), 0, .28], antebracoE: [-1.15 + .28 * S(t * 3.1), 0, .15], bracoD: [-.2 + .1 * S(t * 1.9 + 1), 0, -.24], antebracoD: [-.9 + .3 * S(t * 2.7 + 2), 0, -.1], cabeca: [.05 * S(t * 3.4), .1 * S(t * 1.2), .04 * S(t * 1.7)], fala: true }),
+    trabalhar: t => { const f = t / 1.05 % 1, k = f < .55 ? (1 - Math.cos(f / .55 * PI)) / 2 : f < .68 ? 1 - ((f - .55) / .13) ** 2 : .08 * S((f - .68) * 9.8), imp = f > .68 ? 1 - (f - .68) / .32 : 0; return { bracoD: [-.75 - 1.5 * k, 0, -.12], antebracoD: [-.55 - .95 * k, 0, 0], maoD: [-.1, 0, 0], bracoE: [-.6, 0, .1], antebracoE: [-.7, 0, -.25], tronco: [.2 - .24 * k + .05 * imp, -.18 + .3 * k, 0], cabeca: [.12 - .08 * k, .1 - .15 * k, 0], pernaE: [-.22, 0, .05], canelaE: [.25, 0, 0], pernaD: [.12, 0, -.05], canelaD: [.1, 0, 0], capa: [.1 + .1 * k, 0, 0], rabo: [.1 * k, 0, 0], bate: imp }; },
+    // golpe de cima para baixo: ergue a espada acima da cabeça, desce reto num corte rápido com a passada à frente, segura embaixo e volta à guarda
+    atacar: t => { const f = t / GOLPE % 1, m = (a, b) => { const k = clamp((f - a) / (b - a)); return k * k * (3 - 2 * k); }, arma = m(0, .27), corta = m(.32, .44), volta = m(.7, .99), v = (g, a, c) => (g + (a - g) * arma) + (c - a) * corta + (g - c) * volta, tres = (g, a, c) => g.map((x, i) => v(x, a[i], c[i]));
+      return { quadril: [0, v(-.1, -.15, .1), 0], tronco: [v(.05, -.14, .34), v(-.05, -.12, .12), 0], cabeca: [v(0, .06, -.2), v(.15, .25, -.2), 0], bracoD: tres([-.4, 0, -.3], [-2.7, 0, -.72], [-.6, 0, .02]), antebracoD: tres([-.6, 0, 0], [-.05, 0, 0], [-.08, 0, 0]), maoD: tres([.3, 0, 0], [.7, 0, 0], [.85, 0, 0]), bracoE: [v(-.5, -1, .6), 0, .35], antebracoE: [v(-.7, -.8, -.4), 0, 0], pernaE: [v(-.3, -.35, -1.1), 0, .08], canelaE: [v(.3, .5, .95), 0, 0], pernaD: [v(.25, .2, .9), 0, -.08], canelaD: [v(.25, .3, .2), 0, 0], peE: [v(0, -.15, .15), 0, 0], peD: [v(-.45, -.45, -.6), 0, 0], capa: [v(.1, .05, .6), 0, 0], rabo: [v(0, .1, .3), 0, 0], corte: f > .32 && f < .48 }; }
+  };
+
+  // ---------- luz suave de desenho e contorno escuro (no meio do rosto o contorno recua para dentro da cabeça: ali ele riscava os olhos) ----------
+  const tons = new T.DataTexture(new Uint8Array([176, 172, 190, 222, 220, 228, 255, 255, 255, 255, 255, 255]), 4, 1, T.RGBFormat); tons.minFilter = tons.magFilter = T.LinearFilter; tons.needsUpdate = true;
+  const espessura = { value: .0065 }, [CONTORNO, CONTORNO_PECA, CONTORNO_ARMA] = [[true, 1], [true, 0], [false, 0]].map(([skinning, rosto]) => { const m = new T.MeshBasicMaterial({ color: 0x050201, side: T.BackSide, skinning }); m.onBeforeCompile = s => { s.uniforms.espessura = espessura; s.uniforms.rosto = { value: rosto }; s.vertexShader = 'uniform float espessura, rosto;\n' + s.vertexShader.replace('#include <begin_vertex>', 'float olhos = rosto * smoothstep( .1, .2, position.z ) * smoothstep( 1.2, 1.36, position.y ) * step( position.y, 1.6 ) * step( abs( position.x ), .37 );\n vec3 transformed = position + normal * espessura * ( 1. - olhos ) - vec3( 0., 0., .09 * olhos );'); }; return m; });
+
+  const ler = (b64, Tipo) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Tipo(u.buffer); };
+  async function carregar(nome) {
+    const [r, mapa] = await Promise.all([fetch('modelos/' + nome + '.json'), new Promise((ok, no) => new T.TextureLoader().load('modelos/' + nome + '.webp', ok, undefined, () => no(new Error('Não consegui abrir a pintura de ' + nome))))]);
+    if (!r.ok) throw new Error('Não consegui abrir o modelo ' + nome); const d = await r.json(), geo = new T.BufferGeometry(), por = (n, v, t) => geo.setAttribute(n, new T.BufferAttribute(v, t));
+    por('position', ler(d.pos, Float32Array), 3); por('normal', ler(d.nor, Float32Array), 3); por('uv', ler(d.uv, Float32Array), 2); if (d.osso) { por('skinIndex', ler(d.osso, Uint8Array), 4); por('skinWeight', ler(d.peso, Float32Array), 4); } geo.setIndex(new T.BufferAttribute(ler(d.idx, Uint16Array), 1));
+    let geoPeito = null; if (d.pos_peito) { geoPeito = geo.clone(); geoPeito.setAttribute('position', new T.BufferAttribute(ler(d.pos_peito, Float32Array), 3)); geoPeito.setAttribute('normal', new T.BufferAttribute(ler(d.nor_peito, Float32Array), 3)); } // caimento por cima do peitoral
+    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { ossos: d.ossos, juntas: d.juntas, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
+  }
+
+  // o corpo por baixo de uma peça: a mesma malha, sem os triângulos que a peça cobre, para a roupa não atravessar o metal
+  function semCoberto(geo, { cobre, aperta, some }) {
+    const p = geo.attributes.position, i = geo.index.array, fica = [], MEIO_Z = .07, acha = (areas, k) => areas.find(([a, b, c, d]) => { const x = Math.abs(p.getX(k)), y = p.getY(k); return x >= a && x <= b && y >= c && y <= d; }), dentro = Uint8Array.from({ length: p.count }, (_, k) => acha(cobre, k) ? 1 : 0), novo = p.clone();
+    for (let k = 0; k < p.count; k++) { const a = acha(aperta, k); if (!a) continue; const x = p.getX(k), z = p.getZ(k) - MEIO_Z, f = Math.max(0, 1 - a[4] / (Math.hypot(x, z) || 1)); novo.setXYZ(k, x * f, p.getY(k) - a[5], z * f + MEIO_Z); }
+    const fora = new Set(some); for (let k = 0; k < i.length; k += 3) if (!fora.has(k / 3) && !(dentro[i[k]] && dentro[i[k + 1]] && dentro[i[k + 2]])) fica.push(i[k], i[k + 1], i[k + 2]);
+    const g = new T.BufferGeometry(); for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]); g.setAttribute('position', novo); g.setIndex(new T.BufferAttribute(new Uint16Array(fica), 1)); return g;
+  }
+
+  // cada uso do mesmo modelo ganha seu próprio esqueleto; malha e pintura são divididas entre todos
+  function criar(modelo) {
+    const { ossos: nomes, juntas } = modelo, grupo = new T.Group(), J = n => new T.Vector3(...juntas[n]), bones = nomes.map(n => { const b = new T.Bone(); b.name = n; return b; }), O = Object.fromEntries(nomes.map((n, i) => [n, bones[i]]));
+    const repouso = {}, preso = {}, giroMundo = {}, baixo = new T.Vector3(0, -1, 0), solta = [];
+    // o modelo vem em pose A: cada osso de braço e perna nasce girado para a direção em que foi desenhado, e zero passa a ser "reto para baixo"
+    for (const n of nomes) {
+      const pai = PAI[n], gp = pai ? giroMundo[pai] : new T.Quaternion(), g = MEMBRO[n] ? new T.Quaternion().setFromUnitVectors(baixo, J(MEMBRO[n]).sub(J(n)).normalize()) : /^pe/.test(n) ? new T.Quaternion() : gp.clone(); giroMundo[n] = g;
+      O[n].position.copy(pai ? J(n).sub(J(pai)).applyQuaternion(gp.clone().invert()) : J(n)); O[n].quaternion.copy(gp.clone().invert()).multiply(g); if (/^(dedo|polegar)/.test(n)) repouso[n] = O[n].quaternion.clone(); (pai ? O[pai] : grupo).add(O[n]); if (/^pe/.test(n)) solta.push(O[n]);
+    }
+    grupo.updateMatrixWorld(true); const esq = new T.Skeleton(bones), corpo = new T.SkinnedMesh(modelo.geo, modelo.material), contorno = new T.SkinnedMesh(modelo.geo, CONTORNO); for (const m of [corpo, contorno]) { m.bind(esq, new T.Matrix4()); m.frustumCulled = false; grupo.add(m); }
+    const e = new T.Euler(), q = new T.Quaternion(), qt = new T.Quaternion(), eixo = new T.Vector3(0, 1, 0), p = new T.Vector3(), alturaPe = juntas.peE[1]; let relogio = Math.random() * 3, atual = null;
+    function chao() { // o pé mais baixo fica sempre no chão, qualquer que seja o tamanho das pernas
+      grupo.updateMatrixWorld(true); let y = Infinity; for (const b of solta) y = Math.min(y, grupo.worldToLocal(b.getWorldPosition(p)).y); O.quadril.position.y += alturaPe - y;
+    }
+    function mover(nome, dt, direto) { // cada osso persegue a pose do movimento, então a troca entre movimentos é suave
+      if (nome !== atual) { atual = nome; if (nome === 'atacar') relogio = 0; } // o golpe sempre começa do começo
+      relogio += dt; if (preso.D) preso.D.visible = nome !== 'trabalhar'; // ali o braço bate martelo: a arma fica guardada
+      const cru = MOVIMENTOS[nome](direto === undefined ? relogio : direto), pose = dobrarDedos(preso.D && nome !== 'atacar' && nome !== 'trabalhar' ? carregarArma(cru) : cru, preso), k = direto === undefined ? 1 - Math.exp(-dt * (nome === 'atacar' || nome === 'trabalhar' ? 30 : 14)) : 1;
+      if (pecas.cabeca && nome === 'acenar') pose.antebracoE[2] -= .3; if (pecas.cabeca && nome === 'trabalhar') { pose.bracoD[2] -= .55; pose.antebracoD[2] -= .8; } // o elmo é mais largo que a cabeça: a mão passa mais aberta
+      for (const n of nomes) { const [rx, ry, rz, tor = 0] = pose[n] || [0, 0, 0]; q.setFromEuler(e.set(rx, ry, rz)); if (tor) q.multiply(qt.setFromAxisAngle(eixo, tor)); if (repouso[n]) q.premultiply(repouso[n]); O[n].quaternion.slerp(q, k); } chao(); O.quadril.position.y += pose.pula || 0; return pose;
+    }
+    // equipamento: a peça usa os mesmos ossos do corpo, uma em cada lugar ('peito', 'cabeca'...). vestir(lugar, null) tira
+    const pecas = {}; let coberto = null;
+    function vestir(lugar, m) {
+      if (pecas[lugar]) { grupo.remove(...pecas[lugar].malhas); delete pecas[lugar]; }
+      if (m) pecas[lugar] = { modelo: m, malhas: [m.material, CONTORNO_PECA].map(mat => { const o = new T.SkinnedMesh(m.geo, mat); o.bind(esq, new T.Matrix4()); o.frustumCulled = false; grupo.add(o); return o; }) };
+      for (const p of Object.values(pecas)) if (p.modelo.geoPeito) for (const o of p.malhas) o.geometry = pecas.peito ? p.modelo.geoPeito : p.modelo.geo;
+      for (const p of Object.values(pecas)) for (const o of p.malhas) o.visible = !pecas[p.modelo.sob]; // o anel some debaixo da luva e o brinco debaixo do elmo
+      if (coberto) coberto.dispose(); const l = Object.values(pecas).map(p => p.modelo); coberto = l.length ? semCoberto(modelo.geo, { cobre: l.flatMap(p => p.cobre), aperta: l.flatMap(p => p.aperta), some: l.flatMap(p => p.tira ? [...modelo.roupa[p.tira]] : []) }) : null; corpo.geometry = contorno.geometry = coberto || modelo.geo;
+    }
+    // arma na mão: a mão fecha e a arma (modelo de carregar) fica presa na palma, com o cabo ao longo do eixo z dela. segurar(null) solta
+    function segurar(arma, s = 'D') {
+      if (preso[s]) O['mao' + s].remove(preso[s]); preso[s] = null; if (!arma) return;
+      const m = 'mao' + s, objeto = preso[s] = new T.Group(); objeto.add(new T.Mesh(arma.geo, arma.material), new T.Mesh(arma.geo, CONTORNO_ARMA)); objeto.position.copy(J('palma' + s).sub(J(m)).applyQuaternion(giroMundo[m].clone().invert())); O[m].add(objeto);
+    }
+    return { grupo, ossos: O, corpo, contorno, mover, vestir, segurar, soltar() { esq.dispose(); } };
+  }
+
+  window.Esqueleto = { carregar, criar, MOVIMENTOS, GOLPE, espessura };
+})();

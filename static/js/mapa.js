@@ -578,6 +578,7 @@ class MapaScene extends Phaser.Scene {
         // Disponibiliza os objetos de referência do Tiled para sistemas como
         // MapaInterativo, que posicionam elementos animados sobre o mapa.
         this.tilemap = map;
+        window.Capital3D?.preparar(this);
 
         const marcadoresCapital = map.getObjectLayer('Zonas de Profundidade')?.objects || [];
         const obterMarcadorCapital = nome => marcadoresCapital.find(obj =>
@@ -3919,7 +3920,8 @@ class MapaScene extends Phaser.Scene {
         if (
             this.carregamentoMapaFinalizado ||
             !this.graficosProntos ||
-            !this.mobsMapaInicialPronto
+            !this.mobsMapaInicialPronto ||
+            window.Capital3D?.segurar(this) // a Capital 3D ainda está montando a cidade
         ) return;
 
         this.carregamentoMapaFinalizado = true;
@@ -5567,7 +5569,8 @@ class MapaScene extends Phaser.Scene {
         if (!conexao?.connected || !this.player?.body || this.travadoNoPortal) return;
         conexao.emit('mover', {
             x: Math.round(this.player.x), y: Math.round(this.player.y),
-            skin: this.skinResolvida || this.skinAtiva
+            skin: this.skinResolvida || this.skinAtiva,
+            cidade3d: window.Capital3D?.usando() || false
         });
     }
 
@@ -5591,7 +5594,8 @@ class MapaScene extends Phaser.Scene {
             socket.emit('mover', { 
                 x: Math.round(this.player.x), 
                 y: Math.round(this.player.y), 
-                skin: this.skinResolvida || this.skinAtiva 
+                skin: this.skinResolvida || this.skinAtiva,
+                cidade3d: window.Capital3D?.usando() || false
             });
         }
 
@@ -6183,9 +6187,9 @@ function iniciarMapa(reg, skin, x, y) {
         render: {
             antialias: true,
             pixelArt: false,
-            roundPixels: true,
-            transparent: false
+            roundPixels: true
         },
+        transparent: Boolean(window.Capital3D), // a Capital 3D aparece por trás do Phaser
         backgroundColor: '#000000' 
     };
     

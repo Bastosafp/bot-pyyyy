@@ -104,15 +104,21 @@
   }
 
   // ---------- vida: pétalas descendo, vitórias-régias, peixes ----------
-  const PETALAS = 46, flutua = [], peixes = []; let petalas, regias, salto; const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), UM = new T.Vector3(1, 1, 1);
+  const PETALAS = 46, peixes = []; let petalas, regias, salto;
   const lamb = (cor, o) => new T.MeshLambertMaterial(Object.assign({ color: new T.Color(cor).convertSRGBToLinear() }, o));
   function geoPeixe() { // corpo e cauda em uma peça só, nadando para +x
     const p = [.42, 0, 0, .12, 0, .12, -.3, 0, .03, -.3, 0, -.03, .12, 0, -.12, .1, .09, 0, .1, -.08, 0, -.52, 0, .15, -.44, 0, 0, -.52, 0, -.15], ix = [0, 5, 1, 1, 5, 2, 2, 5, 3, 3, 5, 4, 4, 5, 0, 0, 1, 6, 1, 2, 6, 2, 3, 6, 3, 4, 6, 4, 0, 6, 2, 3, 8, 2, 8, 7, 3, 9, 8];
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
   }
   function criarVida(grupo) {
-    petalas = new T.InstancedMesh(new T.CircleGeometry(.1, 5).rotateX(-PI / 2).scale(1.35, 1, .8), lamb(0xffffff, { side: T.DoubleSide }), PETALAS); petalas.frustumCulled = false;
-    for (let i = 0; i < PETALAS; i++) { flutua.push({ x: rnd(-34, 34), d: rnd(-.86, .86), g: rnd(0, 6), v: rnd(.8, 1.05) }); petalas.setColorAt(i, new T.Color([0xb58af0, 0xd9a8f5, 0x8f63d6, 0xf2c4e8][i % 4]).convertSRGBToLinear()); }
+    petalas = new T.InstancedMesh(new T.CircleGeometry(.1, 5).rotateX(-PI / 2).scale(1.35, 1, .8), lamb(0xffffff, { side: T.DoubleSide }), PETALAS);
+    // a descida das pétalas é calculada na placa de vídeo: reenviar as posições a cada quadro travava o desenho
+    const solta = new T.InstancedBufferAttribute(new Float32Array(PETALAS * 4), 4), id = new T.Matrix4(); petalas.geometry.setAttribute('solta', solta); petalas.geometry.boundingSphere = new T.Sphere(new T.Vector3(0, NIVEL, 63), 37);
+    petalas.material.onBeforeCompile = s => { s.uniforms.uTempo = O.U.tempo; s.vertexShader = 'uniform float uTempo; attribute vec4 solta;\n' + GLSL + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float px=mod(solta.x+34.+uTempo*solta.w*${VEL.toFixed(3)},68.)-34., gi=solta.z+uTempo*.25*(mod(floor(solta.z*50.),2.)*2.-1.), cg=cos(gi), sg=sin(gi);
+      transformed.y+=transformed.x*.08*sin(uTempo*1.6+solta.z*2.)-transformed.z*.08*sin(uTempo*1.9+solta.z); transformed.xz=vec2(cg*transformed.x+sg*transformed.z,cg*transformed.z-sg*transformed.x);
+      transformed+=vec3(px,${(NIVEL + .045).toFixed(3)},eixoRio(px)+solta.y*meiaRio(px)+.16*sin(uTempo*.7+solta.z));`); };
+    for (let i = 0; i < PETALAS; i++) { solta.setXYZW(i, rnd(-34, 34), rnd(-.86, .86), rnd(0, 6), rnd(.8, 1.05)); petalas.setMatrixAt(i, id); petalas.setColorAt(i, new T.Color([0xb58af0, 0xd9a8f5, 0x8f63d6, 0xf2c4e8][i % 4]).convertSRGBToLinear()); }
     regias = new T.Group(); const folha = lamb(0x4f9a45, { side: T.DoubleSide }), flor = lamb(0xf6a6cf), gf = new T.CircleGeometry(1, 16, .35, 5.6).rotateX(-PI / 2), gl = new T.ConeGeometry(.13, .2, 6, 1, true).rotateX(PI);
     for (const [x, d, s, r] of [[-5.2, 1, -1, .46], [-6, .7, -1, .34], [-5.7, 1.6, -1, .3], [5.6, 1.1, 1, .44], [6.5, .8, 1, .36], [-8.4, 1, 1, .42], [-9.1, .7, 1, .3], [9.4, .9, -1, .45], [10.2, 1.2, -1, .32]]) { const o = new T.Mesh(gf, folha); o.scale.set(r, 1, r); o.position.set(x, NIVEL + .035, eixo(x) + s * (meia(x) - d)); o.rotation.y = rnd(0, 6); o.receiveShadow = true; o.userData = { f: rnd(0, 6), x: o.position.x }; regias.add(o); if (r > .41) { const b = new T.Mesh(gl, flor); b.position.y = .1; b.scale.set(1 / r, 1, 1 / r); o.add(b); } }
     const g = geoPeixe(), cores = [lamb(0x0d4a63, { transparent: true, opacity: .7 }), lamb(0xf08a3c, { transparent: true, opacity: .85 })];
@@ -123,7 +129,6 @@
   const DURA = .95;
   function mover(dt, t, perto) {
     petalas.visible = Math.abs(perto.z - 61) < 40; if (!petalas.visible) return; // longe do rio nada disso aparece na tela
-    flutua.forEach((a, i) => { a.x += dt * a.v * VEL; if (a.x > 34) a.x = -34; const z = eixo(a.x) + a.d * meia(a.x) + .16 * S(t * .7 + a.g); Q.setFromEuler(E.set(.08 * S(t * 1.9 + a.g), a.g + t * .25 * (i % 2 ? 1 : -1), .08 * S(t * 1.6 + a.g * 2))); petalas.setMatrixAt(i, M.compose(P.set(a.x, NIVEL + .045, z), Q, UM)); }); petalas.instanceMatrix.needsUpdate = true;
     regias.children.forEach(o => { const f = o.userData.f; o.position.y = NIVEL + .035 + .012 * S(t * 1.4 + f); o.position.x = o.userData.x + .06 * S(t * .6 + f); o.rotation.z = .03 * S(t * 1.1 + f); });
     for (const p of peixes) { p.x += p.v * dt * VEL; if (Math.abs(p.x) > 16) { p.x = -Math.sign(p.v) * 16; p.d = rnd(-.65, .65); } const z = x => eixo(x) + p.d * meia(x) + .5 * S(x * .8 + p.f), r = Math.atan2(-(z(p.x + .1) - z(p.x)), .1); p.o.position.set(p.x, NIVEL + .015, z(p.x)); p.o.rotation.y = (p.v > 0 ? r : r + PI) + .22 * S(t * 7 + p.f); }
     // um peixe pula de tempos em tempos, perto da ponte, e abre anéis na água na saída e na queda
