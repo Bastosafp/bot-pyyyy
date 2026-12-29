@@ -9,7 +9,7 @@
 
   // ---------- telhado de duas águas: fiadas de telha em degrau, cumeeira cedida pelo tempo ----------
   function telhado(cx, y, cz, w, d, eixo, sobe, cor, o = {}) {
-    const beira = o.beira ?? .55, L = (eixo === 'x' ? w : d), S = (eixo === 'x' ? d : w), LT = L + beira * 1.5, meia = S / 2 + beira;
+    const mat = o.telha || 'telha', beira = o.beira ?? .55, L = (eixo === 'x' ? w : d), S = (eixo === 'x' ? d : w), LT = L + beira * 1.5, meia = S / 2 + beira;
     dentro(TR(cx, y, cz, eixo === 'x' ? 0 : Math.PI / 2), () => {
       const R = sobe * meia / (S / 2), comp = Math.hypot(meia, R), ang = Math.atan2(R, meia), fi = Math.max(3, Math.round(comp / .36)), nx = Math.max(2, Math.ceil(LT / 1.1));
       const cede = (u, t) => -Math.sin(Math.PI * u) * Math.min(.22, LT * .014) * (1 - .4 * t) + (O.hash(Math.round(u * nx), cx + cz) - .5) * .05;
@@ -24,12 +24,12 @@
           for (let k = 0; k < 8; k++) { const s = l * (k > 3 ? .5 : 1); c.push(s * musgo, s, s * musgo * .98); }
           const Q = lado > 0 ? [0, 3, 2, 0, 2, 1, 4, 7, 6, 4, 6, 5] : [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]; Q.forEach(q => ix.push(b + q));
         }
-        por('telha', malha(p, n, uv, c, ix), null, cor);
+        por(mat, malha(p, n, uv, c, ix), null, cor);
         caixa('madeira', 0, sobe - R / 2 - .12, lado * meia / 2, LT - .1, .1, comp - .06, 0x6b4a30, { rx: lado * ang });
         for (let x = -LT / 2 + .3; x < LT / 2; x += 1.25) caixa('madeira', x, sobe - R + .06, lado * (meia - .2), .12, .16, .5, 0x5a3d27, { rx: lado * ang });
         for (const e of [1, -1]) caixa('madeira', e * (LT / 2 + .02), sobe - R / 2 + .08, lado * meia / 2, .1, .3, comp + .08, o.viga ?? 0x5a3d27, { rx: lado * ang });
       }
-      for (let x = -LT / 2 + .2; x < LT / 2; x += .42) caixa('telha', x, sobe + .2 + cede(x / LT + .5, 0), 0, .4, .2, .3, cor, { rz: .07 });
+      for (let x = -LT / 2 + .2; x < LT / 2; x += .42) caixa(mat, x, sobe + .2 + cede(x / LT + .5, 0), 0, .4, .2, .3, cor, { rz: .07 });
       // empenas
       for (const e of [1, -1]) dentro(TR(e * L / 2, 0, 0, e * Math.PI / 2), () => {
         const h = sobe - .05, s = S / 2 - .02;
@@ -73,7 +73,7 @@
       for (let i = 0; i < 3; i++) caixa('pedra', 0, -.1 - i * .2, .3 + i * .3, w + .7 + i * .3, .2, .6 + i * .3 - .2, PEDRA);
       const p = mundo(-w / 2 + .02, 0, .1), q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().extractRotation(matrizAtual()));
       PORTAS.push({ p, q, w: w - .04, h, cor: o.corPorta ?? 0x7d4f2c, centro: mundo(0, 0, 1) });
-      if (o.toldo) toldo(0, h + 1.05, w + 2, 1.5, o.toldo); else telhado(0, h + .45, .5, w + .7, 1, 'z', .62, o.corTelha, { beira: .22, viga: 0x5a3d27, parede: 'madeira', corParede: 0x8a6442 });
+      if (o.toldo) toldo(0, h + 1.05, w + 2, 1.5, o.toldo); else telhado(0, h + .45, .5, w + .7, 1, 'z', .62, o.corTelha, { beira: .22, viga: 0x5a3d27, parede: 'madeira', corParede: 0x8a6442, telha: o.telha });
       lanterna(w / 2 + .62, h - .25, .32);
     });
   }
@@ -118,7 +118,7 @@
       y += h;
     }
     const b = andares > 1 && o.balanco !== 0 ? .48 : 0;
-    telhado(cx, y, cz, w + b, d + b, o.eixo || 'x', o.sobe ?? 3, o.corTelha, { viga: o.viga || 0x5a3d27, corParede: o.corAlta ?? o.cor, beira: o.beira, parede: o.empena });
+    telhado(cx, y, cz, w + b, d + b, o.eixo || 'x', o.sobe ?? 3, o.corTelha, { viga: o.viga || 0x5a3d27, corParede: o.corAlta ?? o.cor, beira: o.beira, parede: o.empena, telha: o.telha });
     return y;
   }
 

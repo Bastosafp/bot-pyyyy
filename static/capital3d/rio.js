@@ -136,5 +136,5 @@
     const k = s.t / DURA, voa = k >= 0 && k <= 1; s.o.visible = voa; if (voa) { s.o.position.set(s.x + s.l * k * 1.7, NIVEL + 1.15 * 4 * k * (1 - k) - .06, s.z); s.o.rotation.set(0, s.l > 0 ? 0 : PI, (1 - 2 * k) * 1.05); }
     s.aneis.forEach((a, i) => { const q = (s.t - i * DURA) / 1.6, v = q >= 0 && q < 1; a.visible = v; if (v) { a.position.x = s.x + s.l * 1.7 * i; a.position.z = s.z; a.scale.setScalar(.15 + q * 1.15); a.material.opacity = .7 * (1 - q); } });
   }
-  window.Rio = { GLSL, ponte, criar: grupo => { grupo.add(criarAgua()); criarVida(grupo); }, mover, altura, molhado, agua: () => petalas.parent.children.filter(o => o.name === 'agua')[0], saltar: () => { salto.t = 99; } };
+  window.Rio = { GLSL, texAgua, geoPeixe, ponte, criar: grupo => { grupo.add(criarAgua()); criarVida(grupo); }, mover, altura, molhado, agua: () => petalas.parent.children.filter(o => o.name === 'agua')[0], saltar: () => { salto.t = 99; } };
 })();

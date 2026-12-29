@@ -24,8 +24,9 @@ DEFAULT_SPAWNS = {
     "capital_eldora": (27.0 * 32.0, 29.0 * 32.0),
 }
 REGIONS_DIR = Path(__file__).resolve().parent.parent / "static" / "regions"
-CITY_3D_REGION = "capital_eldora_3d"
-CITY_3D_FILE = REGIONS_DIR.parent / "capital3d" / "colisoes.json"
+CITY_3D_DIR = REGIONS_DIR.parent / "capital3d"
+SUFFIX_3D = "_3d"
+FILES_3D = {"capital_eldora": "colisoes.json", "pradaria_inicial": "colisoes_pradaria.json"}
 
 
 def _finite(value, fallback=0.0):
@@ -46,11 +47,14 @@ def _transform_point(x, y, tile_width, tile_height, flags):
     return x, y
 
 
-@lru_cache(maxsize=1)
-def _city_3d_grid():
-    """Casas fechadas da Capital 3D, geradas a partir da própria cidade (docs/capital-3d.md)."""
+@lru_cache(maxsize=8)
+def _grid_3d(region):
+    """Casas fechadas de um mapa 3D, geradas a partir dele mesmo (docs/capital-3d.md). None se não houver."""
+    name = FILES_3D.get(str(region).removesuffix(SUFFIX_3D))
+    if not name:
+        return None
     try:
-        with CITY_3D_FILE.open("r", encoding="utf-8") as handle:
+        with (CITY_3D_DIR / name).open("r", encoding="utf-8") as handle:
             data = json.load(handle)
         cell, rows = float(data["celula"]), tuple(data["linhas"])
     except (OSError, ValueError, KeyError, TypeError):
@@ -58,19 +62,23 @@ def _city_3d_grid():
     return (cell, rows) if cell > 0 and rows and all(len(row) == len(rows[0]) for row in rows) else None
 
 
+def _is_3d(region):
+    return str(region).endswith(SUFFIX_3D) and _grid_3d(region) is not None
+
+
 def movement_region(player_state):
-    """Quem joga na Capital 3D é conferido pelas paredes dela; os demais, pelo mapa do Tiled."""
+    """Quem joga num mapa 3D é conferido pelas paredes dele; os demais, pelo mapa do Tiled."""
     region = str(player_state.get("regiao") or "capital_eldora")
-    if region == "capital_eldora" and player_state.get("cidade3d") is True and _city_3d_grid():
-        return CITY_3D_REGION
+    if player_state.get("cidade3d") is True and region in FILES_3D and _grid_3d(region):
+        return region + SUFFIX_3D
     return region
 
 
 @lru_cache(maxsize=32)
 def region_geometry(region):
     """Retorna largura, altura e retângulos de colisão de uma região."""
-    if region == CITY_3D_REGION:
-        cell, rows = _city_3d_grid()
+    if _is_3d(region):
+        cell, rows = _grid_3d(region)
         return len(rows[0]) * cell, len(rows) * cell, ()
     safe_region = str(region or "").strip()
     if not safe_region or any(part in safe_region for part in ("/", "\\", "..")):
@@ -210,8 +218,8 @@ def region_geometry(region):
 
 
 def _collides(region, x, y):
-    if region == CITY_3D_REGION:
-        cell, rows = _city_3d_grid()
+    if _is_3d(region):
+        cell, rows = _grid_3d(region)
         row, column = int(y // cell), int(x // cell)
         return not (0 <= row < len(rows) and 0 <= column < len(rows[0])) or rows[row][column] == "1"
     _, _, rectangles = region_geometry(region)
@@ -234,9 +242,9 @@ def safe_spawn(region):
     return DEFAULT_SPAWNS.get(str(region), (32.0, 32.0))
 
 
-def _nearest_open_3d(x, y):
+def _nearest_open_3d(region, x, y):
     """Quem chega dentro de uma casa 3D fica na casa aberta mais perto, como na tela da pessoa."""
-    cell, rows = _city_3d_grid()
+    cell, rows = _grid_3d(region)
     open_cells = (
         ((column + 0.5) * cell, (row + 0.5) * cell)
         for row, line in enumerate(rows) for column, value in enumerate(line) if value == "0"
@@ -254,7 +262,7 @@ def safe_position(region, raw_x, raw_y, fallback=None):
     x = min(max(x, PLAYER_LEFT), map_width - PLAYER_RIGHT)
     y = min(max(y, PLAYER_TOP), map_height - PLAYER_BOTTOM)
     if _collides(region, x, y):
-        return _nearest_open_3d(x, y) if region == CITY_3D_REGION else fallback
+        return _nearest_open_3d(region, x, y) if _is_3d(region) else fallback
     return x, y
 
 

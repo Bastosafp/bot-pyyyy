@@ -1,5 +1,5 @@
-// Capital em 3D. O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
-// pixels do mapa 2D); aqui a posição é convertida para a cidade 3D, que cuida da imagem, da câmera e de por onde se anda.
+// Mapas em 3D (Capital e Pradaria Inicial). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
+// pixels do mapa 2D); aqui a posição é convertida para o mundo 3D, que cuida da imagem, da câmera e de por onde se anda.
 // A cidade roda num iframe atrás do Phaser, para não misturar nomes, teclas e estilos com os do jogo.
 (function () {
     'use strict';
@@ -18,12 +18,30 @@
         return para[i - 1] + (v - de[i - 1]) * (para[i] - para[i - 1]) / (de[i] - de[i - 1]);
     }
     const colunaY = x3 => { const k = Math.min(1, Math.max(0, (-28 - x3) / 8)); return Y_CENTRO.map((y, i) => y + (Y_OESTE[i] - y) * k); };
-    const para3d = (x, y) => { const x3 = linha(x / TILE, X2, X3); return [x3, linha(y / TILE, colunaY(x3), Z3)]; };
-    const para2d = (x3, z3) => [linha(x3, X3, X2) * TILE, linha(z3, Z3, colunaY(x3)) * TILE];
+    const BLOCO = 1.3; // metros de cada bloco da Pradaria, o mesmo de static/capital3d/pradaria_terreno.js
+    // letreiros: textos do mapa 2D que a cidade 3D já tem nas portas. pontos: avisos presos a um lugar. chao: bloco livre para onde voltar.
+    const REGIOES = {
+        capital_eldora: {
+            pagina: 'index.html', titulo: 'Capital de Eldora em 3D', chao: [50, 48], lado: 200,
+            para3d: (x, y) => { const x3 = linha(x / TILE, X2, X3); return [x3, linha(y / TILE, colunaY(x3), Z3)]; },
+            para2d: (x3, z3) => [linha(x3, X3, X2) * TILE, linha(z3, Z3, colunaY(x3)) * TILE],
+            letreiros: [[256, 228], [1374, 1823], [1792, 2074], [1921, 1152], [1921, 1189], [371, 1159]],
+            pontos: { coliseu: { p2: [320, 1794], x: -46, y: 3.2, z: 32.4 }, estatua: { p2: [1601, 1181], x: 0, y: 6, z: 0 }, cla: { p2: [2978, 2008], x: 43, y: 5, z: 34.5 }, merlin: { p2: [785, 1828], npc: 'merlin' }, flora: { p2: [1344, 625], npc: 'flora' } },
+            toques: [{ x: 6.2, z: -8, w: 1.6, h: 3.6, r: 3, z1: -6.2, ac: { tipo: 'portal' } }, { x: -46, z: 31.6, w: 2, h: 4, r: 2.8, z1: 32.6, ac: { tipo: 'coliseu' } }, { x: 0, z: 0, w: 1.8, h: 6, r: 4.5, z1: 0, ac: { tipo: 'cristal' } }]
+        },
+        pradaria_inicial: {
+            pagina: 'pradaria.html', titulo: 'Pradaria Inicial em 3D', chao: [25, 19], lado: 120,
+            para3d: (x, y) => [(x / TILE - 30) * BLOCO, (y / TILE - 30) * BLOCO],
+            para2d: (x3, z3) => [(x3 / BLOCO + 30) * TILE, (z3 / BLOCO + 30) * TILE],
+            letreiros: [], pontos: {}, toques: [{ x: 21.45, z: -20.54, w: 1.6, h: 3.6, r: 3, z1: -18.7, ac: { tipo: 'portal' } }]
+        }
+    };
+    let R = REGIOES.capital_eldora; // região aberta; só há uma por vez
+    const para3d = (x, y) => R.para3d(x, y), para2d = (x, z) => R.para2d(x, z);
 
-    if (typeof module !== 'undefined' && module.exports) { module.exports = { para3d, para2d }; return; }
+    if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const REGIAO = 'capital_eldora', VERSAO = 1, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 2, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -38,12 +56,13 @@
 
     // ---------- abrir e fechar ----------
     function preparar(cena) {
-        if (cena.regiaoAtual !== REGIAO || !quer3d() || C) return;
+        if (!REGIOES[cena.regiaoAtual] || !quer3d() || C) return;
+        R = REGIOES[cena.regiaoAtual];
         const quadro = document.createElement('iframe');
-        quadro.id = 'capital3d'; quadro.title = 'Capital de Eldora em 3D'; quadro.tabIndex = -1; quadro.setAttribute('aria-hidden', 'true');
+        quadro.id = 'capital3d'; quadro.title = R.titulo; quadro.tabIndex = -1; quadro.setAttribute('aria-hidden', 'true');
         quadro.style.cssText = 'position:absolute;inset:0;z-index:-1;width:100%;height:100%;border:0;pointer-events:none;visibility:hidden';
         const q = localStorage.getItem(QUALIDADE);
-        quadro.src = '/static/capital3d/index.html?v=' + VERSAO + (q ? '&qualidade=' + q : '');
+        quadro.src = '/static/capital3d/' + R.pagina + '?v=' + VERSAO + (q ? '&qualidade=' + q : '');
         const c = C = { cena, quadro, M: null, pronta: false, desistiu: false, figuras: new Map(), telaDe: new Map(), salvos: [], ouvintes: [] };
         el('game-container').prepend(quadro);
         cena.events.once('shutdown', () => fechar(c));
@@ -55,14 +74,14 @@
             if (!j || !j.Motor) { desistir(c, 'a cidade 3D não carregou'); return; }
             j.Motor.passo = t => { if (!c.desistiu) window.atualizarCarregamento?.(92, t + '...'); };
             j.Motor.pronto.then(() => { if (C === c) { c.M = j.Motor; ativar(c); } }).catch(e => desistir(c, e));
-            j.document.getElementById('tela').addEventListener('webglcontextlost', () => { if (C === c && c.pronta) { falhou = true; irParaPraca(cena); } });
+            j.document.getElementById('tela').addEventListener('webglcontextlost', () => { if (C === c && c.pronta) { falhou = true; reabrir(cena); } });
         };
         quadro.onerror = () => desistir(c, 'sem conexão');
     }
     function soltarCarregamento(c) { c.desistiu = true; c.cena.tentarFinalizarCarregamentoMapa?.(); }
     function desistir(c, motivo) {
         if (C !== c) return;
-        console.warn('[Capital 3D] usando o mapa 2D:', motivo);
+        console.warn('[Mapa 3D] usando o mapa 2D:', motivo);
         falhou = true; fechar(c); sairDaParede(c.cena); c.cena.tentarFinalizarCarregamentoMapa?.();
     }
     function fechar(c) {
@@ -74,9 +93,9 @@
     // quem salvou a posição andando na cidade 3D pode cair dentro de uma casa do mapa 2D
     function sairDaParede(cena) {
         if (localStorage.getItem('eldora_andou3d') !== '1' || !cena.player) return;
-        localStorage.removeItem('eldora_andou3d'); cena.player.setPosition(50 * TILE, 48 * TILE);
+        localStorage.removeItem('eldora_andou3d'); cena.player.setPosition(R.chao[0] * TILE, R.chao[1] * TILE);
     }
-    const irParaPraca = cena => cena.executarTransicaoMapa(REGIAO, 50, 48);
+    const reabrir = cena => cena.executarTransicaoMapa(cena.regiaoAtual, ...REGIOES[cena.regiaoAtual].chao);
 
     const segurar = cena => !!C && C.cena === cena && !C.pronta && !C.desistiu;
     const ativa = () => !!C && C.pronta;
@@ -172,10 +191,9 @@
 
     // ---------- desenhos do Phaser que viram gente em pé na cidade ----------
     const DECORACAO = /^(estatua_pedroca|portal_regiao|npc_merlin|npc_atendente|npc_varek|npc_selene|npc_thorek|npc_paracelso|item_forja|item_fornalha|icone_loja_skins|icone_guilda|__DEFAULT|amb_)/;
-    // letreiros do mapa 2D que a cidade 3D já tem nas portas
-    const LETREIROS = [[256, 228], [1374, 1823], [1792, 2074], [1921, 1152], [1921, 1189], [371, 1159]];
     const ehDesenho = o => o.type === 'Sprite' || o.type === 'Image';
-    const ehFigura = o => ehDesenho(o) && o.scrollFactorX !== 0 && o.depth < 20 && !DECORACAO.test(o.texture.key);
+    const noMundo = o => o.depth < 20 || /^(npc|quest)_/.test(o.texture.key); // a viajante da caravana usa a altura do mapa como profundidade
+    const ehFigura = o => ehDesenho(o) && o.scrollFactorX !== 0 && noMundo(o) && !DECORACAO.test(o.texture.key);
     // [colunas, ângulo de cada linha] da folha de quem anda, para virar o desenho junto com a câmera
     function folha(o) {
         const perfil = window.PERFIS_SPRITE_PERSONAGEM?.[o.texture.key], A = { down: 0, left: -Math.PI / 2, right: Math.PI / 2, up: Math.PI };
@@ -217,7 +235,6 @@
     }
 
     // ---------- nomes, balões e avisos do Phaser no lugar certo da tela ----------
-    const PONTOS = { coliseu: { p2: [320, 1794], x: -46, y: 3.2, z: 32.4 }, estatua: { p2: [1601, 1181], x: 0, y: 6, z: 0 }, cla: { p2: [2978, 2008], x: 43, y: 5, z: 34.5 }, merlin: { p2: [785, 1828], npc: 'merlin' }, flora: { p2: [1344, 625], npc: 'flora' } };
     function donoDe(c, o) {
         const { cena } = c;
         if (o === cena.playerNameText) return c.gente.find(g => g.eu);
@@ -228,8 +245,8 @@
     }
     function naTela(c, o) {
         const { M, cena } = c, rua = M.lugar() === 'cidade';
-        for (const k in PONTOS) { // presos a um ponto fixo da cidade
-            const q = PONTOS[k], dx = o.x - q.p2[0], dy = o.y - q.p2[1]; if (Math.abs(dx) > 40 || Math.abs(dy) > (k === 'cla' ? 70 : 24)) continue;
+        for (const k in R.pontos) { // presos a um ponto fixo da cidade
+            const q = R.pontos[k], dx = o.x - q.p2[0], dy = o.y - q.p2[1]; if (Math.abs(dx) > 40 || Math.abs(dy) > (k === 'cla' ? 70 : 24)) continue;
             const g = q.npc ? c.gente.find(n => n.npc === q.npc) : q; if (!g || !rua) return null;
             const t = M.paraTela(g.x, q.npc ? g.alt : q.y, g.z); if (!t.ve || t.frente > 40) return null;
             const y = t.y + (q.npc ? -4 : dy), topo = o.getBounds ? o.getBounds().y - o.y : 0; return { x: t.x + dx, y: Math.max(y, 8 - topo) }; // a mensagem da estátua não some por cima da tela
@@ -254,8 +271,8 @@
         for (const o of cena.children.list) {
             const tp = o.type;
             if (tp === 'Zone' || !o.visible || o.scrollFactorX === 0 || o.scrollFactorX === undefined || /Tilemap/.test(tp)) continue;
-            if (ehDesenho(o) && (o.depth < 20 || DECORACAO.test(o.texture.key))) { if (o.cameraFilter === 0) cena.cameras.main.ignore(o); continue; }
-            if (((tp === 'Ellipse' || tp === 'Arc') && o.depth < 30) || (tp === 'ParticleEmitter' && /^amb_/.test(o.texture?.key || '')) || (tp === 'Rectangle' && (o.depth === 940 || o.alpha < .01 || o.fillAlpha < .01)) || LETREIROS.some(l => Math.hypot(o.x - l[0], o.y - l[1]) < 14)) { cena.cameras.main.ignore(o); continue; }
+            if (ehDesenho(o) && (noMundo(o) || DECORACAO.test(o.texture.key))) { if (o.cameraFilter === 0) cena.cameras.main.ignore(o); continue; }
+            if (((tp === 'Ellipse' || tp === 'Arc') && o.depth < 30) || (tp === 'ParticleEmitter' && /^amb_/.test(o.texture?.key || '')) || (tp === 'Rectangle' && (o.depth === 940 || o.alpha < .01 || o.fillAlpha < .01)) || R.letreiros.some(l => Math.hypot(o.x - l[0], o.y - l[1]) < 14)) { cena.cameras.main.ignore(o); continue; }
             const t = fechado ? null : naTela(c, o); c.salvos.push(o, o.x, o.y);
             if (t) { c.telaDe.set(o, t); o.x = Math.round(t.x); o.y = Math.round(t.y); } else { o.x = -9999; o.y = -9999; }
         }
@@ -301,8 +318,8 @@
         }
         const rua = M.lugar() === 'cidade';
         for (const [o, t] of c.telaDe) if (o.input?.enabled && Math.abs(px - t.x) < Math.max(24, o.displayWidth / 2) && Math.abs(py - t.y + 14) < Math.max(30, (o.displayHeight || 0) / 2)) {
-            const [x, z] = para3d(o.x, o.y), pt = Object.values(PONTOS).find(q => !q.npc && Math.hypot(o.x - q.p2[0], o.y - q.p2[1]) < 80);
-            chegar(c, pt ? pt.x : x, pt ? pt.z : z, pt === PONTOS.estatua ? 4.8 : 3.2, () => acionar(c, o, true)); return;
+            const [x, z] = para3d(o.x, o.y), pt = Object.values(R.pontos).find(q => !q.npc && Math.hypot(o.x - q.p2[0], o.y - q.p2[1]) < 80);
+            chegar(c, pt ? pt.x : x, pt ? pt.z : z, pt && pt === R.pontos.estatua ? 4.8 : 3.2, () => acionar(c, o, true)); return;
         }
         // pessoas e criaturas, da mais perto da câmera para a mais longe
         const alvos = c.gente.filter(g => !g.eu && (g.npc || (g.o.input?.enabled && rua))).map(g => ({ g, a: M.paraTela(g.x, 0, g.z), b: M.paraTela(g.x, g.alt, g.z) })).filter(q => q.a.ve).sort((p, q) => p.a.frente - q.a.frente);
@@ -313,10 +330,9 @@
         }
         if (rua) {
             const portas = Object.entries(M.SALAS).map(([k, s]) => ({ x: s.porta.x, z: s.porta.z, w: 1.4, h: 4, r: 1.7, z1: s.porta.z + 1, ac: { tipo: 'entrar', sala: k } }));
-            portas.push({ x: 6.2, z: -8, w: 1.6, h: 3.6, r: 3, z1: -6.2, ac: { tipo: 'portal' } }, { x: -46, z: 31.6, w: 2, h: 4, r: 2.8, z1: 32.6, ac: { tipo: 'coliseu' } }, { x: 0, z: 0, w: 1.8, h: 6, r: 4.5, z1: 4, x1: 0, ac: { tipo: 'cristal' } });
-            for (const p of portas) {
+            for (const p of portas.concat(R.toques)) {
                 const a = M.paraTela(p.x - p.w, 0, p.z), b = M.paraTela(p.x + p.w, p.h, p.z); if (!a.ve && !b.ve) continue;
-                if (px > Math.min(a.x, b.x) && px < Math.max(a.x, b.x) && py > b.y && py < a.y) { const vz = p.ac.tipo === 'cristal' ? 0 : p.z1; chegar(c, p.x, vz, p.r, () => agir(c, p.ac)); return; }
+                if (px > Math.min(a.x, b.x) && px < Math.max(a.x, b.x) && py > b.y && py < a.y) { chegar(c, p.x, p.z1, p.r, () => agir(c, p.ac)); return; }
             }
         } else if (Math.hypot(...(d => d ? [d[0], d[1] - 5] : [99, 0])(M.doDedo(px, py))) < 1.2) { chegar(c, 0, 5, 1.6, () => agir(c, { tipo: 'sair' })); return; }
         const d = M.doDedo(px, py); if (!d) return;
@@ -332,7 +348,7 @@
     const objeto = (c, teste) => c.cena.children.list.find(o => o.input && teste(o));
     const npcDoJogo = (c, id) => { const n = c.cena.motorNPC?.npcs?.[id]; if (n) acionar(c, n, true); };
     const GENTE = {
-        varek: c => npcDoJogo(c, 'varek'), selene: c => npcDoJogo(c, 'selene'), paracelso: c => npcDoJogo(c, 'paracelso'),
+        varek: c => npcDoJogo(c, 'varek'), selene: c => npcDoJogo(c, 'selene'), paracelso: c => npcDoJogo(c, 'paracelso'), grom: c => npcDoJogo(c, 'grom'), elara: c => npcDoJogo(c, 'elara'),
         flora: () => chamar('abrirLojaReino'), merlin: () => chamar('abrirLojaAventureiro'),
         thorek: { texto: 'O forno está quente e a bigorna não descansa. O que vai ser?', op: [['Abrir a forja', () => chamar('abrirUIForja')], ['Conversar com Thorek', c => npcDoJogo(c, 'thorek')]] },
         refinador: { texto: 'Minério, couro, tecido ou osso: traga bruto que eu devolvo pronto para a forja.', op: [['Abrir o refino', () => chamar('abrirUIRefinaria')]] },
@@ -397,11 +413,11 @@
         paraTela(x, y) { if (!ativa()) return null; const p = C.cena.player, eu = Math.hypot(x - p.x, y - p.y) < 30, [a, b] = eu ? [C.M.heroi.x, C.M.heroi.z] : para3d(x, y), t = C.M.paraTela(a, 1, b); return { x: t.x, y: t.y }; },
         // direção na tela (radianos) de um ponto do mapa 2D para outro, com a câmera girada
         angulo(x1, y1, x2, y2) { const a = para3d(x1, y1), b = para3d(x2, y2), dx = b[0] - a[0], dz = b[1] - a[1], g = C.M.giro(); return Math.atan2(dx * Math.sin(g) + dz * Math.cos(g), dx * Math.cos(g) - dz * Math.sin(g)); },
-        escolher(sim) { localStorage.setItem(ESCOLHA, sim ? '1' : '0'); falhou = false; const cena = window.jogoEldora?.scene?.getScene('MapaScene'); if (cena?.regiaoAtual === REGIAO && !cena.isDead) irParaPraca(cena); },
+        escolher(sim) { localStorage.setItem(ESCOLHA, sim ? '1' : '0'); falhou = false; const cena = window.jogoEldora?.scene?.getScene('MapaScene'); if (REGIOES[cena?.regiaoAtual] && !cena.isDead) reabrir(cena); },
         qualidade(leve) { localStorage.setItem(QUALIDADE, leve ? 'leve' : 'alta'); if (ativa()) C.M.qualidade(leve); },
         estado: () => ({ quer: quer3d(), leve: ativa() ? C.M.leve() : localStorage.getItem(QUALIDADE) !== 'alta' }),
-        // paredes da cidade 3D para o servidor conferir os passos; no console: copy(JSON.stringify(Capital3D.colisoes()))
-        colisoes: () => C.M.colisoes(para3d),
+        // paredes do mapa 3D aberto, para o servidor conferir os passos (docs/capital-3d.md)
+        colisoes: () => C.M.colisoes(para3d, R.lado),
         teste: () => C && Object.assign(C, { para2d, ritmo })
     };
 })();

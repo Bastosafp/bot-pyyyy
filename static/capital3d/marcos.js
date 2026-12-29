@@ -84,8 +84,8 @@
     });
   }
 
-  function portal() {
-    const x = 6.2, z = -8, p = 0xa69a86; C.PORTAL = { x, z };
+  function portal(x, z) {
+    const p = 0xa69a86; C.PORTAL = { x, z };
     cilindro('pedra', x, .1, z, 2, 2.15, .2, p, 28); cilindro('pedra', x, .28, z, 1.4, 1.5, .2, p, 24); dentro(TR(x, 2, z), () => { por('pedra', new T.TorusGeometry(1.15, .2, 8, 28), new T.Matrix4().makeScale(1, 1.35, 1), p); });
     for (const [a, b] of [[0, 3.78], [0, .45]]) por('metal', new T.OctahedronGeometry(.24), TR(x + a, b, z + .12), 0x4ab8ff); for (const s of [1, -1]) { por('metal', new T.OctahedronGeometry(.24), TR(x + s * 1.2, 2, z + .12), 0x4ab8ff); caixa('pedra', x + s * 1.55, .7, z + .5, .45, .9, .45, p); por('metal', new T.OctahedronGeometry(.2), TR(x + s * 1.55, 1.4, z + .5), 0x4ab8ff); }
     C.SOLIDOS.push([x - 1.8, z - .6, x + 1.8, z + .8]);
@@ -94,6 +94,6 @@
   // [x, z, raio, nome no alto, quanto a câmera sobe para não ficar atrás de uma casa]
   const LUGARES = [[0, 0, 6.5, 'Praça do Cristal de Mana'], [0, -38, 9, 'Castelo de Eldora'], [-42, -32, 9, 'Guilda dos Aventureiros', .3], [53, -30, 7, 'Igreja'], [-46, 26, 9, 'Coliseu'], [43, 36, 8, 'Sede do Clã', .1], [-43, -2, 5.5, 'Loja de Skins', .2], [13, -2, 5.5, 'Mercado do Aventureiro', .2], [-14.5, -1.5, 5, 'Taverna de Eldora', .32],
     [-12.5, 31, 6, 'Forja'], [12.5, 31, 6, 'Refino'], [-28, 26, 5.5, 'Tenda do Merlin'], [6.2, -6, 3.2, 'Portal das Regiões'], [0, 43, 5, 'Portão da Capital'], [0, 57, 7, 'Ponte para a Pradaria Inicial']];
-  function construir() { guilda(); igreja(); coliseu(-46, 24.6, 6.9); sede(); skins(); portal(); window.Rio.ponte(); for (const [x, z] of [[-48.5, -25], [50.5, -25], [-38, 30.2], [33.5, 36.5], [-2.8, 48], [2.8, 48]]) poste(x, z); banco(-36, 29.8, .4); }
-  window.Marcos = { construir, LUGARES };
+  function construir() { guilda(); igreja(); coliseu(-46, 24.6, 6.9); sede(); skins(); portal(6.2, -8); window.Rio.ponte(); for (const [x, z] of [[-48.5, -25], [50.5, -25], [-38, 30.2], [33.5, 36.5], [-2.8, 48], [2.8, 48]]) poste(x, z); banco(-36, 29.8, .4); }
+  window.Marcos = { construir, portal, LUGARES };
 })();

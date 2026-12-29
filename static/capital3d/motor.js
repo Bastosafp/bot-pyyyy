@@ -1,8 +1,10 @@
-// Motor da Capital 3D dentro do jogo: chão, luz, herói, moradores e câmera.
+// Motor dos mapas 3D dentro do jogo: chão, luz, herói, moradores e câmera.
 // Não tem laço nem controles próprios: quem chama Motor.quadro() a cada quadro é static/js/capital3d.js, na página do jogo.
 (function () {
   'use strict';
   const O = window.Oficina, C = window.Cidade, { T, rnd, U, MAT } = O;
+  // window.Mundo é o que cada região tem de seu (pradaria.js); sem ele, vale a Capital
+  const W = Object.assign({ limites: [-58, -40, 58, 71], inicio: [0, 10.5], passo: 4.9, tufos: 9000, campo: [-58, -41, 58, 56], aves: -6 }, window.Mundo), CAPITAL = !window.Mundo;
   const el = id => document.getElementById(id);
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, toque = matchMedia('(pointer: coarse)').matches;
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -119,8 +121,8 @@
     const aro = new T.Mesh(new T.TorusGeometry(1.4, .035, 6, 48).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0x8fe0ff, transparent: true, opacity: .75, blending: T.AdditiveBlending, depthWrite: false, fog: false })); cidade.add(aro); cristais.push({ o: aro, v: 1, r: 0, y: 3.9 });
     const b = brilho(0x4ab8ff, 6); b.position.set(0, 3.6, 0); b.material.opacity = .5; cidade.add(b);
     const l = new T.PointLight(0x4ab8ff, 1.1, 13, 1.5); l.position.set(0, 3, 0); cidade.add(l); pontos.push(l); C.REDONDOS.push([0, 0, 3.1]);
-    window.Rio.criar(cidade);
-    // redemoinho do portal
+  }
+  function criarPortal() { // redemoinho
     const q = document.createElement('canvas'); q.width = q.height = 128; const d = q.getContext('2d'), gd = d.createRadialGradient(64, 64, 4, 64, 64, 64); gd.addColorStop(0, '#dff6ff'); gd.addColorStop(.3, '#3fb4ff'); gd.addColorStop(1, '#0a3fae'); d.fillStyle = gd; d.fillRect(0, 0, 128, 128);
     d.strokeStyle = 'rgba(214,244,255,.75)'; d.lineCap = 'round'; for (let k = 0; k < 5; k++) { d.beginPath(); for (let i = 0; i < 40; i++) { const r = 4 + i * 1.5, a = k * 1.257 + i * .11; d.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } d.lineWidth = 5 - k * .6; d.stroke(); }
     const tp = new T.CanvasTexture(q); tp.encoding = T.sRGBEncoding; const eixoP = new T.Group(); espiral = new T.Mesh(new T.CircleGeometry(1.1, 32), new T.MeshBasicMaterial({ map: tp, fog: false, side: T.DoubleSide })); eixoP.scale.set(1, 1.35, 1); eixoP.position.set(C.PORTAL.x, 2, C.PORTAL.z); eixoP.add(espiral); cidade.add(eixoP); const bp = brilho(0x3fa8ff, 5); bp.position.set(C.PORTAL.x, 2, C.PORTAL.z + .4); bp.material.opacity = .45; cidade.add(bp);
@@ -184,7 +186,7 @@
     a.fase += dt * 9; const col = a.anda ? [0, 1, 2, 1][Math.floor(a.fase) % 4] : 1;
     let r = a.olha - giro; r = Math.atan2(Math.sin(r), Math.cos(r)); // direção vista pela câmera: 0 = de frente
     const lin = Math.abs(r) < .8 ? LINHA.baixo : Math.abs(r) > 2.35 ? LINHA.cima : r > 0 ? LINHA.dir : LINHA.esq;
-    if (!a.pose) a.t.offset.set(col / 3, 1 - (lin + 1) / 4); a.m.position.set(a.x, .04 + (a.piso || 0), a.z); a.m.rotation.y = giro; a.m.scale.y = 1.12; if (a.id || a.pose) dobrar(a, dt);
+    if (!a.pose) a.t.offset.set(col / 3, 1 - (lin + 1) / 4); a.m.position.set(a.x, .04 + (a.piso || 0), a.z); a.m.rotation.y = giro; a.m.scale.y = 1.12; if (a.lugar === 'cidade') { const y = window.Rio.altura(a.x, a.z); a.m.position.y += y; a.s.position.y = .065 + y; a.pe.position.y = .06 + y; } if (a.id || a.pose) dobrar(a, dt);
     const h = Math.hypot(luz.dir.x, luz.dir.z); a.s.position.x = a.pe.position.x = a.x; a.s.position.z = a.pe.position.z = a.z;
     a.s.rotation.y = Math.atan2(luz.dir.x, luz.dir.z); a.s.scale.z = Math.min(1.5, h / luz.dir.y); a.s.material.opacity = .2 + .25 * Math.min(1, luz.fs / 2);
     corDoAtor(a, a.m.material);
@@ -232,14 +234,14 @@
   }
   function moverEstatua(dt, giro) {
     const e = estatua; e.t = e.alvo ? Math.min(e.fim, e.t + dt) : Math.max(0, e.t - dt); const k = Math.min(1, e.t / TROCA);
-    e.m.visible = k > 0; e.m.rotation.y = giro; e.m.material.opacity = k; e.m.material.color.copy(luz.ator).lerp(BRANCO, .5); e.m.material.map.offset.x = Math.min(3, Math.max(0, Math.floor((e.t - TROCA) / QUADRO))) / 4;
+    if (!e.m) return; e.m.visible = k > 0; e.m.rotation.y = giro; e.m.material.opacity = k; e.m.material.color.copy(luz.ator).lerp(BRANCO, .5); e.m.material.map.offset.x = Math.min(3, Math.max(0, Math.floor((e.t - TROCA) / QUADRO))) / 4;
     for (const c of cristais) { c.o.visible = k < 1; c.o.scale.set(1 - k, (c.alt = c.alt || c.o.scale.y) * (1 - k), 1 - k); }
     
   }
   const BRANCO = new T.Color(0xffffff);
 
   // ---------- colisão ----------
-  const RUA = { solidos: C.SOLIDOS, redondos: C.REDONDOS, limites: [-58, -40, 58, 71] };
+  const RUA = { solidos: C.SOLIDOS, redondos: C.REDONDOS, limites: W.limites };
   const livre = (x, z, r = .38) => {
     const L = sala || RUA, [x0, z0, x1, z1] = L.limites;
     if (x < x0 || x > x1 || z < z0 || z > z1) return false;
@@ -280,19 +282,19 @@
   }
 
   // ---------- montagem ----------
-  const NOMES = { varek: 'Capitão Varek', selene: 'Arquimaga Selene', thorek: 'Mestre-Artesão Thorek', paracelso: 'Alquimista Paracelso', merlin: 'Merlin', flora: 'Lojista Flora', lyria: 'Lyria', barda: 'Barda', refinador: 'Atendente do Refino', mercadora: 'Atendente do Mercado', intendente: 'Atendente da Sede', costureira: 'Atendente da Loja' };
-  let viajando = false, sombraNova = true, perto = [], heroi = { x: 0, z: 10.5, olha: Math.PI, giro: Math.PI, anda: false }, fumaca, ar, portas = [], aves = [];
+  const NOMES = { varek: 'Capitão Varek', selene: 'Arquimaga Selene', thorek: 'Mestre-Artesão Thorek', paracelso: 'Alquimista Paracelso', merlin: 'Merlin', flora: 'Lojista Flora', lyria: 'Lyria', barda: 'Barda', refinador: 'Atendente do Refino', mercadora: 'Atendente do Mercado', intendente: 'Atendente da Sede', costureira: 'Atendente da Loja', ...W.nomes };
+  let viajando = false, sombraNova = true, perto = [], heroi = { x: W.inicio[0], z: W.inicio[1], olha: Math.PI, giro: Math.PI, anda: false }, fumaca, ar, portas = [], aves = [];
   const carregar = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error('imagem não abriu')); i.src = src; });
   const respiro = t => { window.Motor.passo(t); return new Promise(r => setTimeout(r, 30)); };
   async function montar() {
     await respiro('Talhando pedra, telha e madeira'); O.criarMateriais();
-    await respiro('Erguendo as casas'); C.construir(); window.Marcos.construir(); criarPraca();
-    await respiro('Plantando o gramado'); const ocupado = criarChao();
-    const v = 9000, cap = [0x7da23f, 0x6b8f36, 0x93b04e, 0x587d2d];
+    await respiro('Erguendo as casas'); C.construir(); window.Marcos.construir(); if (CAPITAL) criarPraca(); window.Rio.criar(cidade); criarPortal(); W.montar?.(cidade, brilho);
+    await respiro('Plantando o gramado'); const ocupado = W.chao ? W.chao(cidade) : criarChao();
+    const v = W.tufos, [cx0, cz0, cx1, cz1] = W.campo, cap = W.capim || [0x7da23f, 0x6b8f36, 0x93b04e, 0x587d2d];
     for (let i = 0; i < v; i++) {
-      const x = rnd(-58, 58), z = rnd(-41, 56); if (ocupado(x, z)) continue; const s = rnd(.3, .62), r = rnd(0, 3.14);
-      O.por('capim', O.malha([-s, 0, 0, s, 0, 0, s, s * 1.3, 0, -s, s * 1.3, 0], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [.45, .45, .45, .45, .45, .45, 1, 1, 1, 1, 1, 1], [0, 1, 2, 0, 2, 3]), O.TR(x, 0, z, r), cap[i % 4]);
-      if (i % 14 === 0) for (let k = 0; k < 4; k++) O.caixa('liso', x + rnd(-.5, .5), rnd(.22, .4), z + rnd(-.5, .5), .1, .06, .1, [0xf4f0e8, 0xf6c945, 0xd96bd0][i % 3], { ry: k, encostada: true });
+      const x = rnd(cx0, cx1), z = rnd(cz0, cz1); if (ocupado(x, z)) continue; const s = rnd(.3, .62), r = rnd(0, 3.14);
+      O.por('capim', O.malha([-s, 0, 0, s, 0, 0, s, s * 1.3, 0, -s, s * 1.3, 0], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [.45, .45, .45, .45, .45, .45, 1, 1, 1, 1, 1, 1], [0, 1, 2, 0, 2, 3]), O.TR(x, CAPITAL ? 0 : window.Rio.altura(x, z), z, r), cap[i % 4]);
+      if (i % 14 === 0 && W.flores) W.flores(x, z, i / 14); else if (i % 14 === 0) for (let k = 0; k < 4; k++) O.caixa('liso', x + rnd(-.5, .5), rnd(.22, .4), z + rnd(-.5, .5), .1, .06, .1, [0xf4f0e8, 0xf6c945, 0xd96bd0][i % 3], { ry: k, encostada: true });
     }
     O.fechar(cidade);
     // a porta de cada sala é a mais perto do ponto marcado em salas.js
@@ -304,16 +306,20 @@
       gr.position.copy(p.p); gr.quaternion.copy(p.q); gr.add(m); cidade.add(gr); portas.push({ m, c: p.centro, a: 0 });
     }
     for (const l of C.LAMPADAS) { const b = brilho(0xff9a3c, 3); b.position.copy(l); cidade.add(b); brilhos.push(b); }
-    fumaca = particulas(C.FUMACA, 7, 0, 0xb9b4ae); const soltos = []; for (let i = 0; i < 120; i++) soltos.push(new T.Vector3(rnd(-50, 50), rnd(.4, 2), rnd(-36, 55))); ar = particulas(soltos, 1, 1, 0xffd98a);
+    fumaca = particulas(C.FUMACA, 7, 0, 0xb9b4ae); const soltos = []; for (let i = 0; i < 120; i++) soltos.push(new T.Vector3(rnd(cx0 + 8, cx1 - 8), rnd(.4, 2), rnd(cz0 + 5, cz1 - 1))); ar = particulas(soltos, 1, 1, 0xffd98a);
     const ga = new T.BufferGeometry(); ga.setAttribute('position', new T.Float32BufferAttribute([0, 0, -.18, 0, 0, .18, .75, 0, -.05], 3)); const ma = new T.MeshBasicMaterial({ color: 0x2a2a33, side: T.DoubleSide });
     for (let i = 0; i < 6; i++) { const g = new T.Group(), a = new T.Mesh(ga, ma), b = new T.Mesh(ga, ma); b.scale.x = -1; g.add(a, b); cidade.add(g); aves.push({ g, a, b, f: rnd(0, 6), r: rnd(9, 17), h: rnd(10, 12.5), v: rnd(.16, .26) }); }
 
-    await respiro('Chamando os moradores'); const S = window.SPRITES, im = {}; await Promise.all(['varek', 'selene', 'thorek', 'thorek_braco', 'paracelso', 'merlin', 'flora', 'lyria', 'barda', 'cliente1', 'cliente2', 'cliente3', 'estatua', 'refinador', 'mercadora', 'intendente', 'costureira'].map(async k => { im[k] = sprites[k] = await carregar(S[k]); }));
+    await respiro('Chamando os moradores'); const S = window.SPRITES, im = {};
+    if (CAPITAL) await moradoresDaCapital(S, im); else for (const [id, x, z, o] of W.gente) ator(await carregar(S[id]), x, z, { id, ...o });
+    luz.dir.set(...HORAS.tarde.dir).normalize(); misturarLuz(1); if (escolhida ? escolhida === 'leve' : fraca || toque) qualidade(true); else medir(); // no celular o alto fica perto de 14 FPS e o leve, de 52
+  }
+  async function moradoresDaCapital(S, im) {
+    await Promise.all(['varek', 'selene', 'thorek', 'thorek_braco', 'paracelso', 'merlin', 'flora', 'lyria', 'barda', 'cliente1', 'cliente2', 'cliente3', 'estatua', 'refinador', 'mercadora', 'intendente', 'costureira'].map(async k => { im[k] = sprites[k] = await carregar(S[k]); }));
     criarEstatua(im.estatua);
     // lugares tirados de static/js/mapa.js
     ator(im.varek, -5.6, 14.4, { id: 'varek', pose: true, alt: 2.1 }); ator(im.selene, -2.6, -37, { id: 'selene', pose: true, alt: 2.05, aceno: ACENO.selene }); ator(im.merlin, -27.3, 25.6, { id: 'merlin', pose: true, alt: 2.25 }); ator(im.flora, -8.3, -19.2, { id: 'flora', pose: true, alt: 2.05, aceno: ACENO.flora });
     ator(im.paracelso, 1.5, -8.4, { id: 'paracelso', pose: true, alt: 2.05, aceno: ACENO.paracelso, rota: [[1.5, -8.4], [-5, -8.4]] });
-    luz.dir.set(...HORAS.tarde.dir).normalize(); misturarLuz(1); if (escolhida ? escolhida === 'leve' : fraca || toque) qualidade(true); else medir(); // no celular o alto fica perto de 14 FPS e o leve, de 52
   }
 
   // ---------- câmera ----------
@@ -353,7 +359,7 @@
   function maisPerto(x, z) {
     if (livre(x, z)) return [x, z];
     for (let r = .5; r < 40; r += .5) for (let k = 0, n = Math.ceil(r * 8); k < n; k++) { const a = k / n * 6.2832, p = [x + Math.sin(a) * r, z + Math.cos(a) * r]; if (livre(p[0], p[1])) return p; }
-    return [0, 10.5];
+    return W.inicio;
   }
 
   // ---------- outros jogadores, criaturas e portais: o desenho do Phaser em pé no mundo 3D ----------
@@ -365,7 +371,7 @@
       m, pe,
       por(img, [u0, v0, u1, v1], x, z, larg, alt, alfa, cor, onde = 'cidade') {
         const ve = onde === lugar && !viajando; m.visible = pe.visible = ve; if (!ve) return;
-        let t = texturas.get(img); if (!t) { t = new T.Texture(img); t.encoding = T.sRGBEncoding; t.generateMipmaps = false; t.minFilter = T.LinearFilter; t.needsUpdate = true; texturas.set(img, t); }
+        let t = texturas.get(img); if (!t) { t = new T.Texture(img); t.encoding = T.sRGBEncoding; const suaviza = render.capabilities.isWebGL2; t.generateMipmaps = suaviza; t.minFilter = suaviza ? T.LinearMipmapLinearFilter : T.LinearFilter; t.needsUpdate = true; texturas.set(img, t); } // sem isso, criatura com desenho grande fica chiada
         if (m.material.map !== t) { const novo = !m.material.map; m.material.map = t; if (novo) m.material.needsUpdate = true; }
         const k = u0 + ',' + v0 + ',' + u1 + ',' + v1; if (k !== uv) { uv = k; g.attributes.uv.array.set([u0, v1, u1, v1, u0, v0, u1, v0]); g.attributes.uv.needsUpdate = true; }
         const y = lugar === 'cidade' ? window.Rio.altura(x, z) : 0; m.position.set(x, .02 + y - alt * .06, z); m.rotation.y = giro; m.scale.set(larg, alt * 1.12, 1); pe.position.set(x, .06 + y, z); pe.scale.setScalar(larg * .62);
@@ -406,9 +412,9 @@
   addEventListener('resize', medir);
 
   // ---------- laço ----------
-  let aqui = null, altura = 0, inicio = 0, proximo = null, acao = null, quadros = 0, marca = 0, baixos = 0, fps = 0; const alvo = new T.Vector3(0, 1.4, 10.5), ancora = new T.Vector2(1e9, 0), v3 = new T.Vector3();
+  let aqui = null, altura = 0, inicio = 0, proximo = null, acao = null, quadros = 0, marca = 0, baixos = 0, fps = 0; const alvo = new T.Vector3(W.inicio[0], 1.4, W.inicio[1]), ancora = new T.Vector2(1e9, 0), v3 = new T.Vector3();
   // na rua a câmera segue o herói; na taverna ela fica mais presa à sala, que não tem a parede da frente
-  function focar(k) { const d = !!sala; alvo.lerp(v3.set(heroi.x * (d ? .65 : 1), d ? 1.2 : 1.5 + window.Rio.altura(heroi.x, heroi.z) + Math.min(1, estatua.t) * 1.7, d ? heroi.z * .5 - .3 : heroi.z), k); }
+  function focar(k) { const d = !!sala; alvo.lerp(v3.set(heroi.x * (d ? .65 : 1), d ? 1.2 : 1.5 + window.Rio.altura(heroi.x, heroi.z) + Math.min(1, estatua.t) * 1.7 + (aqui && aqui[5] || 0), d ? heroi.z * .5 - .3 : heroi.z), k); }
   function moverMorador(a, dt) {
     if (!a.rota || a.lugar !== lugar) return; if (falando === a || Math.hypot(heroi.x - a.x, heroi.z - a.z) < 1.9) { a.anda = false; a.olha = Math.atan2(heroi.x - a.x, heroi.z - a.z); return; }
     if ((a.pausa = (a.pausa || 0) - dt) > 0) { a.anda = false; a.olha = 0; return; }
@@ -422,19 +428,19 @@
     if (la) { giroAlvo = Math.min(.55, Math.max(-.55, giroAlvo)); inclina = Math.min(.95, Math.max(.42, inclina)); }
     if (preso) caminho = null;
     else if (f > .04) { caminho = null; const k = Math.min(1, f) / f, c = Math.cos(giro), s = Math.sin(giro); vx = (entrada.x * c + entrada.y * s) * k; vz = (entrada.y * c - entrada.x * s) * k; }
-    else if (caminho) { const [x, z] = caminho[0], dx = x - heroi.x, dz = z - heroi.z, d = Math.hypot(dx, dz); if (d < .12) { caminho.shift(); if (!caminho.length) caminho = null; } else { const k = Math.min(1, d / (4.9 * dtPasso)); vx = dx / d * k; vz = dz / d * k; } }
+    else if (caminho) { const [x, z] = caminho[0], dx = x - heroi.x, dz = z - heroi.z, d = Math.hypot(dx, dz); if (d < .12) { caminho.shift(); if (!caminho.length) caminho = null; } else { const k = Math.min(1, d / (W.passo * dtPasso)); vx = dx / d * k; vz = dz / d * k; } }
     heroi.anda = Math.hypot(vx, vz) > .04;
     if (heroi.anda) {
-      heroi.olha = Math.atan2(vx, vz); const p = 4.9 * dtPasso * (la ? 1 : ritmo(heroi.x, heroi.z, vx * 4.9, vz * 4.9)), ox = heroi.x, oz = heroi.z;
+      heroi.olha = Math.atan2(vx, vz); const p = W.passo * dtPasso * (la ? 1 : ritmo(heroi.x, heroi.z, vx * W.passo, vz * W.passo)), ox = heroi.x, oz = heroi.z;
       if (livre(heroi.x + vx * p, heroi.z)) heroi.x += vx * p; if (livre(heroi.x, heroi.z + vz * p)) heroi.z += vz * p;
       if (caminho && Math.hypot(heroi.x - ox, heroi.z - oz) < p * .1) { if (refez) caminho = null; else irAte(...destino, true); } // travou numa quina: procura outro caminho uma vez
     }
     atores.forEach(a => moverMorador(a, dt)); giro += (giroAlvo - giro) * Math.min(1, dt * 12);
     aqui = la ? null : window.Marcos.LUGARES.find(p => Math.hypot(heroi.x - p[0], heroi.z - p[1]) < p[2]); altura += ((aqui && aqui[4] || 0) - altura) * Math.min(1, dt * 2); const ang = Math.min(1.1, inclina + altura);
     const dist = (la ? 16 : 20) * zoom * (cam.aspect < 1 ? 1.25 : 1); focar(Math.min(1, dt * 7));
-    cam.position.set(alvo.x + Math.sin(giro) * Math.cos(ang) * dist, alvo.y + Math.sin(ang) * dist, alvo.z + Math.cos(giro) * Math.cos(ang) * dist); cam.lookAt(alvo); cam.updateMatrixWorld();
+    cam.position.set(alvo.x + Math.sin(giro) * Math.cos(ang) * dist, alvo.y + Math.sin(ang) * dist, alvo.z + Math.cos(giro) * Math.cos(ang) * dist); if (!la && window.Rio.chaoEm) cam.position.y = Math.max(cam.position.y, window.Rio.chaoEm(cam.position.x, cam.position.z) + 2.5); cam.lookAt(alvo); cam.updateMatrixWorld();
     cena.fog.near = dist + (leve ? 6 : 12); cena.fog.far = dist + (leve ? 32 : 78); if (cam.far !== cena.fog.far + 6) { cam.far = cena.fog.far + 6; cam.updateProjectionMatrix(); }
-    v3.set(heroi.x, 1.2, heroi.z).applyMatrix4(cam.matrixWorldInverse); const prof = -v3.z; v3.applyMatrix4(cam.projectionMatrix); const pr = render.getPixelRatio();
+    v3.set(heroi.x, 1.2 + (la ? 0 : window.Rio.altura(heroi.x, heroi.z)), heroi.z).applyMatrix4(cam.matrixWorldInverse); const prof = -v3.z; v3.applyMatrix4(cam.projectionMatrix); const pr = render.getPixelRatio();
     U.heroi.value.set((v3.x * .5 + .5) * innerWidth * pr, (v3.y * .5 + .5) * innerHeight * pr, prof); U.raio.value = innerHeight * pr * 3.4 / (prof * .65);
 
     if (la) perto = sala.luzes; else perto = C.LAMPADAS.map(l => [l, (l.x - heroi.x) ** 2 + (l.z - heroi.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(a => a[0]);
@@ -442,9 +448,9 @@
     if (mudando > 0) { mudando -= dt * .55; misturarLuz(Math.min(1, dt * 3.4)); if (mudando <= 0) misturarLuz(1); }
     atores.forEach(a => desenharAtor(a, dt, giro)); if (heroi.corpo) { Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar }); desenhar3d(heroi.corpo, dt); }
     for (const c of cristais) { c.o.rotation.y = t * c.v; const a = (c.a || 0) + t * .5; c.o.position.set(Math.cos(a) * c.r, c.y + Math.sin(t * 1.3 + (c.a || 0)) * .13, Math.sin(a) * c.r); }
-    espiral.rotation.z = -t * .9; moverEstatua(dt, giro); if (!la) window.Rio.mover(dt, t, heroi);
+    espiral.rotation.z = -t * .9; moverEstatua(dt, giro); if (!la) { window.Rio.mover(dt, t, heroi); window.Marcos.mover?.(dt, t); }
     for (const p of portas) { const d = Math.hypot(heroi.x - p.c.x, heroi.z - p.c.z) < 2.9 ? -1.75 : 0; p.a += (d - p.a) * Math.min(1, dt * 5); p.m.rotation.y = p.a; }
-    for (const a of aves) { const k = a.f + t * a.v; a.g.position.set(Math.cos(k) * a.r, a.h + Math.sin(t + a.f), -6 + Math.sin(k) * a.r); a.g.rotation.y = -k; const b = Math.sin(t * 9 + a.f * 5) * .6; a.a.rotation.z = b; a.b.rotation.z = -b; a.g.visible = luz.noite < .8; }
+    for (const a of aves) { const k = a.f + t * a.v; a.g.position.set(Math.cos(k) * a.r, a.h + Math.sin(t + a.f), W.aves + Math.sin(k) * a.r); a.g.rotation.y = -k; const b = Math.sin(t * 9 + a.f * 5) * .6; a.a.rotation.z = b; a.b.rotation.z = -b; a.g.visible = luz.noite < .8; }
     fumaca.uniforms.forca.value = .34 - .16 * luz.noite; ar.uniforms.forca.value = .35 + .6 * luz.noite;
     if (Math.max(Math.abs(heroi.x - ancora.x), Math.abs(heroi.z - ancora.y)) > (leve ? 6 : 3)) { ancora.set(heroi.x, heroi.z); sombraNova = true; }
     if (sombraNova) { if (!la) esconderMiudezas(); sol.target.position.set(ancora.x, 0, ancora.y); sol.position.copy(sol.target.position).addScaledVector(luz.dir, 65); render.shadowMap.needsUpdate = true; sombraNova = false; }
@@ -454,9 +460,9 @@
     if (!la) for (const d of Object.values(SALAS)) { const q = dist2(d); d.letreiro.visible = q < 15; d.letreiro.material.opacity = Math.min(1, (15 - q) / 4); }
     if (preso) acao = null;
     else if (proximo) acao = { tipo: 'npc', id: proximo.id, texto: 'Falar com ' + NOMES[proximo.id] };
-    else if (!la && !estatua.t && Math.hypot(heroi.x, heroi.z) < 4.6) acao = { tipo: 'cristal', texto: 'Tocar no Cristal de Mana' };
+    else if (CAPITAL && !la && !estatua.t && Math.hypot(heroi.x, heroi.z) < 4.6) acao = { tipo: 'cristal', texto: 'Tocar no Cristal de Mana' };
     else if (!la && Math.hypot(heroi.x - C.PORTAL.x, heroi.z - C.PORTAL.z) < 3) acao = { tipo: 'portal', texto: 'Usar o portal' };
-    else if (!la && Math.hypot(heroi.x + 46, heroi.z - 32.6) < 3) acao = { tipo: 'coliseu', texto: 'Entrar no Coliseu' };
+    else if (CAPITAL && !la && Math.hypot(heroi.x + 46, heroi.z - 32.6) < 3) acao = { tipo: 'coliseu', texto: 'Entrar no Coliseu' };
     else if (la ? Math.hypot(heroi.x, heroi.z - 5) < 1.7 : porta) acao = la ? { tipo: 'sair', texto: 'Sair para a rua' } : { tipo: 'entrar', sala: porta, texto: 'Entrar: ' + SALAS[porta].placa };
     quadros++; if (ms - marca > 1000) { fps = Math.round(quadros * 1000 / (ms - marca)); marca = ms; quadros = 0; if (ms - inicio > 2500) { baixos = fps < 25 ? baixos + 1 : 0; if (baixos > 1 && !leve && !escolheu) { qualidade(true); baixos = -2; } else if (baixos > 1 && leve && escala > .6) { escala -= .2; baixos = -1; medir(); } } }
   }
@@ -464,10 +470,10 @@
 
   // ---------- da tela para o mundo e do mundo para a tela ----------
   const pt = new T.Vector3(), raio = new T.Raycaster(), PISO = new T.Plane(new T.Vector3(0, 1, 0), 0);
-  function paraTela(x, y, z) { pt.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); const frente = -pt.z; pt.applyMatrix4(cam.projectionMatrix); return { x: (pt.x * .5 + .5) * innerWidth, y: (.5 - pt.y * .5) * innerHeight, ve: frente > 1 && frente < cam.far && Math.abs(pt.x) < 1.15 && Math.abs(pt.y) < 1.15, frente }; }
-  function doDedo(px, py) { raio.setFromCamera({ x: px / innerWidth * 2 - 1, y: 1 - py / innerHeight * 2 }, cam); return raio.ray.intersectPlane(PISO, pt) ? [pt.x, pt.z] : null; }
+  function paraTela(x, y, z) { if (!sala) y += window.Rio.altura(x, z); pt.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); const frente = -pt.z; pt.applyMatrix4(cam.projectionMatrix); return { x: (pt.x * .5 + .5) * innerWidth, y: (.5 - pt.y * .5) * innerHeight, ve: frente > 1 && frente < cam.far && Math.abs(pt.x) < 1.15 && Math.abs(pt.y) < 1.15, frente }; }
+  function doDedo(px, py) { raio.setFromCamera({ x: px / innerWidth * 2 - 1, y: 1 - py / innerHeight * 2 }, cam); PISO.constant = 0; for (let i = 0; i < 4; i++) { if (!raio.ray.intersectPlane(PISO, pt)) return null; if (!sala) PISO.constant = -window.Rio.altura(pt.x, pt.z); } return [pt.x, pt.z]; }
   // tabela de casas fechadas (1) para o servidor conferir os passos: só conta a casa em que nenhum ponto é livre
-  function colisoes(para3d, lado = 200, cel = 16) {
+  function colisoes(para3d, lado, cel = 16) {
     const linhas = []; for (let j = 0; j < lado; j++) { let l = ''; for (let i = 0; i < lado; i++) { let aberto = false; for (const a of [1, 5, 8, 11, 15]) for (const b of [1, 5, 8, 11, 15]) if (!aberto) aberto = livre(...para3d(i * cel + a, j * cel + b), .3); l += aberto ? '0' : '1'; } linhas.push(l); } return { celula: cel, linhas };
   }
 

@@ -1,0 +1,200 @@
+// Terreno da Pradaria Inicial: morrinhos, montanhas em volta, estradas de terra, lago, rio e a ponte de madeira.
+// Traçados tirados de static/regions/pradaria_inicial.tmj; 1 bloco de 32 px = 1,3 m e o meio do mapa fica em 0,0.
+(function () {
+  'use strict';
+  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, caixa, cilindro, por, malha, corLin, suave, ruido } = O;
+  const BLOCO = 1.3, LADO = 160, m = b => (b - 30) * BLOCO, calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pontos = l => l.map(([x, z]) => [m(x), m(z)]);
+
+  // ---------- estradas: [meia largura em metros, pontos em blocos] ----------
+  const ESTRADAS = [
+    [1.25, [[27, -32], [27, 4.6], [27.7, 6.7], [29.3, 7.8], [32.8, 8.1], [34.4, 9.2], [35, 11], [35, 19]]],                                    // norte: Floresta Sombria
+    [1.3, [[-32, 19], [38.5, 19], [41.2, 19.4], [43.2, 21], [44, 23.4], [44.6, 25.6], [46.2, 26.8], [48, 27], [92, 27]]],                       // oeste: Campos de Linho; leste: Capital
+    [1.2, [[15, 19], [15, 29.5], [15.6, 31.8], [17.4, 33], [36, 33], [38.4, 33.6], [40, 35.6], [40, 49.6], [39.6, 51.6], [38, 53], [34, 53.2], [31.8, 54.2], [31, 56], [31, 92]]], // sul: Pedreira de Granito
+    [.75, [[4.7, 48.4], [12.7, 47.4], [20.7, 48.4]]], [.75, [[12.7, 44.4], [12.7, 48.4]]], [.75, [[4.7, 56.3], [10, 54], [12.7, 51.4], [15.5, 54], [20.7, 56.3]]], // terreiro da vila
+    [.8, [[36.2, 52.2], [36.4, 53.2]]]
+  ].map(([l, p]) => [l, pontos(p)]);
+  const segmento = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return [Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), t]; };
+  function dEstrada(x, z) { let d = 1e9; for (const [l, p] of ESTRADAS) for (let i = 1; i < p.length; i++) d = Math.min(d, segmento(x, z, p[i - 1], p[i])[0] - l); return d; }
+
+  // ---------- água: uma tabela com a distância até a margem (positiva dentro d'água) serve ao chão, ao desenho e às paredes ----------
+  const RIO = [[51.7, 7, 1.3], [51.5, 8.5, 1.05], [51.9, 9.5, 1], [53.1, 11.5, 1], [53.3, 13, 1], [52.2, 14.7, 1.05], [50, 16.4, 1.05], [48.9, 18.5, 1], [49.2, 19.8, 1.05], [51, 21.5, 1.1], [52.1, 23.3, 1.1], [51.7, 25, 1.05], [51.2, 27, 1.05], [51.9, 29.6, 1.05], [52, 31.3, 1.1], [50.6, 33, 1.1], [49, 34.8, 1], [48.9, 36.4, 1], [50.4, 38, 1.1], [52.5, 40, 1.05], [53.4, 41.8, 1], [52.8, 43.5, 1], [51.8, 45.5, .95], [52.3, 47.1, 1.05], [54.2, 48.8, 1.1], [55.1, 50.6, 1.05], [54.2, 52.6, 1], [54, 54.4, 1], [55.6, 56.4, 1.1], [57.1, 58.6, 1.1], [56.6, 61, 1], [55, 64, 1], [55, 70, 1], [57, 78, 1], [57, 93, 1]].map(([x, z, l]) => [m(x), m(z), l * BLOCO * 1.18]);
+  const LAGO = pontos([[45, -.8], [42.4, .9], [41.5, 2.5], [42, 4.1], [43.4, 5.3], [46, 6.4], [49.6, 7.1], [51.7, 7.8], [54.4, 7.2], [56.8, 6], [59, 4.6], [59.8, 3], [59.3, 1], [57.6, -.7], [51, -1.5]]);
+  const NA = 320, PASSO = LADO / NA, tabela = new Float32Array((NA + 1) * (NA + 1));
+  function dLago(x, z) { let d = 1e9, dentro = false; LAGO.forEach((b, i) => { const a = LAGO[(i + LAGO.length - 1) % LAGO.length]; d = Math.min(d, segmento(x, z, a, b)[0]); if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) dentro = !dentro; }); return dentro ? d : -d; }
+  function calcularAgua() {
+    const bruta = new Float32Array(tabela.length), n = NA + 1;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = i * PASSO - LADO / 2, z = j * PASSO - LADO / 2; let d = -30;
+      if (x > 8) { d = dLago(x, z); for (let k = 1; k < RIO.length; k++) { const a = RIO[k - 1], b = RIO[k]; if (z < a[1] - 14 || z > b[1] + 14) continue; const [q, t] = segmento(x, z, a, b); d = Math.max(d, a[2] + (b[2] - a[2]) * t - q); } }
+      bruta[j * n + i] = d;
+    }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let s = 0, p = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (i + a >= 0 && i + a < n && j + b >= 0 && j + b < n) { s += bruta[(j + b) * n + i + a]; p++; } tabela[j * n + i] = s / p; } // arredonda as quinas do traçado
+  }
+  const molhada = (x, z) => { const u = Math.min(NA - .001, Math.max(0, (x + LADO / 2) / PASSO)), v = Math.min(NA - .001, Math.max(0, (z + LADO / 2) / PASSO)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * (NA + 1) + i, q = k + NA + 1; return (tabela[k] * (1 - a) + tabela[k + 1] * a) * (1 - b) + (tabela[q] * (1 - a) + tabela[q + 1] * a) * b; };
+  const FAIXA = [-4, 5]; // metros guardados na textura
+  function texMargem() {
+    const n = 512, d = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = molhada((i + .5) / n * LADO - LADO / 2, (j + .5) / n * LADO - LADO / 2), k = (j * n + i) * 4; d[k] = 255 * Math.min(1, Math.max(0, (v - FAIXA[0]) / (FAIXA[1] - FAIXA[0]))); d[k + 3] = 255; }
+    const t = new T.DataTexture(d, n, n, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t;
+  }
+  const GLSL = `uniform sampler2D tMargem; float dentroRio(vec2 p){return texture2D(tMargem,p/${LADO.toFixed(1)}+.5).r*${(FAIXA[1] - FAIXA[0]).toFixed(1)}${FAIXA[0].toFixed(1)};}
+    float gramaRio(vec2 p){return -dentroRio(p)-.95-.2*sin(p.y*.93+p.x*.5)-.15*sin(p.y*2.3+1.)-.08*sin(p.y*5.9+p.x*3.);}\n`;
+
+  // ---------- ponte de madeira, sobre o rio na estrada da Capital ----------
+  const PONTE = { x0: m(48.5), x1: m(54), z: m(27), l: 1.45 }, sobre = (x, z, f = 0) => x > PONTE.x0 - f && x < PONTE.x1 + f && Math.abs(z - PONTE.z) < PONTE.l + f;
+  const arco = x => .1 + .62 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - PONTE.x0) / (PONTE.x1 - PONTE.x0))));
+  function ponte() {
+    const { x0, x1, z, l } = PONTE, n = 18, L = x1 - x0, W = 0x8a5a32, E = 0x6b4326;
+    for (let i = 0; i < n; i++) { const x = x0 + (i + .5) * L / n, r = Math.atan((arco(x + .1) - arco(x - .1)) / .2); caixa('piso', x, arco(x) - .06 + rnd(-.012, .012), z, L / n - .03, .12, l * 2 + rnd(.1, .3), [W, 0x7d4f2b, 0x966539][i % 3], { rz: r, ry: rnd(-.02, .02) }); }
+    for (const s of [1, -1]) {
+      const Z = z + s * (l + .02), N = 4;
+      for (let i = 0; i <= N; i++) { const x = x0 + L * i / N, y = arco(x), g = i % N ? .13 : .19; cilindro('piso', x, y + .25, Z, g, g * 1.1, i % N ? 1.7 : 1.9, E, 8); cilindro('piso', x, y + (i % N ? 1.12 : 1.22), Z, g * 1.25, g * 1.25, .1, 0x54331c, 8); if (i % N) cilindro('piso', x, -.7, Z, .16, .18, 1.6, 0x54331c, 8); }
+      for (let i = 0; i < 12; i++) { const x = x0 + (i + .5) * L / 12, r = Math.atan((arco(x + .1) - arco(x - .1)) / .2); for (const h of [.42, .88]) caixa('piso', x, arco(x) + h, Z, L / 12 + .05, .13, .11, h > .5 ? W : E, { rz: r }); caixa('piso', x, arco(x) - .2, Z, L / 12 + .05, .24, .16, E, { rz: r }); }
+      C.SOLIDOS.push([x0 - .1, Z - .12, x1 + .1, Z + .12]);
+    }
+  }
+
+  // ---------- relevo ----------
+  // [x, z, raio, altura]: x, z e raio em blocos. Morrinhos de encosta mansa, em que dá para subir andando.
+  const MORROS = [[24, 13, 6, 1.7], [4.5, 13, 5, 1.6], [22.5, 2.5, 4.5, 1.5], [42, 12.5, 5.5, 1.7], [8, 26.5, 6.5, 2], [23, 26.5, 6.5, 1.8], [34, 26, 5.5, 1.5], [30, 42.5, 7.5, 2.2], [45, 41, 5.5, 1.7], [46, 53, 6, 1.9], [57, 19, 4.5, 1.6], [57.5, 38, 4.5, 1.6], [29, 49, 4, 1.1], [57, 11, 4, 1.2], [4, 38.5, 5.5, 1.7], [23, 39.5, 4.5, 1.2]].map(([x, z, r, h]) => [m(x), m(z), r * BLOCO, h * 1.6]);
+  const TUMBA = { x: m(15.65), z: m(7.9) };
+  // lugares que ficam planos: vila, moinho, portal, entrada da tumba e a caravana
+  const PLANOS = [[12.7, 50, 15, 11], [36.2, 50.5, 5, 5], [46.5, 13.5, 3.4, 3], [15.65, 8.6, 5.5, 3.4], [17.5, 16.5, 3, 4]].map(([x, z, a, b]) => [m(x), m(z), a * BLOCO, b * BLOCO]);
+  const N = 128, CEL = LADO / N, alturas = new Float32Array((N + 1) * (N + 1));
+  function relevo(x, z) {
+    let h = 0; for (const [a, b, r, q] of MORROS) { const d = Math.hypot(x - a, z - b) / r; if (d < 1) h += q * (1 - d * d) * (1 - d * d); }
+    h += .22 * (ruido((x + 80) / 160, (z + 80) / 160, 18, 18, 4) - .3);
+    for (const [a, b, w, d] of PLANOS) h *= suave(.7, 1.25, Math.hypot((x - a) / w, (z - b) / d));
+    const estrada = dEstrada(x, z), agua = -molhada(x, z);
+    // montanhas: começam fora do mapa e deixam um vale aberto em cada estrada e no rio
+    const fora = Math.max(Math.abs(x), z, -z + 3) - 43.5, serra = .55 * ruido((x + 80) / 160, (z + 80) / 160, 9, 9, 7) + .45 * (1 - Math.abs(2 * ruido((x + 80) / 160, (z + 80) / 160, 14, 14, 8) - 1)), quina = 1 - Math.abs(2 * ruido((x + 80) / 160 + .13 * serra, (z + 80) / 160, 34, 34, 11) - 1);
+    if (fora > 0) h += suave(0, 24, fora) * (2 + 19 * serra + 9 * quina * quina) * suave(1.5, 13, estrada) * suave(3, 14, agua) + suave(0, 5, fora) * 1.1 * suave(1, 5, estrada) * suave(2, 6, agua);
+    // o monte de pedra onde a tumba foi escavada
+    const t = Math.hypot((x - TUMBA.x) / 6.6, (z - TUMBA.z + 8.6) / 4.2); if (t < 1.25) h = Math.max(h, 5.2 * suave(1.25, .25, t));
+    return h * suave(.1, 3.4, estrada) * suave(1.6, 4.6, agua);
+  }
+  function calcularRelevo() { for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) alturas[j * (N + 1) + i] = relevo(i * CEL - LADO / 2, j * CEL - LADO / 2); }
+  function chaoEm(x, z) { // a mesma divisão em triângulos da malha desenhada
+    const u = Math.min(N - .001, Math.max(0, (x + LADO / 2) / CEL)), v = Math.min(N - .001, Math.max(0, (z + LADO / 2) / CEL)), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * (N + 1) + i, a = alturas[k], b = alturas[k + 1], c = alturas[k + N + 1], d = alturas[k + N + 2];
+    return f + g < 1 ? a + (b - a) * f + (c - a) * g : d + (c - d) * (1 - f) + (b - d) * (1 - g);
+  }
+  const altura = (x, z) => sobre(x, z, .3) ? arco(x) : chaoEm(x, z);
+
+  // ---------- pinturas ----------
+  const texTerra = () => O.textura(512, (u, v) => {
+    const a = ruido(u, v, 7, 7, 1), b = ruido(u, v, 26, 26, 2), c = ruido(u, v, 120, 120, 3); let p = 0; // terra batida com pedrinhas
+    const N = 11, x = u * N, y = v * N, i = Math.floor(x), j = Math.floor(y), h = (q, s) => O.hash((i + q + N) % N, (j + q + N) % N, s); if (h(0, 1) > .55) { const d = Math.hypot(x - i - .3 - .4 * h(0, 2), y - j - .3 - .4 * h(0, 3)), r = .06 + .1 * h(0, 4); p = suave(r, r * .7, d); }
+    const w = .62 + .2 * a + .12 * b + .1 * c; return [w * .86 * (1 - p) + p * .72, w * .63 * (1 - p) + p * .64, w * .38 * (1 - p) + p * .52, p * .8 + b * .3 + c * .12];
+  }, 3);
+
+  function criarChao(grupo) {
+    const n = 1024, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }), e = n / LADO, px = v => (v + LADO / 2) * e;
+    g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.lineCap = g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter';
+    for (const [a, b, x, z] of C.SOLIDOS) if (x - a < 14) for (let k = 0; k < 5; k++) { g.fillStyle = 'rgb(0,26,0)'; g.fillRect(px(a) - k * 1.5, px(b) - k * 1.5, (x - a) * e + k * 3, (z - b) * e + k * 3); }
+    for (const [x, z, r] of C.REDONDOS) for (let k = 1; k < 5; k++) { g.fillStyle = 'rgb(0,30,0)'; g.beginPath(); g.arc(px(x), px(z), (r + k * .33) * e, 0, 7); g.fill(); } // sombra no pé das árvores
+    g.globalCompositeOperation = 'lighten';
+    for (let k = 7; k >= 0; k--) {
+      g.strokeStyle = g.fillStyle = `rgb(${255 - k * 34},0,0)`; for (const [l, p] of ESTRADAS) { g.lineWidth = (l * 2 + (k - 3) * .3) * e; g.beginPath(); p.forEach(q => g.lineTo(px(q[0]), px(q[1]))); g.stroke(); }
+      for (const [x, z, a, b] of [[TUMBA.x, TUMBA.z + .2, 5.6, 3.2], [TUMBA.x - 1, TUMBA.z + 2.2, 3, 1.7], [m(4.7), m(47.8), 4.6, 1.3], [m(20.7), m(47.8), 4.6, 1.3], [m(4.7), m(55.8), 4.6, 1.3], [m(20.7), m(55.8), 4.6, 1.3], [m(12.7), m(43.9), 3.4, 1.1], [m(46.5), m(14.4), 2.6, 1.8]]) { g.beginPath(); g.ellipse(px(x), px(z), (a + (k - 3) * .15) * e, (b + (k - 3) * .15) * e, 0, 0, 7); g.fill(); }
+    }
+    const im = g.getImageData(0, 0, n, n), gr = O.TEX.grama(), tg = gr.map.image, li = v => ((v % tg.width) + tg.width) % tg.width | 0;
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const q = v => (v / e - LADO / 2) * .043 * tg.width; im.data[(z * n + x) * 4 + 2] = Math.min(255, 510 * Math.pow(tg.data[(li(q(z)) * tg.width + li(q(x))) * 4 + 1] / 255, 2.2)); } // manchas largas do gramado
+    g.globalCompositeOperation = 'copy'; g.putImageData(im, 0, 0); const mascara = new T.CanvasTexture(c); mascara.flipY = false;
+    const te = texTerra(), margem = Rio.margem, M = O.ajustar(new T.MeshStandardMaterial({ roughness: .95, map: gr.map, normalMap: te.normalMap, vertexColors: true }), { recorte: false });
+    // cor do vértice: vermelho = quanto é pedra, verde = quanto é neve, azul = altura (para a pedra não esticar na encosta)
+    const pintura = perto => s => {
+      Object.assign(s.uniforms, { tTer: { value: te.map }, tMas: { value: mascara }, tMargem: { value: margem } });
+      s.fragmentShader = 'uniform sampler2D tTer,tMas; float misto;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
+        float grama=gramaRio(vUv); if(grama<0.) discard;
+        vec3 g1=mapTexelToLinear(texture2D(map,vUv*.21)).rgb; vec4 tc=texture2D(tTer,vUv*.27); vec3 te=mapTexelToLinear(tc).rgb;
+        vec3 mk=texture2D(tMas,vUv/${LADO.toFixed(1)}+.5).rgb; float onda=mk.b*.5, borda=g1.g*3.2-.42;
+        misto=smoothstep(.4,.62,mk.r+borda*.34);
+        vec3 gm=g1*vec3(1.02,1.3,.72)*(.72+onda*3.6); gm=mix(gm,vec3(.23,.17,.06)*(.5+g1.g*4.),smoothstep(.12,.5,mk.r+borda*.2)*.55);
+        float duro=smoothstep(.3,.62,vColor.r+borda*.3); vec2 pe=vec2((vUv.x+vUv.y)*.7,vColor.b*30.); float veio=texture2D(map,pe*vec2(.035,.11)).g, fina=texture2D(map,pe*vec2(.16,.3)).g; vec3 ro=mix(vec3(.065,.06,.06),vec3(.2,.17,.14),smoothstep(.24,.36,veio+.12*sin(vColor.b*42.+vUv.x*.35)))*(.2+fina*2.6)*(.7+onda*1.2); gm=mix(gm,ro,duro); gm=mix(gm,vec3(.86,.9,.96),smoothstep(.35,.65,vColor.g+borda*.25));
+        diffuseColor.rgb*=mix(gm,te*(.95+onda*.7),misto)*(1.-.5*mk.g)*(.5+.5*smoothstep(0.,.3,grama));`);
+      if (perto) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', T.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vUv \)/g, 'texture2D( normalMap, vUv*.27 )').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*max(misto,duro);'));
+    };
+    M.onBeforeCompile = pintura(true); M.customProgramCacheKey = () => 'chaoPradaria'; const leve = O.barato(M); leve.onBeforeCompile = pintura(false); leve.customProgramCacheKey = () => 'chaoPradariaLeve';
+    // em 16 pedaços, para a placa só desenhar os que a câmera vê
+    const P = N / 4, no = new T.Vector3(), h = (i, j) => alturas[Math.min(N, Math.max(0, j)) * (N + 1) + Math.min(N, Math.max(0, i))];
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+      const p = [], q = [], u = [], cor = [], ix = [];
+      for (let j = 0; j <= P; j++) for (let i = 0; i <= P; i++) {
+        const I = a * P + i, J = b * P + j, x = I * CEL - LADO / 2, z = J * CEL - LADO / 2, y = h(I, J); no.set(h(I - 1, J) - h(I + 1, J), 2 * CEL, h(I, J - 1) - h(I, J + 1)).normalize();
+        p.push(x, y, z); q.push(no.x, no.y, no.z); u.push(x, z); cor.push(suave(.8, .62, no.y) * suave(2, 4.5, y), suave(15.5, 19, y + 2 * no.y), y / 30);
+        if (i < P && j < P) { const k = j * (P + 1) + i; ix.push(k, k + P + 1, k + 1, k + 1, k + P + 1, k + P + 2); }
+      }
+      const o = new T.Mesh(malha(p, q, u, cor, ix), M); o.receiveShadow = true; o.renderOrder = 1; o.name = 'chao'; grupo.add(o);
+    }
+    O.MAT.chao = M; const d = im.data;
+    return (x, z) => { const i = (Math.floor(px(z)) * n + Math.floor(px(x))) * 4; return d[i] > 70 || d[i + 1] > 120 || molhada(x, z) > -1.6; };
+  }
+
+  // ---------- leito, areia e água ----------
+  const NIVEL = -.42, PERFIL = [[-1.9, -.02, 0xd8b878], [-1.1, -.09, 0xecd09a], [-.45, -.24, 0xe6c88e], [.05, NIVEL - .03, 0xb08f5c], [1.1, -.95, 0x6f9a86], [3, -1.25, 0x2f6f80]];
+  function fundo(d) { let i = 1; while (i < PERFIL.length - 1 && d > PERFIL[i][0]) i++; const [a, ya, ca] = PERFIL[i - 1], [b, yb, cb] = PERFIL[i], t = Math.min(1, Math.max(0, (d - a) / (b - a))); return [ya + (yb - ya) * t, corLin(ca).clone().lerp(corLin(cb), t)]; }
+  function placa(cel, cabe, vertice) { // malha só onde há água
+    const n = Math.ceil(LADO / cel), id = new Map(), ix = [], v = (i, j) => { const k = j * (n + 1) + i; if (!id.has(k)) { id.set(k, id.size); vertice(i * cel - LADO / 2, j * cel - LADO / 2); } return id.get(k); };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i * cel - LADO / 2, z = j * cel - LADO / 2; if (x < 8 || molhada(x + cel / 2, z + cel / 2) < cabe) continue; const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1); ix.push(a, c, b, b, c, d); }
+    return ix;
+  }
+  function leito(grupo) {
+    const p = [], q = [], u = [], c = [], ix = placa(.625, -2.6, (x, z) => { const [y, cor] = fundo(molhada(x, z)), t = .93 + .1 * O.hash(x, z, 5); p.push(x, y, z); q.push(0, 1, 0); u.push(x * .3, z * .3); c.push(cor.r * t, cor.g * t, cor.b * t); });
+    const g = malha(p, q, u, c, ix); g.computeVertexNormals(); const o = new T.Mesh(g, O.MAT.ponte); o.receiveShadow = true; o.name = 'leito'; grupo.add(o);
+    // pedras e taboas na beira
+    for (let i = 0, k = 0; i < 4000 && k < 90; i++) {
+      const x = rnd(m(41), m(60.5)), z = rnd(m(-1.5), m(62)), d = molhada(x, z); if (d < -.7 || d > .35 || sobre(x, z, .8)) continue; k++;
+      if (k % 3) { const r = rnd(.14, .42); por('ponte', new T.DodecahedronGeometry(r), TR(x, fundo(d)[0] + r * .3, z, rnd(0, 6), rnd(-.3, .3)).multiply(new T.Matrix4().makeScale(1.25, .72, 1)), [0x9b958a, 0x857f78, 0xaea697][k % 3]); }
+      else for (let t = 0; t < 8; t++) { const a = x + rnd(-.4, .4), b = z + rnd(-.4, .4), h = rnd(.7, 1.35); por('liso', new T.ConeGeometry(.045, h, 4), TR(a, NIVEL + h / 2, b, rnd(0, 6), rnd(-.16, .16)), [0x5f8a35, 0x7ba043, 0x4c7a34][t % 3]); if (t % 4 === 0) cilindro('liso', a, NIVEL + h * .95, b, .055, .055, .26, 0x7a4a28, 6); }
+    }
+  }
+  function criarAgua(margem, tA) {
+    const p = [], q = [], u = [], ix = placa(1.25, -1, (x, z) => { p.push(x, NIVEL, z); q.push(0, 1, 0); u.push(0, 0); }), mat = new T.MeshLambertMaterial({ transparent: true, depthWrite: false });
+    mat.onBeforeCompile = s => {
+      Object.assign(s.uniforms, { uTempo: O.U.tempo, tAgua: { value: tA }, tMargem: { value: margem } });
+      s.vertexShader = 'varying vec2 vRio; varying vec3 vOlho;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vRio=position.xz; vOlho=-mvPosition.xyz;');
+      s.fragmentShader = 'uniform float uTempo; uniform sampler2D tAgua; varying vec2 vRio; varying vec3 vOlho;\n' + GLSL + s.fragmentShader.replace('#include <map_fragment>', `
+        float t=uTempo*${calmo ? '.15' : '1.'}, beira=dentroRio(vRio); if(beira<-.12) discard;
+        float corre=smoothstep(${(m(4)).toFixed(1)},${(m(10)).toFixed(1)},vRio.y); // o lago é parado; o rio desce para o sul
+        vec2 f=vec2(vRio.y-t*mix(.12,.95,corre),vRio.x); float mole=texture2D(tAgua,f*.045+vec2(0.,t*.012)).g-.5;
+        vec2 q=vec2(vRio.y-t*.95,vRio.x)+vec2(mole*1.6,sin(vRio.y*.7-t*.6)*.18+mole*1.1), k=vRio+mole*1.4;
+        float r1=mix(texture2D(tAgua,k*.17+vec2(t*.013,t*.01)).r,texture2D(tAgua,q*vec2(.15,.22)+vec2(-t*.016,t*.022)).r,corre), r2=mix(texture2D(tAgua,k.yx*.21+vec2(-t*.012,.37+t*.014)).r,texture2D(tAgua,q.yx*vec2(.24,.17)+vec2(t*.026,.37-t*.018)).r,corre);
+        float rede=min(r1,r2)*1.7+r1*.2, fundura=smoothstep(.1,4.2,beira+mole*1.6);
+        vec3 cor=mix(vec3(.035,.4,.46),vec3(.004,.22,.36),smoothstep(0.,.55,fundura)); cor=mix(cor,vec3(.002,.12,.29),smoothstep(.5,1.,fundura));
+        cor+=vec3(.03,.2,.22)*rede*(1.-.3*fundura);
+        float risco=texture2D(tAgua,vec2(q.x*.04,q.y*.27+mole*.3)).r*smoothstep(.45,.75,texture2D(tAgua,f*vec2(.021,.05)+.31).g)*corre; cor=mix(cor,vec3(.3,.66,.7),smoothstep(.4,.85,risco)*.35);
+        float vai=.3+.15*sin(t*1.25+vRio.y*.55+vRio.x*.3)+mole*.6, esp=(1.-smoothstep(.03,.14,abs(beira-vai)))*smoothstep(.25,.6,r1+mole+.4); esp=max(esp,1.-smoothstep(.02,.18+mole*.2,beira));
+        cor=mix(cor,vec3(.8,.87,.87),clamp(esp,0.,1.));
+        cor*=vec3(.62,.74,.8); float cima=max(0.,dot(normalize(vOlho),(viewMatrix*vec4(0.,1.,0.,0.)).xyz)), espelho=pow(1.-cima,2.5);
+        #ifdef USE_FOG
+          cor=mix(cor,fogColor*1.15,espelho*.38*(1.-esp)); cor*=mix(.5,1.,smoothstep(.02,.2,fogColor.g));
+        #endif
+        cor+=vec3(1.1,1.05,.9)*pow(clamp(r1*r2*1.7,0.,1.),3.)*(.18+espelho);
+        diffuseColor.rgb=cor; diffuseColor.a=max(clamp(esp,0.,1.)*.95,mix(.62,.95,smoothstep(0.,1.4,beira)));`);
+    };
+    const a = new T.Mesh(malha(p, q, u, null, ix), mat); a.name = 'agua'; a.receiveShadow = true; a.renderOrder = 1; return a;
+  }
+
+  // ---------- peixes e vitórias-régias no lago ----------
+  const peixes = [], CX = m(50), CZ = m(2.9); let regias;
+  const lamb = (cor, o) => new T.MeshLambertMaterial(Object.assign({ color: new T.Color(cor).convertSRGBToLinear() }, o));
+  function criarVida(grupo, geo) {
+    const cores = [lamb(0x0d4a63, { transparent: true, opacity: .7 }), lamb(0xf08a3c, { transparent: true, opacity: .85 })];
+    for (let i = 0; i < 8; i++) { const o = new T.Mesh(geo, cores[i % 3 ? 0 : 1]); o.renderOrder = 2; o.scale.set(.85, .3, .8); peixes.push({ o, a: rnd(0, 6), r: rnd(.35, .95), v: rnd(.08, .16) * (i % 2 ? 1 : -1) }); grupo.add(o); }
+    regias = new T.Group(); const folha = lamb(0x4f9a45, { side: T.DoubleSide }), flor = lamb(0xf6a6cf), gf = new T.CircleGeometry(1, 16, .35, 5.6).rotateX(-Math.PI / 2), gl = new T.ConeGeometry(.13, .2, 6, 1, true).rotateX(Math.PI);
+    for (const [bx, bz] of [[43.6, 3.9], [44.3, 4.6], [43.2, 2.9], [47.6, 6], [48.6, 6.3], [56.4, 4.9], [57.3, 4.1], [44.7, .8]]) { const x = m(bx), z = m(bz), r = rnd(.3, .55), o = new T.Mesh(gf, folha); if (molhada(x, z) < .4) continue; o.scale.set(r, 1, r); o.position.set(x, NIVEL + .035, z); o.rotation.y = rnd(0, 6); o.userData.f = rnd(0, 6); regias.add(o); if (r > .42) { const b = new T.Mesh(gl, flor); b.position.y = .1; b.scale.set(1 / r, 1, 1 / r); o.add(b); } }
+    grupo.add(regias);
+  }
+  function mover(dt, t, heroi) {
+    const perto = Math.hypot(heroi.x - CX, heroi.z - CZ) < 45; regias.visible = perto; for (const p of peixes) p.o.visible = perto; if (!perto) return;
+    const w = calmo ? .15 : 1; regias.children.forEach(o => { o.position.y = NIVEL + .035 + .012 * w * Math.sin(t * 1.4 + o.userData.f); });
+    for (const p of peixes) { p.a += p.v * dt * w; const x = CX + Math.cos(p.a) * 9 * p.r, z = CZ + Math.sin(p.a) * 3.2 * p.r; p.o.position.set(x, NIVEL + .015, z); p.o.rotation.y = Math.atan2(-Math.cos(p.a) * 3.2 * p.v, -Math.sin(p.a) * 9 * p.v) + .22 * w * Math.sin(t * 7 + p.a * 9); }
+  }
+
+  const { texAgua, geoPeixe } = window.Rio;
+  const Rio = window.Rio = {
+    altura, chaoEm, molhado: (x, z, folga = 0) => molhada(x, z) > -folga && !sobre(x, z), mover,
+    criar(grupo) { leito(grupo); grupo.add(criarAgua(Rio.margem, texAgua())); criarVida(grupo, geoPeixe()); }
+  };
+  window.Terreno = { BLOCO, LADO, m, TUMBA, molhada, dEstrada, altura, criarChao, ponte, calcular() { calcularAgua(); calcularRelevo(); Rio.margem = texMargem(); } };
+})();
