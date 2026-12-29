@@ -6,7 +6,7 @@ from unittest.mock import patch
 from modules import map_movement
 
 ABERTA, FECHADA = "0", "1"
-REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito")
+REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho")
 
 
 class Mapas3DTests(unittest.TestCase):
@@ -39,10 +39,10 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao)), regiao + "_3d")
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao, cidade3d=False)), regiao)
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao, cidade3d="sim")), regiao)
-        self.assertEqual(map_movement.movement_region(self.estado(0, 0, "campos_linho")), "campos_linho")
+        self.assertEqual(map_movement.movement_region(self.estado(0, 0, "pico_grifo")), "pico_grifo")
 
     def test_nome_de_regiao_inventado_nao_derruba_o_servidor(self):
-        for nome in ("campos_linho_3d", "_3d", "../x_3d"):
+        for nome in ("pico_grifo_3d", "_3d", "../x_3d"):
             with self.subTest(nome):
                 estado = self.estado(50, 50, nome)
                 self.assertEqual(map_movement.region_geometry(map_movement.movement_region(estado)), (0.0, 0.0, ()))
@@ -53,7 +53,7 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertTrue(map_movement._collides(regiao + "_3d", *self.centro(FECHADA, regiao)))
 
     def test_limite_de_velocidade_continua(self):
-        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088)):
+        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088)):
             with self.subTest(regiao):
                 _, novo_y, corrigido = map_movement.authorize_move(self.estado(x, y, regiao), x, y + 1000, now=1.0)
                 self.assertTrue(corrigido)
@@ -79,11 +79,12 @@ class Mapas3DTests(unittest.TestCase):
         return [((a + 0.5) * cell, (b + 0.5) * cell) for a, b in vistas]
 
     def test_quem_volta_para_a_pradaria_chega_na_estrada(self):
-        for regiao in ("floresta_sombria", "pedreira_granito"):
+        for regiao in ("floresta_sombria", "pedreira_granito", "campos_linho"):
             with self.subTest(regiao):
                 mapa = json.loads((map_movement.REGIONS_DIR / f"{regiao}.tmj").read_text(encoding="utf-8"))
                 zonas = next(c for c in mapa["layers"] if c["name"] == "Transicoes")["objects"]
-                ponto = {p["name"]: p["value"] for p in zonas[0]["properties"]}
+                saidas = [{p["name"]: p["value"] for p in z["properties"]} for z in zonas]
+                ponto = next(s for s in saidas if s["destino"] == "pradaria_inicial")
                 x, y = ponto["nasce_x"] * 32, ponto["nasce_y"] * 32
                 self.assertEqual(map_movement.safe_position("pradaria_inicial_3d", x, y)[:2], (x, y))
 
@@ -100,6 +101,10 @@ class Mapas3DTests(unittest.TestCase):
                 "pradaria": (874, 0, 163, 86), "borin": (140, 590, 60, 60), "portal": (510, 235, 100, 50),
                 "rocha": (1440, 430, 70, 60), "patamar do oeste": (300, 400, 100, 60), "fundo da cava": (900, 1050, 100, 80),
                 "bacia do sul": (450, 1500, 100, 80)},
+            ("campos_linho", 1824, 944): {
+                "pradaria": (1875, 880, 45, 109), "pico": (896, 0, 128, 64), "portal": (1030, 630, 104, 60),
+                "linho do noroeste": (400, 250, 60, 50), "linho do nordeste": (1510, 220, 80, 50), "linho do sudeste": (1380, 1375, 80, 50),
+                "linho do sudoeste": (290, 1535, 80, 50), "clareira": (1760, 1810, 90, 60), "urso": (1820, 1700, 60, 50)},
         }
         for (regiao, x, y), zonas in casos.items():
             vistas = self.alcancadas(regiao, x, y)

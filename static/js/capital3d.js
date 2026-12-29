@@ -1,4 +1,4 @@
-// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria e Pedreira de Granito). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
+// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito e Campos de Linho). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
 // pixels do mapa 2D); aqui a posição é convertida para o mundo 3D, que cuida da imagem, da câmera e de por onde se anda.
 // A cidade roda num iframe atrás do Phaser, para não misturar nomes, teclas e estilos com os do jogo.
 (function () {
@@ -41,6 +41,10 @@
         pedreira_granito: {
             pagina: 'pedreira.html', titulo: 'Pedreira de Granito em 3D', chao: [30, 4], lado: 120, ...RETA,
             toques: [{ x: -16.25, z: -30.03, w: 1.6, h: 3.6, r: 3, z1: -28.2, ac: { tipo: 'portal' } }]
+        },
+        campos_linho: {
+            pagina: 'linho.html', titulo: 'Campos de Linho em 3D', chao: [57, 29.7], lado: 120, ...RETA,
+            toques: [{ x: 4.94, z: -14.3, w: 1.6, h: 3.6, r: 3, z1: -12.5, ac: { tipo: 'portal' } }]
         }
     };
     let R = REGIOES.capital_eldora; // região aberta; só há uma por vez
@@ -48,7 +52,7 @@
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 4, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 5, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -115,7 +119,7 @@
     function ativar(c) {
         const { cena, M } = c, cam = cena.cameras.main;
         c.pronta = true; localStorage.setItem('eldora_andou3d', '1');
-        for (const o of cena.children.list) if (/Tilemap/.test(o.type)) o.setVisible(false);
+        for (const o of cena.children.list) if (/Tilemap/.test(o.type) || (o.type === 'Image' && /^tiles_/.test(o.texture.key))) o.setVisible(false); // o chão 2D, em blocos ou em imagem inteira
         // com a câmera do Phaser parada em 0,0, posição no mundo e posição na tela são a mesma coisa
         cam.stopFollow(); cam.removeBounds(); cam.setScroll(0, 0); cam.transparent = true;
         if (cena.motorCacada) cena.motorCacada.autoCacadaObterGrade = () => null; // o desvio é feito pela cidade 3D

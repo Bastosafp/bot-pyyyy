@@ -1,14 +1,14 @@
 // Terreno das regiões fora da Capital: morrinhos, montanhas em volta, estradas de terra, lago, rio e ponte de madeira.
 // Cada região passa os seus traçados em blocos do Tiled; 1 bloco de 32 px = 1,3 m e o meio do mapa fica em 0,0.
 // d: { estradas: [[meia largura em metros, pontos]], terreiros: [[x, z em metros, a, b]], morros: [[x, z, raio, altura]], planos: [[x, z, a, b]],
-//      serra: [alto, quinas], monte(x, z), rio: [[x, z, largura]], lago: [pontos], ponte: { x0, x1, z, l }, corre: [z do lago, z do rio], beira: [x0, x1, z0, z1],
+//      serra: [alto, quinas], monte(x, z), rio: [[x, z, largura]], lago: [pontos], ponte: { x0, x1, z, l }, corre: [z do lago, z do rio], beira: [x0, x1, z0, z1], aguaDe: x em metros onde a água começa (8),
 //      peixes: { x, z, a, b, regias }, grama: [r, g, b], terra: [r, g, b], folhas: 0 a 1,
 //      nivel(x, z, fora, serra): altura própria da região, malha: divisões do chão, piso: textura de granito, ocre e mato, neve: altura da neve, semMato(x, z) }
 window.criarTerreno = function (d) {
   'use strict';
   const O = window.Oficina, C = window.Cidade, { T, rnd, TR, caixa, cilindro, por, malha, corLin, suave, ruido } = O;
   const BLOCO = 1.3, LADO = 160, m = b => (b - 30) * BLOCO, calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const pontos = l => l.map(([x, z]) => [m(x), m(z)]), temAgua = !!(d.rio || d.lago), vec = c => 'vec3(' + c.map(v => v.toFixed(3)).join() + ')';
+  const pontos = l => l.map(([x, z]) => [m(x), m(z)]), temAgua = !!(d.rio || d.lago), AGUA = d.aguaDe ?? 8, vec = c => 'vec3(' + c.map(v => v.toFixed(3)).join() + ')';
 
   const ESTRADAS = d.estradas.map(([l, p]) => [l, pontos(p)]);
   const segmento = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return [Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), t]; };
@@ -23,7 +23,7 @@ window.criarTerreno = function (d) {
     const bruta = new Float32Array(tabela.length), n = NA + 1;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = i * PASSO - LADO / 2, z = j * PASSO - LADO / 2; let d = -30;
-      if (x > 8) { d = dLago(x, z); for (let k = 1; k < RIO.length; k++) { const a = RIO[k - 1], b = RIO[k]; if (z < a[1] - 14 || z > b[1] + 14) continue; const [q, t] = segmento(x, z, a, b); d = Math.max(d, a[2] + (b[2] - a[2]) * t - q); } }
+      if (x > AGUA) { d = dLago(x, z); for (let k = 1; k < RIO.length; k++) { const a = RIO[k - 1], b = RIO[k]; if (z < a[1] - 14 || z > b[1] + 14) continue; const [q, t] = segmento(x, z, a, b); d = Math.max(d, a[2] + (b[2] - a[2]) * t - q); } }
       bruta[j * n + i] = d;
     }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let s = 0, p = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (i + a >= 0 && i + a < n && j + b >= 0 && j + b < n) { s += bruta[(j + b) * n + i + a]; p++; } tabela[j * n + i] = s / p; } // arredonda as quinas do traçado
@@ -134,7 +134,7 @@ window.criarTerreno = function (d) {
   function fundo(d) { let i = 1; while (i < PERFIL.length - 1 && d > PERFIL[i][0]) i++; const [a, ya, ca] = PERFIL[i - 1], [b, yb, cb] = PERFIL[i], t = Math.min(1, Math.max(0, (d - a) / (b - a))); return [ya + (yb - ya) * t, corLin(ca).clone().lerp(corLin(cb), t)]; }
   function placa(cel, cabe, vertice) { // malha só onde há água
     const n = Math.ceil(LADO / cel), id = new Map(), ix = [], v = (i, j) => { const k = j * (n + 1) + i; if (!id.has(k)) { id.set(k, id.size); vertice(i * cel - LADO / 2, j * cel - LADO / 2); } return id.get(k); };
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i * cel - LADO / 2, z = j * cel - LADO / 2; if (x < 8 || molhada(x + cel / 2, z + cel / 2) < cabe) continue; const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1); ix.push(a, c, b, b, c, d); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i * cel - LADO / 2, z = j * cel - LADO / 2; if (x < AGUA || molhada(x + cel / 2, z + cel / 2) < cabe) continue; const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), d = v(i + 1, j + 1); ix.push(a, c, b, b, c, d); }
     return ix;
   }
   function leito(grupo) {

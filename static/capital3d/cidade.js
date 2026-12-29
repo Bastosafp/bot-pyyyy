@@ -287,5 +287,5 @@
 
   // ruas pavimentadas: [x, z, largura, comprimento]
   const RUAS = [[0, 5, 5, 94], [0, 0, 116, 4.6], [0, -17.6, 112, 4.2], [0, 15.6, 116, 4.2], [-42, -32.2, 4, 4], [-46.5, -30.2, 13, 3], [-52, -24, 3, 15], [53, -24.5, 3.4, 15], [-24, 33.4, 46, 3.4], [-46, 32.4, 3.4, 3], [30.8, 27.5, 3.2, 24], [37, 38.4, 15.6, 3], [43, 36, 3.2, 4], [6.2, -4.6, 3, 5], [-13, 32, 24, 4], [13, 32, 24, 4], [-27, 25.5, 14, 13], [-20, 24, 3, 14], [0, -37, 12, 8]];
-  window.Cidade = { construir, volume, torre, casa, toldo, placa, arvore, arbusto, poste, banco, barril, caixote, LILAS, SOLIDOS, REDONDOS, PORTAS, FUMACA, LAMPADAS, RUAS };
+  O.telhado = telhado; window.Cidade = { construir, volume, torre, casa, toldo, placa, arvore, arbusto, poste, banco, barril, caixote, LILAS, SOLIDOS, REDONDOS, PORTAS, FUMACA, LAMPADAS, RUAS };
 })();

@@ -2,7 +2,7 @@
 // Usa as mesmas peças da Capital (construtor.js, cidade.js, marcos.js, rio.js) e o mesmo motor.
 (function () {
   'use strict';
-  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, mundo, caixa, cilindro, bola, por, malha, folhagem, suave, ruido, MAT } = O, { criarPinturas, pinheiro, arvore, arredar, flor, cogumelo, noChao } = window.Natureza;
+  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, mundo, caixa, cilindro, bola, por, malha, folhagem, suave, ruido, MAT } = O, { criarPinturas, criarPas, pinheiro, arvore, arredar, flor, cogumelo, noChao } = window.Natureza;
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, CLAROS = [0xb7d84a, 0x8fbe3a, 0xcbe45e, 0x6da032], ESCUROS = [0x6fa53a, 0x4f8a34, 0x8cbd45, 0x3b7a3a];
 
   // traçados tirados de static/regions/pradaria_inicial.tmj, em blocos
@@ -85,14 +85,6 @@
 
   // ---------- moinho ----------
   let pas = null; const EIXO = new T.Vector3(m(36.2), 6.1, m(50.2) + 2.75);
-  function criarPas() { // malha à parte, para girar
-    for (let i = 0; i < 4; i++) dentro(TR(0, 0, 0, 0, 0, i * Math.PI / 2 + .6), () => {
-      caixa('madeira', 0, 2.5, 0, .2, 5, .18, 0x7a4c2a); caixa('pano', .52, 3.1, -.03, .82, 3.3, .03, 0xf1e4c8);
-      for (const x of [.1, .96]) caixa('madeira', x, 3.1, .03, .1, 3.45, .1, 0x8a5a34); for (let k = 0; k < 4; k++) caixa('madeira', .52, 1.42 + k * 1.13, .04, .95, .1, .1, 0x8a5a34); for (let k = 0; k < 3; k++) caixa('madeira', .52, 1.98 + k * 1.13, .05, 1.38, .06, .05, 0x9a6a40, { rz: .92 });
-    });
-    por('madeira', new T.CylinderGeometry(.42, .42, .5, 12).rotateX(1.571), null, 0x6b4326); por('metal', new T.CylinderGeometry(.2, .26, .62, 10).rotateX(1.571), null, 0x4a4a50);
-    pas = new T.Group(); O.fechar(pas); pas.position.copy(EIXO); pas.children.forEach(o => { o.castShadow = false; }); // giram sempre: sombra parada no chão ficaria errada
-  }
   function moinho() {
     const x = m(36.2), z = m(50.2), V = 0x7a4c2a;
     dentro(TR(x, 0, z), () => {
@@ -133,7 +125,7 @@
   }
 
   // ---------- montagem: as mesmas peças que o motor espera de uma região ----------
-  C.construir = () => { criarPinturas(); G.calcular(); criarPas(); G.ponte(); tumba(); moinho(); vila(); bosque(); window.Marcos.portal(m(46.5), m(14.2)); };
+  C.construir = () => { criarPinturas(); G.calcular(); pas = criarPas(EIXO); G.ponte(); tumba(); moinho(); vila(); bosque(); window.Marcos.portal(m(46.5), m(14.2)); };
   window.Marcos.construir = () => {}; window.Marcos.LUGARES = [[TUMBA.x, TUMBA.z + 2, 10, 'Catacumbas do Rei Caído', 0, 2.2]]; window.Salas = {};
   window.Marcos.mover = (dt, t) => { if (pas) pas.rotation.z = -t * (calmo ? .08 : .55); };
   window.Mundo = {

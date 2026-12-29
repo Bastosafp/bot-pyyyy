@@ -55,5 +55,14 @@
     por(mat, malha(p, no, u, null, ix), null, cor);
   }
 
-  window.Natureza = { galho, criarPinturas, noChao, pinheiro, arvore, arredar, flor, cogumelo };
+  function criarPas(eixo, escala = 1) { // pás de moinho: malha à parte, para girar
+    for (let i = 0; i < 4; i++) dentro(TR(0, 0, 0, 0, 0, i * Math.PI / 2 + .6), () => {
+      caixa('madeira', 0, 2.5, 0, .2, 5, .18, 0x7a4c2a); caixa('pano', .52, 3.1, -.03, .82, 3.3, .03, 0xf1e4c8);
+      for (const x of [.1, .96]) caixa('madeira', x, 3.1, .03, .1, 3.45, .1, 0x8a5a34); for (let k = 0; k < 4; k++) caixa('madeira', .52, 1.42 + k * 1.13, .04, .95, .1, .1, 0x8a5a34); for (let k = 0; k < 3; k++) caixa('madeira', .52, 1.98 + k * 1.13, .05, 1.38, .06, .05, 0x9a6a40, { rz: .92 });
+    });
+    por('madeira', new T.CylinderGeometry(.42, .42, .5, 12).rotateX(1.571), null, 0x6b4326); por('metal', new T.CylinderGeometry(.2, .26, .62, 10).rotateX(1.571), null, 0x4a4a50);
+    const pas = new T.Group(); O.fechar(pas); pas.position.copy(eixo); pas.scale.setScalar(escala); pas.children.forEach(o => { o.castShadow = false; }); return pas; // giram sempre: sombra parada no chão ficaria errada
+  }
+
+  window.Natureza = { galho, criarPas, criarPinturas, noChao, pinheiro, arvore, arredar, flor, cogumelo };
 })();
