@@ -1,4 +1,4 @@
-// Mapas em 3D (Capital e Pradaria Inicial). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
+// Mapas em 3D (Capital, Pradaria Inicial e Floresta Sombria). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
 // pixels do mapa 2D); aqui a posição é convertida para o mundo 3D, que cuida da imagem, da câmera e de por onde se anda.
 // A cidade roda num iframe atrás do Phaser, para não misturar nomes, teclas e estilos com os do jogo.
 (function () {
@@ -18,8 +18,9 @@
         return para[i - 1] + (v - de[i - 1]) * (para[i] - para[i - 1]) / (de[i] - de[i - 1]);
     }
     const colunaY = x3 => { const k = Math.min(1, Math.max(0, (-28 - x3) / 8)); return Y_CENTRO.map((y, i) => y + (Y_OESTE[i] - y) * k); };
-    const BLOCO = 1.3; // metros de cada bloco da Pradaria, o mesmo de static/capital3d/pradaria_terreno.js
+    const BLOCO = 1.3; // metros de cada bloco fora da Capital, o mesmo de static/capital3d/terreno.js
     // letreiros: textos do mapa 2D que a cidade 3D já tem nas portas. pontos: avisos presos a um lugar. chao: bloco livre para onde voltar.
+    const RETA = { para3d: (x, y) => [(x / TILE - 30) * BLOCO, (y / TILE - 30) * BLOCO], para2d: (x3, z3) => [(x3 / BLOCO + 30) * TILE, (z3 / BLOCO + 30) * TILE], letreiros: [], pontos: {} }; // mapas de 60 x 60 blocos
     const REGIOES = {
         capital_eldora: {
             pagina: 'index.html', titulo: 'Capital de Eldora em 3D', chao: [50, 48], lado: 200,
@@ -30,10 +31,12 @@
             toques: [{ x: 6.2, z: -8, w: 1.6, h: 3.6, r: 3, z1: -6.2, ac: { tipo: 'portal' } }, { x: -46, z: 31.6, w: 2, h: 4, r: 2.8, z1: 32.6, ac: { tipo: 'coliseu' } }, { x: 0, z: 0, w: 1.8, h: 6, r: 4.5, z1: 0, ac: { tipo: 'cristal' } }]
         },
         pradaria_inicial: {
-            pagina: 'pradaria.html', titulo: 'Pradaria Inicial em 3D', chao: [25, 19], lado: 120,
-            para3d: (x, y) => [(x / TILE - 30) * BLOCO, (y / TILE - 30) * BLOCO],
-            para2d: (x3, z3) => [(x3 / BLOCO + 30) * TILE, (z3 / BLOCO + 30) * TILE],
-            letreiros: [], pontos: {}, toques: [{ x: 21.45, z: -20.54, w: 1.6, h: 3.6, r: 3, z1: -18.7, ac: { tipo: 'portal' } }]
+            pagina: 'pradaria.html', titulo: 'Pradaria Inicial em 3D', chao: [25, 19], lado: 120, ...RETA,
+            toques: [{ x: 21.45, z: -20.54, w: 1.6, h: 3.6, r: 3, z1: -18.7, ac: { tipo: 'portal' } }]
+        },
+        floresta_sombria: {
+            pagina: 'floresta.html', titulo: 'Floresta Sombria em 3D', chao: [30, 56], lado: 120, ...RETA,
+            toques: [{ x: -7.15, z: 33.28, w: 1.6, h: 3.6, r: 3, z1: 35.1, ac: { tipo: 'portal' } }]
         }
     };
     let R = REGIOES.capital_eldora; // região aberta; só há uma por vez
@@ -41,7 +44,7 @@
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 2, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 3, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -272,7 +275,7 @@
             const tp = o.type;
             if (tp === 'Zone' || !o.visible || o.scrollFactorX === 0 || o.scrollFactorX === undefined || /Tilemap/.test(tp)) continue;
             if (ehDesenho(o) && (noMundo(o) || DECORACAO.test(o.texture.key))) { if (o.cameraFilter === 0) cena.cameras.main.ignore(o); continue; }
-            if (((tp === 'Ellipse' || tp === 'Arc') && o.depth < 30) || (tp === 'ParticleEmitter' && /^amb_/.test(o.texture?.key || '')) || (tp === 'Rectangle' && (o.depth === 940 || o.alpha < .01 || o.fillAlpha < .01)) || R.letreiros.some(l => Math.hypot(o.x - l[0], o.y - l[1]) < 14)) { cena.cameras.main.ignore(o); continue; }
+            if (((tp === 'Ellipse' || tp === 'Arc') && o.depth < 30) || (tp === 'ParticleEmitter' && /^amb_/.test(o.texture?.key || '')) || (tp === 'Rectangle' && (o.depth === 940 || o.depth === 90 || o.alpha < .01 || o.fillAlpha < .01)) || R.letreiros.some(l => Math.hypot(o.x - l[0], o.y - l[1]) < 14)) { cena.cameras.main.ignore(o); continue; }
             const t = fechado ? null : naTela(c, o); c.salvos.push(o, o.x, o.y);
             if (t) { c.telaDe.set(o, t); o.x = Math.round(t.x); o.y = Math.round(t.y); } else { o.x = -9999; o.y = -9999; }
         }
@@ -348,7 +351,8 @@
     const objeto = (c, teste) => c.cena.children.list.find(o => o.input && teste(o));
     const npcDoJogo = (c, id) => { const n = c.cena.motorNPC?.npcs?.[id]; if (n) acionar(c, n, true); };
     const GENTE = {
-        varek: c => npcDoJogo(c, 'varek'), selene: c => npcDoJogo(c, 'selene'), paracelso: c => npcDoJogo(c, 'paracelso'), grom: c => npcDoJogo(c, 'grom'), elara: c => npcDoJogo(c, 'elara'),
+        varek: c => npcDoJogo(c, 'varek'), selene: c => npcDoJogo(c, 'selene'), paracelso: c => npcDoJogo(c, 'paracelso'), grom: c => npcDoJogo(c, 'grom'), elara: c => npcDoJogo(c, 'elara'), sylas: c => npcDoJogo(c, 'sylas'),
+        bruxa: c => { const o = objeto(c, q => q.texture?.key === 'npc_bruxa_pocoes'); if (o) acionar(c, o, true); },
         flora: () => chamar('abrirLojaReino'), merlin: () => chamar('abrirLojaAventureiro'),
         thorek: { texto: 'O forno está quente e a bigorna não descansa. O que vai ser?', op: [['Abrir a forja', () => chamar('abrirUIForja')], ['Conversar com Thorek', c => npcDoJogo(c, 'thorek')]] },
         refinador: { texto: 'Minério, couro, tecido ou osso: traga bruto que eu devolvo pronto para a forja.', op: [['Abrir o refino', () => chamar('abrirUIRefinaria')]] },

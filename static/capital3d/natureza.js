@@ -1,0 +1,59 @@
+// Natureza das regiões fora da Capital: pinturas, pinheiros, flores e cogumelos, sempre apoiados no relevo (terreno.js).
+(function () {
+  'use strict';
+  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, caixa, cilindro, bola, por, malha, suave, ruido, MAT } = O;
+  const altura = (x, z) => window.Terreno.altura(x, z), PINHO = [0x5fb062, 0x4d9d58, 0x74bd66];
+  const noChao = (x, z, fn) => dentro(TR(0, altura(x, z), 0), fn);
+
+  // ---------- pinturas próprias ----------
+  function criarPinturas() {
+    const palha = O.textura(512, (u, v) => {
+      const l = Math.floor(v * 3), f = v * 3 - l, a = ruido(u, v, 120, 5, 1), b = ruido(u, v, 46, 3, 2), c = ruido(u, v, 9, 9, 3), ponta = suave(1, .86, f + .16 * a), w = (.6 + .42 * a) * (.74 + .3 * b) * (.86 + .2 * c) * (.62 + .38 * ponta) * (.8 + .25 * f);
+      return [w * 1.2, w * .86, w * .36, a * .7 + b * .4 + ponta * .4];
+    }, 4);
+    MAT.palha = O.ajustar(new T.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .95, side: T.DoubleSide }, palha)));
+    MAT.piso = O.ajustar(new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, map: MAT.madeira.map, normalMap: MAT.madeira.normalMap }), { recorte: false });
+    MAT.roxo = O.ajustar(new T.MeshStandardMaterial({ vertexColors: true, roughness: .4, emissive: new T.Color(0x8a2cff).convertSRGBToLinear(), emissiveIntensity: 1.9 }));
+    const ramo = O.tela(256, (g, n) => { // um galho de pinheiro visto de cima: a ponta fica no alto da pintura
+      for (let i = 0; i < 520; i++) {
+        const y = Math.sqrt(rnd()) * .94 + .03, larg = Math.pow(Math.sin(Math.PI * Math.min(1, y * .62 + .02)), .8) * .47, x = .5 + rnd(-1, 1) * larg, l = Math.floor(rnd(95, 200) + 55 * y), a = (x - .5) * 1.5 + rnd(-.22, .22), c = rnd(.06, .12) * n;
+        g.strokeStyle = `rgb(${l},${l},${Math.floor(l * .9)})`; g.lineWidth = rnd(2.4, 5); g.lineCap = 'round'; g.beginPath(); g.moveTo(x * n, y * n); g.lineTo(x * n + Math.sin(a) * c, y * n + Math.cos(a) * c); g.stroke();
+      }
+    });
+    MAT.ramo = O.ajustar(new T.MeshStandardMaterial({ vertexColors: true, map: ramo, alphaTest: .4, side: T.DoubleSide, roughness: .85 }), { vento: .03, semVirar: true }); MAT.ramo.sombra = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: ramo, alphaTest: .4 });
+  }
+
+  // ---------- plantas ----------
+  function pinheiro(x, z, h, colide = true, cores = PINHO) {
+    noChao(x, z, () => dentro(TR(x, -.1, z, rnd(0, 6)), () => {
+      const R = h * .29, andares = h > 6 ? 8 : 6, cor = O.corLin(cores[Math.floor(rnd(0, cores.length))]); cilindro('madeira', 0, h * .13, 0, h * .03, h * .052, h * .28, 0x8a5a38, 8, { ao: .6 });
+      for (let i = 0; i < 4; i++) { const a = i * 1.57 + .4; caixa('madeira', Math.sin(a) * h * .05, .1, Math.cos(a) * h * .05, h * .03, .16, h * .09, 0x7a4e30, { ry: a, rx: .3 }); }
+      const p = [], n = [], u = [], c = [], ix = [];
+      for (let k = 0; k < andares; k++) {
+        const t = k / andares, r = R * Math.pow(1 - t, .85) + h * .03, y = h * (.2 + .74 * t), cai = h * (.13 - .05 * t), q = k > andares - 3 ? 6 : 8, giro = rnd(0, 6), l = r * 1.02 * 6.283 / q * .62;
+        por('liso', new T.ConeGeometry(r * .62, h * .24, 6, 1, true), TR(0, y + h * .07, 0, giro), 0x1f4a30);
+        for (let i = 0; i < q; i++) {
+          const a = giro + i / q * 6.283 + rnd(-.1, .1), s = Math.sin(a), o = Math.cos(a), f = r * rnd(.92, 1.1), b = p.length / 3, claro = .72 + .4 * t + rnd(-.07, .07);
+          for (const [d, v] of [[.02, 0], [.62, .55], [1, 1]]) for (const e of [-1, 1]) { const w = e * l * (v ? 1 : .5); p.push(s * f * d + o * w, y + h * .16 * (1 - t * .5) - cai * Math.pow(d, 1.5) * 1.5 - Math.abs(e) * v * .04, o * f * d - s * w); n.push(s * .7 + o * e * .25, .75, o * .7 - s * e * .25); u.push((e + 1) / 2, v); const L = claro * (.45 + .62 * d); c.push(cor.r * L, cor.g * L, cor.b * L); }
+          ix.push(b, b + 2, b + 1, b + 1, b + 2, b + 3, b + 2, b + 4, b + 3, b + 3, b + 4, b + 5);
+        }
+      }
+      por('ramo', malha(p, n, u, c, ix));
+    }));
+    if (colide) C.REDONDOS.push([x, z, h * .055 + .1]);
+  }
+  const arvore = (x, z, s, cores) => noChao(x, z, () => C.arvore(x, z, s, cores));
+  // no mapa há troncos dentro do rio ou em cima da estrada: ficam na beira
+  function arredar(x, z) { for (let i = 0; i < 24; i++) { const a = window.Terreno.molhada(x, z) + 1.1, e = .55 - window.Terreno.dEstrada(x, z), f = a > e ? window.Terreno.molhada : (p, q) => -window.Terreno.dEstrada(p, q); if (Math.max(a, e) <= 0) break; const dx = f(x + .3, z) - f(x - .3, z), dz = f(x, z + .3) - f(x, z - .3), d = Math.hypot(dx, dz) || 1; x -= dx / d * .3; z -= dz / d * .3; } return [x, z]; }
+  function flor(x, z, cor) { const y = altura(x, z), h = rnd(.16, .3); caixa('liso', x, y + h / 2, z, .025, h, .025, 0x5f8a35); for (let k = 0; k < 5; k++) caixa('liso', x + Math.sin(k * 1.257) * .055, y + h, z + Math.cos(k * 1.257) * .055, .06, .025, .06, cor, { ry: k * 1.257 }); caixa('liso', x, y + h + .015, z, .05, .03, .05, 0xf6c33a); }
+  function cogumelo(x, z, s, cor = 0xd8342c) { cilindro('liso', x, .13 * s, z, .05 * s, .07 * s, .26 * s, 0xf3ead6, 7); por('liso', new T.SphereGeometry(.16 * s, 9, 5, 0, 6.3, 0, 1.6), TR(x, .24 * s, z), 0xd8342c); for (let k = 0; k < 4; k++) bola('liso', x + Math.sin(k * 1.6) * .1 * s, .33 * s, z + Math.cos(k * 1.6) * .1 * s, .025, 0xffffff); }
+
+  // galho ou raiz: um tubo que afina, passando pelos pontos dados
+  function galho(pontos, r0, r1, cor, mat = 'madeira', lados = 6) {
+    const c = new T.CatmullRomCurve3(pontos.map(p => new T.Vector3(...p))), n = Math.max(3, pontos.length * 2), F = c.computeFrenetFrames(n), L = c.getLength(), p = [], no = [], u = [], ix = [], v = new T.Vector3();
+    for (let i = 0; i <= n; i++) { const q = c.getPointAt(i / n), r = r0 + (r1 - r0) * i / n; for (let k = 0; k <= lados; k++) { const a = k / lados * 6.2832; v.copy(F.normals[i]).multiplyScalar(Math.cos(a)).addScaledVector(F.binormals[i], Math.sin(a)); p.push(q.x + v.x * r, q.y + v.y * r, q.z + v.z * r); no.push(v.x, v.y, v.z); u.push(k / lados, i / n * L * .5); if (i < n && k < lados) { const b = i * (lados + 1) + k; ix.push(b, b + 1, b + lados + 1, b + 1, b + lados + 2, b + lados + 1); } } }
+    por(mat, malha(p, no, u, null, ix), null, cor);
+  }
+
+  window.Natureza = { galho, criarPinturas, noChao, pinheiro, arvore, arredar, flor, cogumelo };
+})();

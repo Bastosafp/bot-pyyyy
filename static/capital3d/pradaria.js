@@ -2,50 +2,29 @@
 // Usa as mesmas peças da Capital (construtor.js, cidade.js, marcos.js, rio.js) e o mesmo motor.
 (function () {
   'use strict';
-  const O = window.Oficina, C = window.Cidade, G = window.Terreno, { T, rnd, TR, dentro, mundo, caixa, cilindro, bola, por, malha, folhagem, suave, ruido, MAT } = O, { m, TUMBA, altura } = G;
-  const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, CLAROS = [0xb7d84a, 0x8fbe3a, 0xcbe45e, 0x6da032], ESCUROS = [0x6fa53a, 0x4f8a34, 0x8cbd45, 0x3b7a3a], PINHO = [0x5fb062, 0x4d9d58, 0x74bd66];
-  const noChao = (x, z, fn) => dentro(TR(0, altura(x, z), 0), fn);
+  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, mundo, caixa, cilindro, bola, por, malha, folhagem, suave, ruido, MAT } = O, { criarPinturas, pinheiro, arvore, arredar, flor, cogumelo, noChao } = window.Natureza;
+  const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, CLAROS = [0xb7d84a, 0x8fbe3a, 0xcbe45e, 0x6da032], ESCUROS = [0x6fa53a, 0x4f8a34, 0x8cbd45, 0x3b7a3a];
 
-  // ---------- pinturas próprias ----------
-  function criarPinturas() {
-    const palha = O.textura(512, (u, v) => {
-      const l = Math.floor(v * 3), f = v * 3 - l, a = ruido(u, v, 120, 5, 1), b = ruido(u, v, 46, 3, 2), c = ruido(u, v, 9, 9, 3), ponta = suave(1, .86, f + .16 * a), w = (.6 + .42 * a) * (.74 + .3 * b) * (.86 + .2 * c) * (.62 + .38 * ponta) * (.8 + .25 * f);
-      return [w * 1.2, w * .86, w * .36, a * .7 + b * .4 + ponta * .4];
-    }, 4);
-    MAT.palha = O.ajustar(new T.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .95, side: T.DoubleSide }, palha)));
-    MAT.piso = O.ajustar(new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, map: MAT.madeira.map, normalMap: MAT.madeira.normalMap }), { recorte: false });
-    MAT.roxo = O.ajustar(new T.MeshStandardMaterial({ vertexColors: true, roughness: .4, emissive: new T.Color(0x8a2cff).convertSRGBToLinear(), emissiveIntensity: 1.9 }));
-    const ramo = O.tela(256, (g, n) => { // um galho de pinheiro visto de cima: a ponta fica no alto da pintura
-      for (let i = 0; i < 520; i++) {
-        const y = Math.sqrt(rnd()) * .94 + .03, larg = Math.pow(Math.sin(Math.PI * Math.min(1, y * .62 + .02)), .8) * .47, x = .5 + rnd(-1, 1) * larg, l = Math.floor(rnd(95, 200) + 55 * y), a = (x - .5) * 1.5 + rnd(-.22, .22), c = rnd(.06, .12) * n;
-        g.strokeStyle = `rgb(${l},${l},${Math.floor(l * .9)})`; g.lineWidth = rnd(2.4, 5); g.lineCap = 'round'; g.beginPath(); g.moveTo(x * n, y * n); g.lineTo(x * n + Math.sin(a) * c, y * n + Math.cos(a) * c); g.stroke();
-      }
-    });
-    MAT.ramo = O.ajustar(new T.MeshStandardMaterial({ vertexColors: true, map: ramo, alphaTest: .4, side: T.DoubleSide, roughness: .85 }), { vento: .03, semVirar: true }); MAT.ramo.sombra = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: ramo, alphaTest: .4 });
-  }
+  // traçados tirados de static/regions/pradaria_inicial.tmj, em blocos
+  const m = b => (b - 30) * 1.3, TUMBA = { x: m(15.65), z: m(7.9) }, G = window.criarTerreno({
+    estradas: [
+    [1.25, [[27, -32], [27, 4.6], [27.7, 6.7], [29.3, 7.8], [32.8, 8.1], [34.4, 9.2], [35, 11], [35, 19]]],                                    // norte: Floresta Sombria
+    [1.3, [[-32, 19], [38.5, 19], [41.2, 19.4], [43.2, 21], [44, 23.4], [44.6, 25.6], [46.2, 26.8], [48, 27], [92, 27]]],                       // oeste: Campos de Linho; leste: Capital
+    [1.2, [[15, 19], [15, 29.5], [15.6, 31.8], [17.4, 33], [36, 33], [38.4, 33.6], [40, 35.6], [40, 49.6], [39.6, 51.6], [38, 53], [34, 53.2], [31.8, 54.2], [31, 56], [31, 92]]], // sul: Pedreira de Granito
+    [.75, [[4.7, 48.4], [12.7, 47.4], [20.7, 48.4]]], [.75, [[12.7, 44.4], [12.7, 48.4]]], [.75, [[4.7, 56.3], [10, 54], [12.7, 51.4], [15.5, 54], [20.7, 56.3]]], // terreiro da vila
+    [.8, [[36.2, 52.2], [36.4, 53.2]]]
+    ],
+    rio: [[51.7, 7, 1.3], [51.5, 8.5, 1.05], [51.9, 9.5, 1], [53.1, 11.5, 1], [53.3, 13, 1], [52.2, 14.7, 1.05], [50, 16.4, 1.05], [48.9, 18.5, 1], [49.2, 19.8, 1.05], [51, 21.5, 1.1], [52.1, 23.3, 1.1], [51.7, 25, 1.05], [51.2, 27, 1.05], [51.9, 29.6, 1.05], [52, 31.3, 1.1], [50.6, 33, 1.1], [49, 34.8, 1], [48.9, 36.4, 1], [50.4, 38, 1.1], [52.5, 40, 1.05], [53.4, 41.8, 1], [52.8, 43.5, 1], [51.8, 45.5, .95], [52.3, 47.1, 1.05], [54.2, 48.8, 1.1], [55.1, 50.6, 1.05], [54.2, 52.6, 1], [54, 54.4, 1], [55.6, 56.4, 1.1], [57.1, 58.6, 1.1], [56.6, 61, 1], [55, 64, 1], [55, 70, 1], [57, 78, 1], [57, 93, 1]],
+    lago: [[45, -.8], [42.4, .9], [41.5, 2.5], [42, 4.1], [43.4, 5.3], [46, 6.4], [49.6, 7.1], [51.7, 7.8], [54.4, 7.2], [56.8, 6], [59, 4.6], [59.8, 3], [59.3, 1], [57.6, -.7], [51, -1.5]],
+    ponte: { x0: m(48.5), x1: m(54), z: m(27), l: 1.45 }, corre: [4, 10], beira: [41, 60.5, -1.5, 62], // o lago é parado; o rio desce para o sul
+    peixes: { x: 50, z: 2.9, a: 9, b: 3.2, regias: [[43.6, 3.9], [44.3, 4.6], [43.2, 2.9], [47.6, 6], [48.6, 6.3], [56.4, 4.9], [57.3, 4.1], [44.7, .8]] },
+    morros: [[24, 13, 6, 1.7], [4.5, 13, 5, 1.6], [22.5, 2.5, 4.5, 1.5], [42, 12.5, 5.5, 1.7], [8, 26.5, 6.5, 2], [23, 26.5, 6.5, 1.8], [34, 26, 5.5, 1.5], [30, 42.5, 7.5, 2.2], [45, 41, 5.5, 1.7], [46, 53, 6, 1.9], [57, 19, 4.5, 1.6], [57.5, 38, 4.5, 1.6], [29, 49, 4, 1.1], [57, 11, 4, 1.2], [4, 38.5, 5.5, 1.7], [23, 39.5, 4.5, 1.2]], // encosta mansa, em que dá para subir andando
+    planos: [[12.7, 50, 15, 11], [36.2, 50.5, 5, 5], [46.5, 13.5, 3.4, 3], [15.65, 8.6, 5.5, 3.4], [17.5, 16.5, 3, 4]], // vila, moinho, portal, entrada da tumba e a caravana
+    monte(x, z, h) { const t = Math.hypot((x - TUMBA.x) / 6.6, (z - TUMBA.z + 8.6) / 4.2); return t < 1.25 ? Math.max(h, 5.2 * suave(1.25, .25, t)) : h; }, // a pedra onde a tumba foi escavada
+    terreiros: [[TUMBA.x, TUMBA.z + .2, 5.6, 3.2], [TUMBA.x - 1, TUMBA.z + 2.2, 3, 1.7], [m(4.7), m(47.8), 4.6, 1.3], [m(20.7), m(47.8), 4.6, 1.3], [m(4.7), m(55.8), 4.6, 1.3], [m(20.7), m(55.8), 4.6, 1.3], [m(12.7), m(43.9), 3.4, 1.1], [m(46.5), m(14.4), 2.6, 1.8]]
+  }), { altura } = G;
 
   // ---------- árvores ----------
-  function pinheiro(x, z, h, colide = true) {
-    noChao(x, z, () => dentro(TR(x, -.1, z, rnd(0, 6)), () => {
-      const R = h * .29, andares = h > 6 ? 8 : 6, cor = O.corLin(PINHO[Math.floor(rnd(0, 3))]); cilindro('madeira', 0, h * .13, 0, h * .03, h * .052, h * .28, 0x8a5a38, 8, { ao: .6 });
-      for (let i = 0; i < 4; i++) { const a = i * 1.57 + .4; caixa('madeira', Math.sin(a) * h * .05, .1, Math.cos(a) * h * .05, h * .03, .16, h * .09, 0x7a4e30, { ry: a, rx: .3 }); }
-      const p = [], n = [], u = [], c = [], ix = [];
-      for (let k = 0; k < andares; k++) {
-        const t = k / andares, r = R * Math.pow(1 - t, .85) + h * .03, y = h * (.2 + .74 * t), cai = h * (.13 - .05 * t), q = k > andares - 3 ? 6 : 8, giro = rnd(0, 6), l = r * 1.02 * 6.283 / q * .62;
-        por('liso', new T.ConeGeometry(r * .62, h * .24, 6, 1, true), TR(0, y + h * .07, 0, giro), 0x1f4a30);
-        for (let i = 0; i < q; i++) {
-          const a = giro + i / q * 6.283 + rnd(-.1, .1), s = Math.sin(a), o = Math.cos(a), f = r * rnd(.92, 1.1), b = p.length / 3, claro = .72 + .4 * t + rnd(-.07, .07);
-          for (const [d, v] of [[.02, 0], [.62, .55], [1, 1]]) for (const e of [-1, 1]) { const w = e * l * (v ? 1 : .5); p.push(s * f * d + o * w, y + h * .16 * (1 - t * .5) - cai * Math.pow(d, 1.5) * 1.5 - Math.abs(e) * v * .04, o * f * d - s * w); n.push(s * .7 + o * e * .25, .75, o * .7 - s * e * .25); u.push((e + 1) / 2, v); const L = claro * (.45 + .62 * d); c.push(cor.r * L, cor.g * L, cor.b * L); }
-          ix.push(b, b + 2, b + 1, b + 1, b + 2, b + 3, b + 2, b + 4, b + 3, b + 3, b + 4, b + 5);
-        }
-      }
-      por('ramo', malha(p, n, u, c, ix));
-    }));
-    if (colide) C.REDONDOS.push([x, z, h * .055 + .1]);
-  }
-  const arvore = (x, z, s, cores) => noChao(x, z, () => C.arvore(x, z, s, cores));
-  // no mapa há troncos dentro do rio ou em cima da estrada: ficam na beira
-  function arredar(x, z) { for (let i = 0; i < 24; i++) { const a = G.molhada(x, z) + 1.1, e = .55 - G.dEstrada(x, z), f = a > e ? G.molhada : (p, q) => -G.dEstrada(p, q); if (Math.max(a, e) <= 0) break; const dx = f(x + .3, z) - f(x - .3, z), dz = f(x, z + .3) - f(x, z - .3), d = Math.hypot(dx, dz) || 1; x -= dx / d * .3; z -= dz / d * .3; } return [x, z]; }
   const PEQUENOS = [[51.7, 18.8], [49.7, 28.9], [53.7, 29.8], [51.7, 33.8], [50.7, 40.8], [53.7, 44.8], [50.7, 46.8], [52.7, 53.8], [58.7, 12.8], [36.7, 5.8], [8.7, 6.8], [12.7, 8.8], [7.7, 10.8], [22.7, 11.8], [7.7, 15.8], [27.7, 15.8], [32.7, 21.8], [27.7, 23.8], [10.7, 24.8], [21.7, 24.8], [39.7, 26.8], [5.7, 29.8], [18.7, 29.8], [27.7, 29.8], [9.7, 30.8], [4.7, 33.8], [24.7, 33.8], [28.7, 34.8], [43.7, 34.8], [14.7, 35.8], [23.7, 37.8], [36.7, 40.8], [45.7, 43.8], [56.7, 45.8], [41.7, 49.8], ...[1.7, 4.7, 7.7, 10.7, 13.7, 16.7, 19.7, 22.7, 25.7, 35.7, 38.7, 41.7, 44.7, 47.7].map(x => [x, 59.6]), [19.7, 8.5], [20.7, 6.3]];
   const GRANDES = [[10.7, 11], [30.7, 25], [7.7, 34], [26.7, 39], [54.7, 59], [57.7, 54]];
   function bosque() {
@@ -54,11 +33,10 @@
     for (const [x, z] of [[37.7, 18], [17.7, 22]]) arvore(...arredar(m(x), m(z)), 1.32, ESCUROS);
     for (const [x, z] of [[33.6, 9.7], [33.6, 17.7], [36.6, 20.7], [45.6, 25.7], [29.6, 57.7]]) { const [a, b] = [m(x), m(z)]; noChao(a, b, () => C.arbusto(a, b, 1.15, [0x7fa83a, 0x5f8a35, 0x9cc04a])); }
     for (let i = 0; i < 9; i++) { const x = m(37.1) + rnd(-.8, .8), z = m(18.9) + rnd(-.4, .4); flor(x, z, 0xfafafa); } // margaridas do carvalho
-    for (const [x, z] of [[8.4, 56.5], [16.4, 56.5]]) for (const [a, b, s] of [[0, 0, 1], [.35, .12, .75], [-.25, .2, .6]]) { cilindro('liso', m(x) + a, .13 * s, m(z) + b, .05 * s, .07 * s, .26 * s, 0xf3ead6, 7); por('liso', new T.SphereGeometry(.16 * s, 9, 5, 0, 6.3, 0, 1.6), TR(m(x) + a, .24 * s, m(z) + b), 0xd8342c); for (let k = 0; k < 4; k++) bola('liso', m(x) + a + Math.sin(k * 1.6) * .1 * s, .33 * s, m(z) + b + Math.cos(k * 1.6) * .1 * s, .025, 0xffffff); }
+    for (const [x, z] of [[8.4, 56.5], [16.4, 56.5]]) for (const [a, b, s] of [[0, 0, 1], [.35, .12, .75], [-.25, .2, .6]]) cogumelo(m(x) + a, m(z) + b, s);
     // mata em volta do mapa, subindo as encostas; fica rala no sul para não tapar a câmera
     for (let i = 0, k = 0; i < 1500 && k < 105; i++) { const x = rnd(-66, 66), z = rnd(-64, 58), f = Math.max(Math.abs(x), Math.abs(z)); if (f < 41.5 || (z > 41 && k % 3) || G.dEstrada(x, z) < 2.6 || G.molhada(x, z) > -2.4 || altura(x, z) > 11) continue; k++; pinheiro(x, z, rnd(4.4, 8), false); }
   }
-  function flor(x, z, cor) { const y = altura(x, z), h = rnd(.16, .3); caixa('liso', x, y + h / 2, z, .025, h, .025, 0x5f8a35); for (let k = 0; k < 5; k++) caixa('liso', x + Math.sin(k * 1.257) * .055, y + h, z + Math.cos(k * 1.257) * .055, .06, .025, .06, cor, { ry: k * 1.257 }); caixa('liso', x, y + h + .015, z, .05, .03, .05, 0xf6c33a); }
 
   // ---------- tumba do Rei Caído: a caveira coroada, com a boca por entrada ----------
   function tumba() {

@@ -9,6 +9,7 @@
 
 ## Pradaria e próximas regiões
 
-- Cada região tem uma página (`index.html` é a Capital, `pradaria.html` é a Pradaria) e usa o mesmo `motor.js`. O que é só dela fica em `window.Mundo` (limites, moradores, velocidade).
-- `pradaria_terreno.js` cuida de morros, montanhas, estradas, água e ponte; `pradaria.js`, de tumba, moinho, vila e árvores. As posições estão em blocos do Tiled: 1 bloco = 1,3 m.
+- Cada região tem uma página (`index.html` é a Capital, `pradaria.html` é a Pradaria, `floresta.html` é a Floresta Sombria) e usa o mesmo `motor.js`. O que é só dela fica em `window.Mundo` (limites, moradores, velocidade).
+- Comum a todas: `terreno.js` (morros, montanhas, estradas, água e ponte, a partir dos dados da região) e `natureza.js` (pinheiros, flores, cogumelos, galhos). O que é só da região fica no arquivo dela: `pradaria.js` tem a tumba, o moinho e a vila; `floresta.js`, a árvore anciã, os espíritos, a ruína e o ninho do cristal. As posições estão em blocos do Tiled: 1 bloco = 1,3 m.
+- Opcionais em `window.Mundo`: `horas` (luz própria), `longe` (alcance da névoa), `acoes` (botões em pontos fixos) e `aves: null` (sem pássaros).
 - Região nova: crie a página, acrescente em `REGIOES` (`static/js/capital3d.js`) e em `FILES_3D` (`modules/map_movement.py`) e gere a tabela de paredes.

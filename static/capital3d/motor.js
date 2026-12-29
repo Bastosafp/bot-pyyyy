@@ -38,6 +38,7 @@
     tarde: { dir: [-.95, .5, .5], sol: 0xffb469, fs: 2.6, ceu: 0xa9b4e6, chao: 0x7d5c40, fc: 1, nevoa: 0xe9bd93, exp: .95, noite: .45, ator: 0xffe3c2 },
     noite: { dir: [.55, .95, .45], sol: 0x86a4ff, fs: .95, ceu: 0x4a62a8, chao: 0x2c3050, fc: 1.25, nevoa: 0x101a38, exp: 1.12, noite: 1, ator: 0x8593c4 }
   };
+  for (const k in W.horas || {}) Object.assign(HORAS[k], W.horas[k]); // luz própria da região
   const DENTRO = {};
   for (const [k, v] of Object.entries({
     dia: { fs: .85, ceu: 0xf0e4d8, fc: 1.05, janela: 0xd9ecff, raio: .3 }, tarde: { fs: .5, ceu: 0xe4c8b0, fc: .8, janela: 0xffa958, raio: .26 }, noite: { fs: .3, ceu: 0xa89cb0, fc: .62, janela: 0x1b2a58, raio: .03 }
@@ -308,7 +309,7 @@
     for (const l of C.LAMPADAS) { const b = brilho(0xff9a3c, 3); b.position.copy(l); cidade.add(b); brilhos.push(b); }
     fumaca = particulas(C.FUMACA, 7, 0, 0xb9b4ae); const soltos = []; for (let i = 0; i < 120; i++) soltos.push(new T.Vector3(rnd(cx0 + 8, cx1 - 8), rnd(.4, 2), rnd(cz0 + 5, cz1 - 1))); ar = particulas(soltos, 1, 1, 0xffd98a);
     const ga = new T.BufferGeometry(); ga.setAttribute('position', new T.Float32BufferAttribute([0, 0, -.18, 0, 0, .18, .75, 0, -.05], 3)); const ma = new T.MeshBasicMaterial({ color: 0x2a2a33, side: T.DoubleSide });
-    for (let i = 0; i < 6; i++) { const g = new T.Group(), a = new T.Mesh(ga, ma), b = new T.Mesh(ga, ma); b.scale.x = -1; g.add(a, b); cidade.add(g); aves.push({ g, a, b, f: rnd(0, 6), r: rnd(9, 17), h: rnd(10, 12.5), v: rnd(.16, .26) }); }
+    for (let i = 0; W.aves !== null && i < 6; i++) { const g = new T.Group(), a = new T.Mesh(ga, ma), b = new T.Mesh(ga, ma); b.scale.x = -1; g.add(a, b); cidade.add(g); aves.push({ g, a, b, f: rnd(0, 6), r: rnd(9, 17), h: rnd(10, 12.5), v: rnd(.16, .26) }); }
 
     await respiro('Chamando os moradores'); const S = window.SPRITES, im = {};
     if (CAPITAL) await moradoresDaCapital(S, im); else for (const [id, x, z, o] of W.gente) ator(await carregar(S[id]), x, z, { id, ...o });
@@ -439,7 +440,7 @@
     aqui = la ? null : window.Marcos.LUGARES.find(p => Math.hypot(heroi.x - p[0], heroi.z - p[1]) < p[2]); altura += ((aqui && aqui[4] || 0) - altura) * Math.min(1, dt * 2); const ang = Math.min(1.1, inclina + altura);
     const dist = (la ? 16 : 20) * zoom * (cam.aspect < 1 ? 1.25 : 1); focar(Math.min(1, dt * 7));
     cam.position.set(alvo.x + Math.sin(giro) * Math.cos(ang) * dist, alvo.y + Math.sin(ang) * dist, alvo.z + Math.cos(giro) * Math.cos(ang) * dist); if (!la && window.Rio.chaoEm) cam.position.y = Math.max(cam.position.y, window.Rio.chaoEm(cam.position.x, cam.position.z) + 2.5); cam.lookAt(alvo); cam.updateMatrixWorld();
-    cena.fog.near = dist + (leve ? 6 : 12); cena.fog.far = dist + (leve ? 32 : 78); if (cam.far !== cena.fog.far + 6) { cam.far = cena.fog.far + 6; cam.updateProjectionMatrix(); }
+    cena.fog.near = dist + (leve ? 6 : 12); cena.fog.far = dist + (leve ? 32 : W.longe || 78); if (cam.far !== cena.fog.far + 6) { cam.far = cena.fog.far + 6; cam.updateProjectionMatrix(); }
     v3.set(heroi.x, 1.2 + (la ? 0 : window.Rio.altura(heroi.x, heroi.z)), heroi.z).applyMatrix4(cam.matrixWorldInverse); const prof = -v3.z; v3.applyMatrix4(cam.projectionMatrix); const pr = render.getPixelRatio();
     U.heroi.value.set((v3.x * .5 + .5) * innerWidth * pr, (v3.y * .5 + .5) * innerHeight * pr, prof); U.raio.value = innerHeight * pr * 3.4 / (prof * .65);
 
@@ -462,6 +463,7 @@
     else if (proximo) acao = { tipo: 'npc', id: proximo.id, texto: 'Falar com ' + NOMES[proximo.id] };
     else if (CAPITAL && !la && !estatua.t && Math.hypot(heroi.x, heroi.z) < 4.6) acao = { tipo: 'cristal', texto: 'Tocar no Cristal de Mana' };
     else if (!la && Math.hypot(heroi.x - C.PORTAL.x, heroi.z - C.PORTAL.z) < 3) acao = { tipo: 'portal', texto: 'Usar o portal' };
+    else if (!la && (W.acoes || []).some(a => Math.hypot(heroi.x - a.x, heroi.z - a.z) < a.r && (acao = a.ac))) ;
     else if (CAPITAL && !la && Math.hypot(heroi.x + 46, heroi.z - 32.6) < 3) acao = { tipo: 'coliseu', texto: 'Entrar no Coliseu' };
     else if (la ? Math.hypot(heroi.x, heroi.z - 5) < 1.7 : porta) acao = la ? { tipo: 'sair', texto: 'Sair para a rua' } : { tipo: 'entrar', sala: porta, texto: 'Entrar: ' + SALAS[porta].placa };
     quadros++; if (ms - marca > 1000) { fps = Math.round(quadros * 1000 / (ms - marca)); marca = ms; quadros = 0; if (ms - inicio > 2500) { baixos = fps < 25 ? baixos + 1 : 0; if (baixos > 1 && !leve && !escolheu) { qualidade(true); baixos = -2; } else if (baixos > 1 && leve && escala > .6) { escala -= .2; baixos = -1; medir(); } } }
