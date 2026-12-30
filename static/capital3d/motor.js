@@ -369,7 +369,7 @@
 
   // ---------- outros jogadores, criaturas e portais: o desenho do Phaser em pé no mundo 3D ----------
   // Monstros que já têm modelo (modelos/mob_<id>): o desenho do Phaser vale até o modelo chegar, e continua valendo se ele falhar.
-  const MOBS_3D = ['pequeno_slime'], modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
+  const MOBS_3D = ['pequeno_slime', 'slime_verde'], modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
   const mobDe = nome => /^ss_mob_/.test(nome || '') && MOBS_3D.find(id => nome.endsWith('_' + id));
   function pedirMob(id) { const p = modelosMob[id] = modelosMob[id] || { m: null }; if (!p.pedido) p.pedido = window.Esqueleto.carregar('mob_' + id).then(m => { p.m = m; }).catch(e => { console.error(e); }); return p; }
   // um pulo de gelatina: agacha, salta esticada, bate no chão e treme. t de 0 a 1 → [altura, quanto estica]
