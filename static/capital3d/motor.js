@@ -368,21 +368,59 @@
   }
 
   // ---------- outros jogadores, criaturas e portais: o desenho do Phaser em pÃ© no mundo 3D ----------
+  // Monstros que jÃ¡ tÃªm modelo (modelos/mob_<id>): o desenho do Phaser vale atÃ© o modelo chegar, e continua valendo se ele falhar.
+  const MOBS_3D = ['pequeno_slime'], modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
+  const mobDe = nome => /^ss_mob_/.test(nome || '') && MOBS_3D.find(id => nome.endsWith('_' + id));
+  function pedirMob(id) { const p = modelosMob[id] = modelosMob[id] || { m: null }; if (!p.pedido) p.pedido = window.Esqueleto.carregar('mob_' + id).then(m => { p.m = m; }).catch(e => { console.error(e); }); return p; }
+  // um pulo de gelatina: agacha, salta esticada, bate no chÃ£o e treme. t de 0 a 1 â†’ [altura, quanto estica]
+  const pulo = t => t < .25 ? [0, 1 - .2 * Math.sin(t / .25 * 1.57)] : t < .6 ? [Math.sin((t - .25) / .35 * Math.PI), .8 + .36 * Math.sin((t - .25) / .35 * Math.PI)] : [0, 1 - .26 * Math.exp(-(t - .6) * 9) * Math.cos((t - .6) * 34)];
+  function gelatina(modelo) {
+    const material = pintura3d(modelo), pintar = material.onBeforeCompile, mola = { value: new T.Vector2() }; material.transparent = true;
+    material.onBeforeCompile = s => { pintar(s); s.uniforms.mola = mola; s.vertexShader = 'uniform vec2 mola;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz += mola * position.y * position.y;');
+      // gelatina: mais clara em cima e na beirada, com um ponto de luz do sol
+      s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nvec3 paraCam = normalize( vViewPosition ), paraSol = normalize( ( viewMatrix * vec4( sol, 0. ) ).xyz ); float beira = pow( 1. - abs( dot( normal, paraCam ) ), 2.4 );\nreflectedLight.directDiffuse *= mix( .62, 1.22, dot( normal, ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) * .5 + .5 );\nreflectedLight.directDiffuse += ( reflectedLight.directDiffuse * 1.3 + diffuse * .05 ) * beira + diffuse * .5 * smoothstep( .965, .99, dot( normal, normalize( paraSol + paraCam ) ) );'); };
+    material.customProgramCacheKey = () => 'gelatina';
+    const m = new T.Mesh(modelo.geo, material); m.name = 'monstro'; cena.add(m); let olha = rnd(-.7, .7), gira = olha, ritmo = rnd(2.6, 4), t0 = agora() - rnd(0, 3), antes = agora(), base = [0, 0, 0, 1];
+    const por = (y, estica, tam) => { const l = tam / Math.sqrt(estica); m.position.set(base[0], base[1] + y, base[2]); m.scale.set(l, tam * estica, l); m.rotation.set(-.12, gira, 0, 'YXZ'); };
+    return {
+      m, material,
+      viver(x, y, z, tam) { // devolve a altura do pulo, para a sombra encolher
+        const t = agora(), dt = Math.min(.1, t - antes), dx = heroi.x - x, dz = heroi.z - z, perto = lugar === 'cidade' && Math.hypot(dx, dz) < 5; antes = t; base = [x, y, z, tam];
+        if (t - t0 > ritmo) { t0 = t; ritmo = perto ? rnd(1, 1.5) : rnd(2.4, 4.6); if (!perto) olha = rnd(-.9, .9); }
+        const d = (perto ? Math.atan2(dx, dz) : olha) - giro, r = giro + Math.max(-.75, Math.min(.75, Math.atan2(Math.sin(d), Math.cos(d)))) - gira; // nunca dá as costas para a câmera: o rosto é a graça dele
+         gira += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 6);
+        if (calmo) { por(0, 1, tam); return 0; }
+        const k = (t - t0) / .95, [alto, estica] = k < 1 ? pulo(k) : [0, 1 + .035 * Math.sin(t * 3.4 + ritmo)]; mola.value.set(.07 * Math.sin(t * 2.6 + ritmo), k < 1 ? -.16 * Math.cos(k * 6.28) * alto : 0);
+        por(alto * tam * .42, estica, tam); return alto;
+      },
+      morrer() { // derrete no lugar
+        const t1 = agora(); morrendo.add(function passo() {
+          const k = (agora() - t1) / (calmo ? .01 : .6); if (k >= 1) { cena.remove(m); material.dispose(); morrendo.delete(passo); return; }
+          const e = 1 - k * k; m.position.set(base[0], base[1], base[2]); m.scale.set(base[3] * (1 + k * .7), base[3] * Math.max(.03, e), base[3] * (1 + k * .7)); material.opacity = Math.min(1, (1 - k) * 2);
+        });
+      }
+    };
+  }
   const texturas = new Map();
   function figura(nome) {
+    const id = mobDe(nome), modelo = id && pedirMob(id); let gel = null;
     const g = new T.PlaneGeometry(1, 1).translate(0, .5, 0), m = new T.Mesh(g, new T.MeshBasicMaterial({ alphaTest: .35, transparent: true, toneMapped: false, side: T.DoubleSide }));
     const pe = new T.Mesh(new T.PlaneGeometry(1, .62).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tBrilho, color: 0x05060c, transparent: true, opacity: .6, depthWrite: false })); m.name = nome || 'figura'; cena.add(m, pe); let uv = '';
     return {
       m, pe,
       por(img, [u0, v0, u1, v1], x, z, larg, alt, alfa, cor, onde = 'cidade') {
-        const ve = onde === lugar && !viajando; m.visible = pe.visible = ve; if (!ve) return;
+        const ve = onde === lugar && !viajando; m.visible = pe.visible = ve; if (gel) gel.m.visible = ve; if (!ve) return;
+        if (modelo && modelo.m) {
+          gel = gel || gelatina(modelo.m); m.visible = false; const y = window.Rio.altura(x, z), alto = gel.viver(x, .03 + y, z, alt * .8);
+          pe.position.set(x, .06 + y, z); pe.scale.setScalar(larg * (.72 - .2 * alto)); gel.material.opacity = alfa; pe.material.opacity = .6 * alfa; corDoAtor({ x, z }, gel.material); if (cor !== undefined && cor !== 0xffffff) gel.material.color.multiply(TINTA.setHex(cor)); return;
+        }
         let t = texturas.get(img); if (!t) { t = new T.Texture(img); t.encoding = T.sRGBEncoding; const suaviza = render.capabilities.isWebGL2; t.generateMipmaps = suaviza; t.minFilter = suaviza ? T.LinearMipmapLinearFilter : T.LinearFilter; t.needsUpdate = true; texturas.set(img, t); } // sem isso, criatura com desenho grande fica chiada
         if (m.material.map !== t) { const novo = !m.material.map; m.material.map = t; if (novo) m.material.needsUpdate = true; }
         const k = u0 + ',' + v0 + ',' + u1 + ',' + v1; if (k !== uv) { uv = k; g.attributes.uv.array.set([u0, v1, u1, v1, u0, v0, u1, v0]); g.attributes.uv.needsUpdate = true; }
         const y = lugar === 'cidade' ? window.Rio.altura(x, z) : 0; m.position.set(x, .02 + y - alt * .06, z); m.rotation.y = giro; m.scale.set(larg, alt * 1.12, 1); pe.position.set(x, .06 + y, z); pe.scale.setScalar(larg * .62);
         m.material.opacity = alfa; pe.material.opacity = .6 * alfa; corDoAtor({ x, z }, m.material); if (cor !== undefined && cor !== 0xffffff) m.material.color.multiply(TINTA.setHex(cor));
       },
-      tirar() { cena.remove(m, pe); g.dispose(); m.material.dispose(); pe.geometry.dispose(); pe.material.dispose(); }
+      tirar() { if (gel) gel.morrer(); cena.remove(m, pe); g.dispose(); m.material.dispose(); pe.geometry.dispose(); pe.material.dispose(); }
     };
   }
   const TINTA = new T.Color();
@@ -451,7 +489,7 @@
     if (la) perto = sala.luzes; else perto = C.LAMPADAS.map(l => [l, (l.x - heroi.x) ** 2 + (l.z - heroi.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(a => a[0]);
     pontos.slice(0, 3).forEach((p, i) => { const l = perto[i]; if (!l) { p.intensity = 0; return; } p.position.copy(l); p.color.setHex(l.cor || 0xffa050).convertSRGBToLinear(); p.distance = la ? 14 : 11; p.intensity = (la ? (i ? .75 : 1.7) : luz.noite * 1.7 * Math.max(0, 1 - Math.hypot(l.x - heroi.x, l.z - heroi.z) / 13)) * (calmo ? 1 : .94 + .06 * Math.sin(t * 9 + i * 2)); });
     if (mudando > 0) { mudando -= dt * .55; misturarLuz(Math.min(1, dt * 3.4)); if (mudando <= 0) misturarLuz(1); }
-    atores.forEach(a => desenharAtor(a, dt, giro)); if (heroi.corpo) { Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar }); desenhar3d(heroi.corpo, dt); }
+    morrendo.forEach(f => f()); atores.forEach(a => desenharAtor(a, dt, giro)); if (heroi.corpo) { Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar }); desenhar3d(heroi.corpo, dt); }
     for (const c of cristais) { c.o.rotation.y = t * c.v; const a = (c.a || 0) + t * .5; c.o.position.set(Math.cos(a) * c.r, c.y + Math.sin(t * 1.3 + (c.a || 0)) * .13, Math.sin(a) * c.r); }
     if (espiral) espiral.rotation.z = -t * .9; moverEstatua(dt, giro); if (!la) { window.Rio.mover(dt, t, heroi); window.Marcos.mover?.(dt, t); }
     for (const p of portas) { const d = Math.hypot(heroi.x - p.c.x, heroi.z - p.c.z) < 2.9 ? -1.75 : 0; p.a += (d - p.a) * Math.min(1, dt * 5); p.m.rotation.y = p.a; }

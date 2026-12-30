@@ -1,5 +1,5 @@
 """Prepara um personagem ou uma peça de equipamento gerados por IA (GLB em pose A, olhando para +z) para o esqueleto universal.
-Uso: python preparar_modelo.py entrada.glb nome [triangulos] [textura]. Arma (nome em ARMAS): GLB em pé, ponta para cima, lâmina de frente.
+Uso: python preparar_modelo.py entrada.glb nome [triangulos] [textura]. Monstro sem ossos: nome começando com mob_. Arma (nome em ARMAS): GLB em pé, ponta para cima, lâmina de frente.
 Precisa de: numpy scipy trimesh xatlas pillow fast-simplification
 Saída: modelos/<nome>.json (malha, juntas e pesos) e modelos/<nome>.webp (pintura)."""
 import base64, json, sys, time
@@ -292,12 +292,23 @@ def arma(entrada, nome, tri=3000, lado=512):
     o = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]
     couro = (cor[:, 0] > cor[:, 2] * 1.5) & (abs(pts[:, 2]) < (c1 - c0) * a['comprimento'] * .8); luz = cor[couro].max(1); cor = np.clip(cor * a['brilho'], 0, 1); cor[couro] = np.clip(np.outer(luz / np.median(luz), a['couro']), 0, 1)  # a IA avermelha o couro
     o.merge_vertices(merge_tex=True, merge_norm=True); partes = trimesh.graph.connected_components(o.face_adjacency, nodes=np.arange(len(o.faces))); o.update_faces(np.concatenate([p for p in partes if len(p) > 200])); o.remove_unreferenced_vertices()
+    malha = rigido(o, nome, tri, lado, pts, nor, cor); print('arma', *malha, 'couro', couro.sum())
+
+def monstro(entrada, nome, tri=4000, lado=512):
+    """Monstro sem ossos (slimes): altura 1, base no chão, olhando para +z. O movimento é amassar e esticar, feito em monstros.js."""
+    m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = np.asarray(m.vertices, float), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
+    v = (v - [(v[:, 0].min() + v[:, 0].max()) / 2, v[:, 1].min(), (v[:, 2].min() + v[:, 2].max()) / 2]) / np.ptp(v[:, 1]); f = so_pele(v, f)
+    o = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]
+    o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor))
+
+def rigido(o, nome, tri, lado, pts, nor, cor):
+    """Reduz, recorta, pinta e grava um modelo sem ossos."""
     s = trimesh.Trimesh(*fast_simplification.simplify(np.asarray(o.vertices, np.float32), np.asarray(o.faces, np.int32), target_count=tri, agg=4)); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices()
     atlas = xatlas.Atlas(); atlas.add_mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.uint32), np.asarray(s.vertex_normals, np.float32)); op = xatlas.PackOptions(); op.resolution = lado; op.padding = 3; op.bilinear = True; atlas.generate(pack_options=op)
     vm, nf, nuv = atlas[0]; P, N = np.asarray(s.vertices)[vm], np.asarray(s.vertex_normals)[vm]; assert np.isfinite(N).all() and len(P) < 65536
     tex, cheio = assar(P, N, nf, nuv, lado, pts, nor, cor); Image.fromarray((tex * 255).astype(np.uint8)).save(f'modelos/{nome}.webp', quality=92, method=6)
     b64 = lambda x, t: base64.b64encode(np.asarray(x, t).tobytes()).decode(); json.dump({'pos': b64(P, '<f4'), 'nor': b64(N, '<f4'), 'uv': b64(nuv, '<f4'), 'idx': b64(nf, '<u2')}, open(f'modelos/{nome}.json', 'w'))
-    print('arma', len(nf), 'triângulos', P.min(0).round(3), P.max(0).round(3), 'couro', couro.sum(), 'coberta', round(cheio * 100), '%')
+    return len(nf), 'triângulos', P.min(0).round(3), P.max(0).round(3), 'coberta', round(cheio * 100), '%'
 
 def assar(P, N, F, UV, lado, pts, nor, cor, lados=.02):
     """Pinta a textura nova: para cada ponto dela, a cor do lugar mais próximo no modelo original."""
@@ -313,4 +324,4 @@ def assar(P, N, F, UV, lado, pts, nor, cor, lados=.02):
     vaz = np.argwhere(onde < 0); _, j = cKDTree(np.stack([ys, xs], 1)).query(vaz, workers=-1); tex[vaz[:, 0], vaz[:, 1]] = tex[ys[j], xs[j]]; return tex, len(ys) / lado ** 2
 
 if __name__ == '__main__':
-    (arma if sys.argv[2] in ARMAS else main)(sys.argv[1], sys.argv[2], *map(int, sys.argv[3:5]))
+    (arma if sys.argv[2] in ARMAS else monstro if sys.argv[2].startswith('mob_') else main)(sys.argv[1], sys.argv[2], *map(int, sys.argv[3:5]))
