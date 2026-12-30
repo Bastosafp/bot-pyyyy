@@ -30,3 +30,9 @@
 O botão do mapa (abaixo do pergaminho) abre `static/js/mapa_geral.js`: regiões, posição do herói e caminho a pé. Só mostra; ninguém viaja por ele.
 A imagem `static/images/mapa_geral.webp` junta as vistas de cima das regiões nas posições pedidas pelas saídas dos `.tmj`. Ao criar uma região ou saída, acrescente-a em `REGIOES` e `ESTRADAS`; o teste `test_mapa_geral_tem_todas_as_estradas_do_jogo_e_nenhuma_a_mais` acusa o que faltar.
 - Monstros em 3D: `modelos/mob_<id>.json` e `.webp`, gerados com `python preparar_modelo.py entrada.glb mob_<id>` (em `prototipos/capital-3d/`), e o id na lista `MOBS_3D` do `motor.js`. Sem modelo, ou se ele falhar, vale o desenho do Phaser. Hoje só há o movimento de gelatina (pular, tremer, derreter), feito para slimes; a tela de combate continua com o desenho 2D.
+
+## O que o jogador baixa (30/12/2026)
+
+- O chão em 2D não é mais baixado: `TEXTURAS_MAPA_2D`, em `mapa.js`, cria texturas vazias no lugar dos tilesets. Capital, Linho e Pico do Grifo baixavam de 6,7 a 11 MB só disso.
+- `static/sw.js` guarda imagens, códigos com `?v=`, modelos 3D e letras no aparelho e confere mudanças a cada 6 horas. Mudou um `.js` ou `.css`? Suba o `?v=`. Trocou uma imagem com o mesmo nome? Ela pode levar até 6 horas para aparecer a quem já jogou. Para limpar tudo, mude `CACHE_ARQUIVOS`.
+- `node tools/check_sw_cache.cjs` confere que conta, API, mapas e páginas nunca são guardados.
