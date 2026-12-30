@@ -352,8 +352,9 @@ def provider_login(provider):
                 raise ValueError('Vinculação alterada. Entre novamente.')
             account = col.find_one({'_id': account['_id']})
         elif owner:
-            if mode == 'create':
-                return jsonify(erro='Esta identidade já possui conta. Escolha Entrar em conta vinculada.'), 409
+            # O Google já provou quem é: entra na conta existente em vez de recusar.
+            if mode == 'create' and provider == 'telegram':
+                return jsonify(erro='Este Telegram já possui conta. Volte e toque em Entrar com Telegram.'), 409
             account = owner
         elif mode == 'create':
             oid = ObjectId()

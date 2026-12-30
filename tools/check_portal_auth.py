@@ -75,7 +75,7 @@ master_id=accounts.docs[0]['_id']
 headers={'X-Eldora-CSRF':result.json['csrf']}
 # The same Google subject can never create a second master account.
 result=client.post('/api/auth/google',headers=headers,json={'credential':'one','mode':'create'})
-assert result.status_code==409 and len(accounts.docs)==1
+assert result.status_code==200 and result.json['sucesso'] and len(accounts.docs)==1;headers={'X-Eldora-CSRF':result.json['csrf']}
 result=client.post('/api/auth/google',headers=headers,json={'credential':'one','mode':'login'})
 assert result.status_code==200 and accounts.docs[0]['_id']==master_id and len(accounts.docs)==1
 assert 'password_hash' not in accounts.docs[0]
