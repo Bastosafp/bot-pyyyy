@@ -2177,6 +2177,12 @@ def handle_pedir_amigos():
             
         emit('receberListaAmigos', amigos_enriquecidos, to=meu_sid)
                     
+def _equip_visivel(personagem):
+    """base_id de cada peça vestida, para os outros jogadores verem."""
+    inventario = personagem.get('inventory') or {}
+    vestidos = (inventario.get(uid) for uid in (personagem.get('equipment') or {}).values() if uid)
+    return [str(item['base_id']) for item in vestidos if isinstance(item, dict) and item.get('base_id')]
+
 @socketio.on('entrarRegiao')
 def handle_entrar_regiao(data):
     player_sid = request.sid
@@ -2359,6 +2365,7 @@ def handle_entrar_regiao(data):
             'skin',
             'aventureiro_masculino'
         ),
+        'equip': _equip_visivel(character),
         'idioma_chat': normalizar_idioma_chat(data.get('idioma_chat', 'pt')),
         '_pet_incubating': pet_incubating,
         '_pet_distance': 0,
@@ -2715,6 +2722,18 @@ def handle_atualizar_visual(dados):
     if request.sid in jogadores_online:
         jogadores_online[request.sid]['skin'] = dados.get('skin')
         emit('visualAtualizado', {'id': request.sid, 'skin': dados.get('skin')}, broadcast=True, include_self=False)
+
+@socketio.on('atualizarEquipamento')
+def handle_atualizar_equipamento():
+    """O cliente só avisa que mudou; o que está vestido vem sempre do banco."""
+    online = jogadores_online.get(request.sid)
+    if not online or not ObjectId.is_valid(online['char_id']):
+        return
+    personagem = users_collection.find_one({'_id': ObjectId(online['char_id'])}, {'equipment': 1, 'inventory': 1})
+    equip = _equip_visivel(personagem or {})
+    if equip != online.get('equip'):
+        online['equip'] = equip
+        emit('visualAtualizado', {'id': request.sid, 'equip': equip}, broadcast=True, include_self=False)
         
 @socketio.on('disconnect')
 def handle_disconnect():

@@ -1196,6 +1196,10 @@ window.atualizarHudCircular = async function() {
         const p = await res.json();
         if (!p || p.erro) return;
         if (p.equipamentos_removidos) window.avisarEquipamentosRemovidos(p.equipamentos_removidos);
+        // Trocou alguma peça: avisa o servidor, que mostra a roupa nova para quem está no mapa.
+        const vestido = (p.equipamentos || []).map(e => e.base_id || '').join();
+        if (window.__vestidoEldora !== undefined && window.__vestidoEldora !== vestido) window.eldoraSocket?.emit('atualizarEquipamento');
+        window.__vestidoEldora = vestido;
         // Mantém o guia e os marcadores de missão dos NPCs (! e ?) em dia, sem consulta extra.
         if (p.marcadores_npc) {
             window.perfilDadosGlobais = { ...(window.perfilDadosGlobais || {}), marcadores_npc: p.marcadores_npc, equipamentos: p.equipamentos, quests: p.quests || (window.perfilDadosGlobais || {}).quests, level: p.level ?? (window.perfilDadosGlobais || {}).level };

@@ -448,15 +448,31 @@
   const TINTA = new T.Color();
 
   // corpo 3D do herói: cada classe pronta tem o seu, baixado só quando alguém usa; as outras aparências usam o desenho do jogo
-  const corpos = {}, armas = {};
+  const corpos = {}, modelos = {};
+  const modelo3d = nome => modelos[nome] = modelos[nome] || window.Esqueleto.carregar(nome);
   function armar(c, nome) { // a arma equipada aparece na mão; sem modelo 3D ainda, a mão fica livre
-    if (c.arma === nome) return; c.arma = nome; c.pinturaArma = null; c.boneco.segurar(null); if (!nome) return;
-    (armas[nome] = armas[nome] || window.Esqueleto.carregar(nome).then(m => ({ ...m, material: pintura3d(m) }))).then(m => { if (c.arma !== nome) return; c.boneco.segurar(m); c.pinturaArma = m.material; if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
+    if (c.arma === nome) return; c.arma = nome; c.pinturaArma?.dispose(); c.pinturaArma = null; c.boneco.segurar(null); if (!nome) return;
+    modelo3d(nome).then(m => { if (c.arma !== nome) return; c.pinturaArma = pintura3d(m); c.boneco.segurar({ ...m, material: c.pinturaArma }); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
   }
   function corpo3d(nome, arma) {
-    if (nome && !(nome in corpos)) { corpos[nome] = null; window.Esqueleto.carregar(nome).then(m => { const c = corpos[nome] = ator3d(m, heroi.x, heroi.z, { olha: heroi.olha }); atores.splice(atores.indexOf(c), 1); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); }); }
+    if (nome && !(nome in corpos)) { corpos[nome] = null; modelo3d(nome).then(m => { const c = corpos[nome] = ator3d(m, heroi.x, heroi.z, { olha: heroi.olha }); atores.splice(atores.indexOf(c), 1); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); }); }
     for (const n in corpos) if (n !== nome && corpos[n]) corpos[n].m.visible = corpos[n].pe.visible = false;
     heroi.corpo = nome && corpos[nome] || null; if (heroi.corpo) armar(heroi.corpo, arma); return !!heroi.corpo;
+  }
+
+  // corpo 3D de outro jogador: anda para onde o servidor manda. por() devolve false enquanto o modelo não chegou
+  function vizinho(nome) {
+    let c = null, saiu = false, antes = agora(), andou = 0;
+    modelo3d(nome + '_leve').then(m => { if (saiu) return; c = ator3d(m, 0, 0, { x: null }); atores.splice(atores.indexOf(c), 1); c.boneco.corpo.frustumCulled = true; if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
+    return {
+      nome,
+      por(x, z, arma, alfa) {
+        if (!c) return false; const t = agora(), dt = Math.min(.1, t - antes); antes = t;
+        if (c.x !== null && Math.hypot(x - c.x, z - c.z) > .002) { andou = t; c.olha = Math.atan2(x - c.x, z - c.z); }
+        c.x = x; c.z = z; c.anda = t - andou < .15; c.lugar = viajando ? null : 'cidade'; c.material.transparent = alfa < 1; c.material.opacity = alfa; c.boneco.contorno.visible = !leve; armar(c, arma); desenhar3d(c, dt); return true;
+      },
+      tirar() { saiu = true; if (!c) return; cena.remove(c.m, c.pe); c.arma = null; c.boneco.soltar(); c.material.dispose(); c.pinturaArma?.dispose(); c.pe.geometry.dispose(); c.pe.material.dispose(); }
+    };
   }
 
   // ---------- qualidade ----------
@@ -556,7 +572,7 @@
   if (calmo) U.vento.value = 0;
   const escolhida = new URLSearchParams(location.search).get('qualidade'); escolheu = !!escolhida;
   const M = window.Motor = {
-    passo: () => {}, heroi, atores, estatua, livre, irAte, maisPerto, figura, corpo3d, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS,
+    passo: () => {}, heroi, atores, estatua, livre, irAte, maisPerto, figura, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS,
     lugar: () => lugar, acao: () => acao, giro: () => giro, fps: () => fps, leve: () => leve, indo: () => !!caminho, parar: () => { caminho = null; }, viajando: () => viajando,
     falar: id => { falando = id ? atores.find(a => a.id === id && a.lugar === lugar) || null : null; }, golpear: s => { if (falando) falando.golpe = s; },
     por: (x, z) => { const p = maisPerto(x, z); heroi.x = p[0]; heroi.z = p[1]; caminho = null; focar(1); ancora.set(1e9, 0); },

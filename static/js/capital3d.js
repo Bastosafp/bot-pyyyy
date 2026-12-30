@@ -85,8 +85,9 @@
 
     const CORPOS = { aventureiro: 'aventureiro', aventureiro_m: 'aventureiro', aventureiro_base: 'aventureiro', necromante_m: 'necromante' }; // aparência do jogo -> corpo 3D
     const ARMAS = { cajado_vigilia_necromante: 'cajado_necromante' }; // arma equipada (base_id) -> modelo 3D
-    const armaNaMao = () => ARMAS[(window.perfilDadosGlobais?.equipamentos || []).find(e => ARMAS[e.base_id])?.base_id];
-    const VERSAO = 19, QUALIDADE = 'eldora_capital3d_qualidade';
+    const armaDe = vestido => ARMAS[(vestido || []).find(id => ARMAS[id])];
+    const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
+    const VERSAO = 20, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -110,7 +111,7 @@
         const q = falhas || navigator.deviceMemory <= 2 ? 'leve' : localStorage.getItem(QUALIDADE);
         cena.game.canvas.style.visibility = falhas ? 'hidden' : '';
         quadro.src = '/static/capital3d/' + R.pagina + '?v=' + VERSAO + (q ? '&qualidade=' + q : '');
-        const c = C = { cena, quadro, M: null, pronta: false, figuras: new Map(), telaDe: new Map(), salvos: [], ouvintes: [] };
+        const c = C = { cena, quadro, M: null, pronta: false, figuras: new Map(), vizinhos: new Map(), telaDe: new Map(), salvos: [], ouvintes: [] };
         el('game-container').prepend(quadro);
         const contar = t => window.atualizarCarregamento?.(92, t + '...');
         c.prazo = setTimeout(() => { avisar('A internet está lenta. O mapa ainda está carregando, aguarde...'); c.prazo = setTimeout(() => falhar(c, 'demorou demais'), DESISTE - LENTO); }, LENTO);
@@ -223,7 +224,7 @@
             if (c.alvo) { c.alvo = null; M.parar(); }
             x = v.x / VEL_2D; y = v.y / VEL_2D; if (Math.hypot(x, y) > .04) c.depois = null;
         }
-        M.corpo3d(CORPOS[cena.skinBaseAtual || cena.skinAtiva], armaNaMao());
+        M.corpo3d(CORPOS[cena.skinBaseAtual || cena.skinAtiva], armaDe(window.perfilDadosGlobais?.equipamentos?.map(e => e.base_id)));
         moverNpcs(c);
         const andava = M.heroi.anda;
         M.quadro(tempo, dt / 1000, { x, y, preso: !!preso }, ritmo);
@@ -282,8 +283,19 @@
         if (v === undefined) { v = c.M.livre(x, z, .15) ? null : c.M.maisPerto(x, z); if (c.vagas.size > 4000) c.vagas.clear(); c.vagas.set(k, v); }
         return v || [x, z];
     }
+    const corpoDoOutro = o => o.playerId !== undefined && CORPOS[window.resolverArquivoSkinGenero(o.skinBaseKey)];
+    function escolherVizinhos(c, tempo) { // de tempo em tempo, para ninguém ficar trocando de aparência a cada passo
+        if (tempo < c.escolhe) return c.perto; c.escolhe = tempo + 500;
+        const h = c.M.heroi, longe = o => { const [x, z] = para3d(o.x, o.y); return Math.hypot(x - h.x, z - h.z); };
+        return c.perto = new Set((c.cena.outrosJogadores?.getChildren() || []).filter(corpoDoOutro).map(o => [longe(o), o]).sort((a, b) => a[0] - b[0]).slice(0, VIZINHOS_3D).map(v => v[1]));
+    }
+    function vizinhoEm3d(c, o, x, z) {
+        const nome = corpoDoOutro(o); let v = c.vizinhos.get(o);
+        if (v?.nome !== nome) { v?.tirar(); c.vizinhos.set(o, v = c.M.vizinho(nome)); }
+        return v.por(x, z, armaDe(o.equip), o.alpha);
+    }
     function desenharFiguras(c, tempo) {
-        const { cena, M } = c, h = M.heroi, giro = M.giro(), vivos = new Set();
+        const { cena, M } = c, h = M.heroi, giro = M.giro(), vivos = new Set(), perto = escolherVizinhos(c, tempo), juntos = new Set();
         c.gente = [];
         for (const o of cena.children.list) {
             if (o.type === 'Zone' || !ehFigura(o)) continue;
@@ -293,12 +305,14 @@
             const [x, z] = eu ? [h.x, h.z] : FIXO.test(o.texture.key) ? para3d(o.x + desvio(o), o.y) : lugarDe(c, o), alt = Math.abs(o.displayHeight) * METRO, larg = Math.abs(o.displayWidth) * METRO;
             c.gente.push({ o, x, z, alt, eu });
             if (eu && h.corpo) continue;
+            if (perto.has(o) && corpoDoOutro(o)) { juntos.add(o); if (vizinhoEm3d(c, o, x, z)) continue; }
             vivos.add(o); let f = c.figuras.get(o); if (!f) c.figuras.set(o, f = M.figura(o.texture.key));
             const cols = eu && folha(o)?.[0], outro = o.playerId !== undefined;
             const q = eu ? quadroVirado(o, giro, h.olha, h.anda ? (cols === 3 ? [0, 1, 2, 1] : [0, 1, 2, 3])[Math.floor(tempo / 110) % 4] : cols === 3 ? 1 : undefined) : outro ? quadroVirado(o, giro) : o.frame;
             const s = q.source, m = .4; let u0 = (q.cutX + m) / s.width, u1 = (q.cutX + q.cutWidth - m) / s.width; if (o.flipX) [u0, u1] = [u1, u0];
             f.por(s.image, [u0, 1 - (q.cutY + q.cutHeight - m) / s.height, u1, 1 - (q.cutY + m) / s.height], x, z, larg, alt, o.alpha, o.isTinted ? o.tintTopLeft : 0xffffff, eu ? M.lugar() : 'cidade');
         }
+        for (const [o, v] of c.vizinhos) if (!juntos.has(o)) { v.tirar(); c.vizinhos.delete(o); }
         for (const [o, f] of c.figuras) if (!vivos.has(o)) { f.tirar(); c.figuras.delete(o); }
         for (const a of M.atores) if (a.id && a.lugar === M.lugar()) c.gente.push({ npc: a.id, x: a.x, z: a.z, alt: a.alt * 1.12 + (a.piso || 0) });
     }

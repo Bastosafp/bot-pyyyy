@@ -731,6 +731,7 @@ class MotorMultiplayer {
                 jogador => jogador.playerId === dados.id
             );
             if (outro && dados.skin) this.atualizarSkinOutroJogador(outro, dados.skin);
+            if (outro && dados.equip) outro.equip = dados.equip;
         });
         
         // =====================================
@@ -1462,6 +1463,7 @@ class MotorMultiplayer {
         outro.playerId = id;
         outro.skinBaseKey = skinAtual;
         outro.skinDesejadaKey = skinDesejada;
+        outro.equip = info.equip || [];
         outro.direcaoParadaEspecial = 'down';
         outro.indiceParadaEspecial = 0;
 
