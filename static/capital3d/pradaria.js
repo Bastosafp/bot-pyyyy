@@ -2,7 +2,7 @@
 // Usa as mesmas peças da Capital (construtor.js, cidade.js, marcos.js, rio.js) e o mesmo motor.
 (function () {
   'use strict';
-  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, mundo, caixa, cilindro, bola, por, malha, folhagem, suave, ruido, MAT } = O, { criarPinturas, criarPas, pinheiro, arvore, arredar, flor, cogumelo, noChao } = window.Natureza;
+  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, mundo, caixa, cilindro, bola, por, malha, folhagem, suave, ruido, MAT } = O, { criarPinturas, criarPas, pinheiro, arvore, arredar, flor, cogumelo, noChao, placa } = window.Natureza;
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, CLAROS = [0xb7d84a, 0x8fbe3a, 0xcbe45e, 0x6da032], ESCUROS = [0x6fa53a, 0x4f8a34, 0x8cbd45, 0x3b7a3a];
 
   // traçados tirados de static/regions/pradaria_inicial.tmj, em blocos
@@ -12,7 +12,8 @@
     [1.3, [[-32, 19], [38.5, 19], [41.2, 19.4], [43.2, 21], [44, 23.4], [44.6, 25.6], [46.2, 26.8], [48, 27], [92, 27]]],                       // oeste: Campos de Linho; leste: Capital
     [1.2, [[15, 19], [15, 29.5], [15.6, 31.8], [17.4, 33], [36, 33], [38.4, 33.6], [40, 35.6], [40, 49.6], [39.6, 51.6], [38, 53], [34, 53.2], [31.8, 54.2], [31, 56], [31, 92]]], // sul: Pedreira de Granito
     [.75, [[4.7, 48.4], [12.7, 47.4], [20.7, 48.4]]], [.75, [[12.7, 44.4], [12.7, 48.4]]], [.75, [[4.7, 56.3], [10, 54], [12.7, 51.4], [15.5, 54], [20.7, 56.3]]], // terreiro da vila
-    [.8, [[36.2, 52.2], [36.4, 53.2]]]
+    [.8, [[36.2, 52.2], [36.4, 53.2]]],
+    [1, [[38.6, -32], [38.6, 2.5], [38.2, 5.6], [36.8, 8], [34.8, 9.8]]] // norte, à direita do lago: Picos Gelados
     ],
     rio: [[51.7, 7, 1.3], [51.5, 8.5, 1.05], [51.9, 9.5, 1], [53.1, 11.5, 1], [53.3, 13, 1], [52.2, 14.7, 1.05], [50, 16.4, 1.05], [48.9, 18.5, 1], [49.2, 19.8, 1.05], [51, 21.5, 1.1], [52.1, 23.3, 1.1], [51.7, 25, 1.05], [51.2, 27, 1.05], [51.9, 29.6, 1.05], [52, 31.3, 1.1], [50.6, 33, 1.1], [49, 34.8, 1], [48.9, 36.4, 1], [50.4, 38, 1.1], [52.5, 40, 1.05], [53.4, 41.8, 1], [52.8, 43.5, 1], [51.8, 45.5, .95], [52.3, 47.1, 1.05], [54.2, 48.8, 1.1], [55.1, 50.6, 1.05], [54.2, 52.6, 1], [54, 54.4, 1], [55.6, 56.4, 1.1], [57.1, 58.6, 1.1], [56.6, 61, 1], [55, 64, 1], [55, 70, 1], [57, 78, 1], [57, 93, 1]],
     lago: [[45, -.8], [42.4, .9], [41.5, 2.5], [42, 4.1], [43.4, 5.3], [46, 6.4], [49.6, 7.1], [51.7, 7.8], [54.4, 7.2], [56.8, 6], [59, 4.6], [59.8, 3], [59.3, 1], [57.6, -.7], [51, -1.5]],
@@ -124,14 +125,21 @@
     });
   }
 
+  // ---------- passagem para os Picos Gelados: a neve que desce da serra e a placa de aviso ----------
+  function passagem() {
+    for (let i = 0; i < 34; i++) { const z = m(rnd(-8, .6)), r = rnd(.8, 1.7), x = m(38.6) + (1.5 + r + rnd(0, 2.4)) * (i % 2 ? 1 : -1); noChao(x, z, () => por('liso', new T.SphereGeometry(1, 12, 6, 0, 6.3, 0, 1.6).scale(r, r * .3, r * .85), TR(x, -.06, z, rnd(0, 6)), 0xe2ecfa)); }
+    for (const [x, z, r] of [[36.7, 1.4, .62], [40.6, .7, .55], [36.3, -1.2, .9], [40.9, -1.6, .85]]) noChao(m(x), m(z), () => { por('ponte', new T.DodecahedronGeometry(r).scale(1.15, .9, 1), TR(m(x), r * .3, m(z), rnd(0, 6)), 0x7c88a4); por('liso', new T.SphereGeometry(1, 9, 5, 0, 6.3, 0, 1.6).scale(r * .85, r * .4, r * .8), TR(m(x), r * .8, m(z)), 0xeaf2ff); C.REDONDOS.push([m(x), m(z), r]); });
+    for (const [x, z] of [[35.6, -2.5], [41.6, -3.4], [35.4, -6], [41.4, -7]]) pinheiro(m(x), m(z), rnd(4.4, 6), false, [0xbfd6cf, 0xd8e6e4]);
+  }
+
   // ---------- montagem: as mesmas peças que o motor espera de uma região ----------
-  C.construir = () => { criarPinturas(); G.calcular(); pas = criarPas(EIXO); G.ponte(); tumba(); moinho(); vila(); bosque(); window.Marcos.portal(m(46.5), m(14.2)); };
+  C.construir = () => { criarPinturas(); G.calcular(); pas = criarPas(EIXO); G.ponte(); tumba(); moinho(); vila(); passagem(); bosque(); window.Marcos.portal(m(46.5), m(14.2)); };
   window.Marcos.construir = () => {}; window.Marcos.LUGARES = [[TUMBA.x, TUMBA.z + 2, 10, 'Catacumbas do Rei Caído', 0, 2.2]]; window.Salas = {};
   window.Marcos.mover = (dt, t) => { if (pas) pas.rotation.z = -t * (calmo ? .08 : .55); };
   window.Mundo = {
     limites: [m(.35), m(.1), m(59.65), m(59.4)], inicio: [m(25), m(19)], passo: 5.4, tufos: 7500, capim: [0xa6cf4a, 0x8fbf3e, 0xbcdc5a, 0x7dae36],
     campo: [-45, -44, 45, 43], aves: 0, chao: g => G.criarChao(g),
-    montar(cidade, brilho) { cidade.add(pas); for (const p of OLHOS) { const b = brilho(0x8a2cff, 1.5); b.position.copy(p); b.material.opacity = .38; cidade.add(b); } },
+    montar(cidade, brilho) { placa(cidade, m(40.6), m(3), 'Picos Gelados · nível 85'); cidade.add(pas); for (const p of OLHOS) { const b = brilho(0x8a2cff, 1.5); b.position.copy(p); b.material.opacity = .38; cidade.add(b); } },
     flores: (x, z, i) => { for (let k = 0; k < 3; k++) flor(x + rnd(-.6, .6), z + rnd(-.6, .6), [0xfafafa, 0xf6c945, 0xfafafa, 0xd96bd0, 0xe85d75][i % 5]); },
     // posições de static/js/mapa.js; o passeio de Grom fica entre o portal e o rio
     gente: [['grom', 48.9, 9.4, { rota: [[48.9, 9.4], [49.2, 13.2]] }], ['elara', 20, 30.4, { rota: [[20, 30.4], [25, 30.4]] }]].map(([id, x, z, o]) => [id, m(x), m(z), { rota: o.rota.map(([a, b]) => [m(a), m(b)]) }]),

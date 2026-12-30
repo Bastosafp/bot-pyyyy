@@ -488,6 +488,19 @@ MAP_SPAWNS = {
         ("elemental_de_fogo", 24.6, 12.5), ("elemental_de_fogo", 35.4, 12.5), ("elemental_de_fogo", 24, 15.5), ("elemental_de_fogo", 36, 15.5), ("elemental_de_fogo", 30, 15.7), ("elemental_de_fogo", 30, 20.7),
     ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
 
+    "picos_gelados": gerar_spawns("picos", [
+        # Vale das Lebres
+        ("lebre_neve", 7, 48), ("lebre_neve", 11, 46.5), ("lebre_neve", 15.5, 48), ("lebre_neve", 8, 52), ("lebre_neve", 13.5, 52.5), ("lebre_neve", 11, 50),
+        # Toca dos Ursos
+        ("urso_polar_jovem", 43.5, 48.5), ("urso_polar_jovem", 53.5, 48), ("urso_polar_jovem", 45.5, 52), ("urso_polar_jovem", 51.5, 52.5), ("urso_polar_jovem", 53, 44.5),
+        ("urso_polar_alpha", 48.5, 47.5),
+        # Campo dos Cristais
+        ("elemental_vento", 7, 30.5), ("elemental_vento", 13, 28.5), ("elemental_vento", 10, 26.5), ("elemental_vento", 8.5, 34.5), ("elemental_vento", 13, 32),
+        # Caverna Azul
+        ("golem_de_gelo", 46.5, 27), ("golem_de_gelo", 53.5, 27), ("golem_de_gelo", 47.5, 31.5), ("golem_de_gelo", 52.5, 32), ("golem_de_gelo", 50, 29.5),
+        # Passo do Gigante. O Lago Rachado e o Santuário ficam sem monstros.
+        ("gigante_congelado", 25.8, 19), ("gigante_congelado", 34.2, 19), ("gigante_congelado", 30, 21),
+    ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
     "pantano_maldito": gerar_spawns("pantano", [
         # Lodaçal
         ("abom_lodo", 9, 46), ("abom_lodo", 12, 50), ("abom_lodo", 13, 46), ("abom_lodo", 17, 47), ("abom_lodo", 7, 47),

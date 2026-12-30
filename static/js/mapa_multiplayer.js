@@ -665,6 +665,11 @@ class MotorMultiplayer {
 
         this.socket.on('registroRegiaoFalhou', (dados) => {
             clearTimeout(this.timeoutRegistroRegiao);
+            if (dados?.codigo === 'nivel_insuficiente') {
+                window.alertaEldora('Passagem bloqueada', dados.mensagem);
+                this.scene.executarTransicaoMapa('pradaria_inicial', 38, 4);
+                return;
+            }
             const mensagens = {
                 personagem_ausente: 'Escolha um herói',
                 sessao_invalida: 'Entre novamente',

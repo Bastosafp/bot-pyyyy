@@ -29,7 +29,17 @@ SUFFIX_3D = "_3d"
 FILES_3D = {"capital_eldora": "colisoes.json", "pradaria_inicial": "colisoes_pradaria.json", "floresta_sombria": "colisoes_floresta.json", "pedreira_granito": "colisoes_pedreira.json", "campos_linho": "colisoes_linho.json", "pico_grifo": "colisoes_pico.json",
             "mina_ferro": "colisoes_mina1.json", "mina_ferro_2": "colisoes_mina2.json", "mina_ferro_3": "colisoes_mina3.json",
             "dungeon_01": "colisoes_dungeon.json", "pantano_maldito": "colisoes_pantano.json", "forja_abandonada": "colisoes_forja.json",
-            "ruinas_valdhar": "colisoes_valdhar.json"}
+            "ruinas_valdhar": "colisoes_valdhar.json", "picos_gelados": "colisoes_picos.json"}
+
+
+# Zonas de caça que só abrem a partir de um nível. O aviso na tela fica em ZONAS_DE_RISCO (static/js/mapa.js).
+NIVEL_MINIMO = {"picos_gelados": 85}
+
+
+def nivel_que_falta(personagem, regiao):
+    """Nível exigido pela região, se o personagem ainda não chegou lá; 0 se ele pode entrar."""
+    exigido = NIVEL_MINIMO.get(regiao, 0)
+    return exigido if int(personagem.get("level") or 1) < exigido else 0
 
 
 def _finite(value, fallback=0.0):

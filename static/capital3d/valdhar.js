@@ -210,11 +210,8 @@
     // folhas e lascas paradas no ar: o tempo não anda aqui
     for (let i = 0; i < 130; i++) { const X = rnd(20, 57), Z = rnd(4, 58); if (!rua(X, Z)) continue; dentro(TR(m(X), altura(m(X), m(Z)) + rnd(.8, 3.4), m(Z), rnd(0, 6), rnd(0, 3), rnd(0, 3)), () => i % 4 ? caixa('pano', 0, 0, 0, .16, .015, .1, sorte([0xb06a3c, 0x9fc4dc, 0xc89a50])) : caixa('pedra', 0, 0, 0, rnd(.08, .2), .1, .1, PEDRA)); }
   }
-  function paredes() { // tudo o que não é chão fica fechado: junta as casas de 16 px em retângulos
-    const fechada = (i, j) => !anda((i + .5) / 2, (j + .5) / 2), usada = new Uint8Array(120 * 120); for (let j = 0; j < 120; j++) for (let i = 0; i < 120; i++) { if (usada[j * 120 + i] || !fechada(i, j)) continue; let w = 1, h = 1; while (i + w < 120 && fechada(i + w, j) && !usada[j * 120 + i + w]) w++; for (; j + h < 120; h++) { let ok = true; for (let k = i; k < i + w; k++) if (!fechada(k, j + h) || usada[(j + h) * 120 + k]) { ok = false; break; } if (!ok) break; } for (let a = 0; a < h; a++) usada.fill(1, (j + a) * 120 + i, (j + a) * 120 + i + w); C.SOLIDOS.push([m(i / 2), m(j / 2), m((i + w) / 2), m((j + h) / 2)]); }
-  }
 
-  C.construir = () => { pinturas(); G.calcular(); paredes(); murosDe(PRACA, .5, .8, .4, [[29, 17, 33, 22], [29, 31, 33, 35], [37, 25, 43, 29], [17, 24, 25, 28]]); fonte(); for (const [x, z] of [[25, 22], [37, 22], [25, 31], [37, 31]]) lampiao(x, z, x < 30 ? 1 : -1); for (const [x, z, g] of [[25.2, 29.4, PI / 2], [36.8, 23.8, -PI / 2]]) C.banco(m(x), m(z), g); palacio(); jardins(); bairro(); patio(); portao(); cais(); arredores(); window.Natureza.noChao(m(35.6), m(52.6), () => window.Marcos.portal(m(35.6), m(52.6))); C.PORTAL.y = 0; };
+  C.construir = () => { pinturas(); G.calcular(); window.Natureza.fecharFora(anda); murosDe(PRACA, .5, .8, .4, [[29, 17, 33, 22], [29, 31, 33, 35], [37, 25, 43, 29], [17, 24, 25, 28]]); fonte(); for (const [x, z] of [[25, 22], [37, 22], [25, 31], [37, 31]]) lampiao(x, z, x < 30 ? 1 : -1); for (const [x, z, g] of [[25.2, 29.4, PI / 2], [36.8, 23.8, -PI / 2]]) C.banco(m(x), m(z), g); palacio(); jardins(); bairro(); patio(); portao(); cais(); arredores(); window.Natureza.noChao(m(35.6), m(52.6), () => window.Marcos.portal(m(35.6), m(52.6))); C.PORTAL.y = 0; };
   window.Marcos.construir = () => {}; window.Marcos.LUGARES = []; window.Marcos.mover = null; window.Salas = {};
   function montar(cidade) {
     placa(cidade, m(27.2), m(58.2), 'Pico do Grifo'); placa(cidade, m(14.9), m(7), 'Cais da Bruma · em breve');

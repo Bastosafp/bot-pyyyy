@@ -1063,6 +1063,34 @@
                  "width":56,
                  "x":464.666666666667,
                  "y":236.666683333333
+                },
+                {
+                 "height":38,
+                 "id":94,
+                 "name":"Subida para os Picos Gelados",
+                 "opacity":1,
+                 "properties":[
+                        {
+                         "name":"destino",
+                         "type":"string",
+                         "value":"picos_gelados"
+                        },
+                        {
+                         "name":"nasce_x",
+                         "type":"int",
+                         "value":30
+                        },
+                        {
+                         "name":"nasce_y",
+                         "type":"int",
+                         "value":55
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":96,
+                 "x":1187,
+                 "y":3
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -2054,7 +2082,7 @@
          "y":0
         }],
  "nextlayerid":29,
- "nextobjectid":94,
+ "nextobjectid":95,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.12.2",

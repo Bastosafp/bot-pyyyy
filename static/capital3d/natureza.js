@@ -72,5 +72,11 @@
     const pas = new T.Group(); O.fechar(pas); pas.position.copy(eixo); pas.scale.setScalar(escala); pas.children.forEach(o => { o.castShadow = false; }); return pas; // giram sempre: sombra parada no chão ficaria errada
   }
 
-  window.Natureza = { galho, criarPas, criarPinturas, noChao, pinheiro, arvore, arredar, flor, cogumelo, placa };
+  // fecha tudo o que não é chão: junta as casas de 16 px em retângulos. anda recebe blocos.
+  function fecharFora(anda) {
+    const m = b => (b - 30) * 1.3;
+    const fechada = (i, j) => !anda((i + .5) / 2, (j + .5) / 2), usada = new Uint8Array(120 * 120); for (let j = 0; j < 120; j++) for (let i = 0; i < 120; i++) { if (usada[j * 120 + i] || !fechada(i, j)) continue; let w = 1, h = 1; while (i + w < 120 && fechada(i + w, j) && !usada[j * 120 + i + w]) w++; for (; j + h < 120; h++) { let ok = true; for (let k = i; k < i + w; k++) if (!fechada(k, j + h) || usada[(j + h) * 120 + k]) { ok = false; break; } if (!ok) break; } for (let a = 0; a < h; a++) usada.fill(1, (j + a) * 120 + i, (j + a) * 120 + i + w); C.SOLIDOS.push([m(i / 2), m(j / 2), m((i + w) / 2), m((j + h) / 2)]); }
+  }
+
+  window.Natureza = { fecharFora, galho, criarPas, criarPinturas, noChao, pinheiro, arvore, arredar, flor, cogumelo, placa };
 })();

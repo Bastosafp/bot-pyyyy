@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Picos Gelados</title>
+<!-- Camada 3D dos Picos Gelados. Quem cria, comanda e fecha esta página é static/js/capital3d.js. -->
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1a1620}
+#tela{position:fixed;inset:0;width:100%;height:100%;display:block}
+#vinheta{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 48%,transparent 55%,rgba(12,8,20,.42))}
+#veu{position:fixed;inset:0;background:#0d0908;opacity:0;transition:opacity .24s}
+#veu.fechado{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas><div id="vinheta"></div><div id="veu"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script>window.SPRITES = {};</script>
+<script src="construtor.js?v=2"></script>
+<script src="cidade.js?v=4"></script>
+<script src="marcos.js?v=2"></script>
+<script src="rio.js?v=2"></script>
+<script src="terreno.js?v=4"></script>
+<script src="natureza.js?v=4"></script>
+<script src="picos.js?v=1"></script>
+<script src="esqueleto.js?v=1"></script>
+<script src="motor.js?v=6"></script>
+</body>
+</html>

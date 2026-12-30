@@ -7,7 +7,7 @@ from unittest.mock import patch
 from modules import map_movement
 
 ABERTA, FECHADA = "0", "1"
-REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho", "pico_grifo", "mina_ferro", "mina_ferro_2", "mina_ferro_3", "dungeon_01", "pantano_maldito", "forja_abandonada", "ruinas_valdhar")
+REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho", "pico_grifo", "mina_ferro", "mina_ferro_2", "mina_ferro_3", "dungeon_01", "pantano_maldito", "forja_abandonada", "ruinas_valdhar", "picos_gelados")
 
 
 class Mapas3DTests(unittest.TestCase):
@@ -40,10 +40,10 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao)), regiao + "_3d")
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao, cidade3d=False)), regiao)
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao, cidade3d="sim")), regiao)
-        self.assertEqual(map_movement.movement_region(self.estado(0, 0, "picos_gelados")), "picos_gelados")
+        self.assertEqual(map_movement.movement_region(self.estado(0, 0, "deserto_ancestral")), "deserto_ancestral")
 
     def test_nome_de_regiao_inventado_nao_derruba_o_servidor(self):
-        for nome in ("picos_gelados_3d", "_3d", "../x_3d"):
+        for nome in ("deserto_ancestral_3d", "_3d", "../x_3d"):
             with self.subTest(nome):
                 estado = self.estado(50, 50, nome)
                 self.assertEqual(map_movement.region_geometry(map_movement.movement_region(estado)), (0.0, 0.0, ()))
@@ -54,7 +54,7 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertTrue(map_movement._collides(regiao + "_3d", *self.centro(FECHADA, regiao)))
 
     def test_limite_de_velocidade_continua(self):
-        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088), ("pico_grifo", 992, 1408), ("mina_ferro", 960, 1408), ("mina_ferro_2", 960, 1088), ("mina_ferro_3", 960, 1088), ("dungeon_01", 256, 260), ("pantano_maldito", 960, 1072), ("forja_abandonada", 960, 1200), ("ruinas_valdhar", 992, 1232)):
+        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088), ("pico_grifo", 992, 1408), ("mina_ferro", 960, 1408), ("mina_ferro_2", 960, 1088), ("mina_ferro_3", 960, 1088), ("dungeon_01", 256, 260), ("pantano_maldito", 960, 1072), ("forja_abandonada", 960, 1200), ("ruinas_valdhar", 992, 1232), ("picos_gelados", 960, 1232)):
             with self.subTest(regiao):
                 _, novo_y, corrigido = map_movement.authorize_move(self.estado(x, y, regiao), x, y + 1000, now=1.0)
                 self.assertTrue(corrigido)
@@ -103,7 +103,7 @@ class Mapas3DTests(unittest.TestCase):
         self.assertEqual(map_movement.safe_position("dungeon_01_3d", 256, 224)[:2], (256, 224))
 
     def test_regioes_vizinhas_levam_uma_a_outra(self):
-        for origem, destino in (("floresta_sombria", "pantano_maldito"), ("pantano_maldito", "floresta_sombria"), ("mina_ferro_3", "forja_abandonada"), ("forja_abandonada", "mina_ferro_3"), ("pico_grifo", "ruinas_valdhar"), ("ruinas_valdhar", "pico_grifo")):
+        for origem, destino in (("floresta_sombria", "pantano_maldito"), ("pantano_maldito", "floresta_sombria"), ("mina_ferro_3", "forja_abandonada"), ("forja_abandonada", "mina_ferro_3"), ("pico_grifo", "ruinas_valdhar"), ("ruinas_valdhar", "pico_grifo"), ("pradaria_inicial", "picos_gelados"), ("picos_gelados", "pradaria_inicial")):
             with self.subTest(origem):
                 mapas = [json.loads((map_movement.REGIONS_DIR / f"{r}.tmj").read_text(encoding="utf-8")) for r in (origem, destino)]
                 zonas, volta = [next(c for c in mapa["layers"] if c["name"] == "Transicoes")["objects"] for mapa in mapas]
@@ -114,7 +114,7 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertFalse(any(z["x"] <= x <= z["x"] + z["width"] and z["y"] <= y <= z["y"] + z["height"] for z in volta))
 
     def test_o_mapa_2d_que_nasce_no_3d_tem_as_mesmas_paredes(self):
-        for regiao in ("pantano_maldito", "forja_abandonada", "ruinas_valdhar"):
+        for regiao in ("pantano_maldito", "forja_abandonada", "ruinas_valdhar", "picos_gelados"):
             with self.subTest(regiao):
                 cell, rows = map_movement._grid_3d(regiao)
                 mapa = json.loads((map_movement.REGIONS_DIR / f"{regiao}.tmj").read_text(encoding="utf-8"))
@@ -122,14 +122,22 @@ class Mapas3DTests(unittest.TestCase):
                 casas = {(x, y) for p in paredes for x in range(int(p["x"] // cell), int((p["x"] + p["width"]) // cell)) for y in range(int(p["y"] // cell), int((p["y"] + p["height"]) // cell))}
                 self.assertEqual(casas, {(x, y) for y, linha in enumerate(rows) for x, casa in enumerate(linha) if casa == FECHADA})
 
-    def test_da_para_chegar_em_cada_monstro_da_forja(self):
+    def test_zona_de_caca_barra_quem_nao_tem_nivel(self):
+        falta = map_movement.nivel_que_falta
+        self.assertEqual(falta({"level": 84}, "picos_gelados"), 85)
+        self.assertEqual(falta({}, "picos_gelados"), 85)
+        self.assertEqual(falta({"level": 85}, "picos_gelados"), 0)
+        self.assertEqual(falta({"level": 1}, "pradaria_inicial"), 0)
+
+    def test_da_para_chegar_em_cada_monstro(self):
         from modules.game_data.map_spawns import MAP_SPAWNS
         from modules.game_data.monsters import MONSTERS_DATA
-        vistas, lugares = self.alcancadas("forja_abandonada", 960, 1760), MAP_SPAWNS["forja_abandonada"]
-        self.assertEqual({s["monster_id"] for s in lugares}, {m["id"] for m in MONSTERS_DATA["forja_abandonada"]})
-        for s in lugares:
-            with self.subTest(s["spawn_id"]):
-                self.assertLess(min(math.hypot(a - s["x"], b - s["y"]) for a, b in vistas), 24)
+        for regiao in ("forja_abandonada", "picos_gelados"):
+            vistas, lugares = self.alcancadas(regiao, 960, 1760), MAP_SPAWNS[regiao]
+            self.assertEqual({s["monster_id"] for s in lugares}, {m["id"] for m in MONSTERS_DATA[regiao]})
+            for s in lugares:
+                with self.subTest(s["spawn_id"]):
+                    self.assertLess(min(math.hypot(a - s["x"], b - s["y"]) for a, b in vistas), 24)
 
     def test_todo_premio_do_pantano_e_da_forja_existe(self):
         from modules.game_data.items import ITEMS_DATA
@@ -201,6 +209,9 @@ class Mapas3DTests(unittest.TestCase):
             ("ruinas_valdhar", 992, 1760): {
                 "pico": (928, 1868, 128, 44), "portal": (1087, 1690, 104, 60), "pátio dos guardas": (1550, 1540, 60, 60), "bairro": (880, 1240, 60, 60),
                 "fonte": (960, 1010, 60, 40), "jardins": (1560, 1000, 60, 60), "trono": (1080, 240, 50, 40), "cais": (460, 300, 60, 60), "píer do navio": (180, 1260, 60, 60), "píer do farol": (200, 800, 60, 60)},
+            ("picos_gelados", 960, 1760): {
+                "pradaria": (896, 1868, 128, 44), "portal": (1074, 1690, 104, 60), "lebres": (340, 1540, 60, 60), "ursos": (1540, 1540, 60, 60), "lago": (930, 1090, 60, 60),
+                "cristais": (290, 930, 60, 60), "caverna": (1570, 880, 60, 60), "gigante": (930, 600, 60, 60), "altar": (930, 330, 60, 40), "caminho do deserto": (170, 420, 60, 60)},
         }
         for (regiao, x, y), zonas in casos.items():
             vistas = self.alcancadas(regiao, x, y)

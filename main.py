@@ -920,6 +920,11 @@ def iniciar_combate():
                 regiao_atual = info.get('regiao', regiao_atual)
                 break
                 
+        from modules.map_movement import nivel_que_falta
+        nivel_exigido = nivel_que_falta(player, regiao_atual)
+        if nivel_exigido:
+            return jsonify({"erro": f"Esta zona de caça exige nível {nivel_exigido}."}), 403
+
         monster_id_real = "slime_verde"
         mob_vivo = None 
         
@@ -2212,6 +2217,15 @@ def handle_entrar_regiao(data):
         )
         or 'capital_eldora'
     )
+
+    from modules.map_movement import nivel_que_falta
+    nivel_exigido = nivel_que_falta(character, nova_regiao)
+    if nivel_exigido:
+        rejeitar_registro(
+            'nivel_insuficiente',
+            f'Esta zona de caça exige nível {nivel_exigido}. Volte quando estiver mais forte.'
+        )
+        return
 
     # ==========================================
     # 🏰 DESCOBRIR REGIÃO ANTERIOR

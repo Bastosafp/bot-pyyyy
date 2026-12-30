@@ -108,7 +108,7 @@ window.criarTerreno = function (d) {
         vec3 mk=texture2D(tMas,vUv/${LADO.toFixed(1)}+.5).rgb; float onda=mk.b*.5, borda=g1.g*3.2-.42;
         misto=smoothstep(.4,.62,mk.r+borda*.34);${d.piso ? ` vec3 ps=texture2D(tPiso,(vUv+${(39 + .325).toFixed(3)})/78.65).rgb; misto=1.-smoothstep(.38,.6,ps.b+borda*.3); vec3 lj=mapTexelToLinear(texture2D(tLaje,vUv*.12)).rgb; te=mix(te,lj*vec3(.6,.575,.55),smoothstep(.36,.62,ps.r+borda*.3)); te=mix(te,vec3(.62,.27,.035)*(.35+tc.g*1.1),smoothstep(.2,.55,ps.g+borda*.4)*.8);` : ''}
         vec3 gm=g1*${vec(d.grama || [1.02, 1.3, .72])}*(.72+onda*3.6);${d.folhas ? ` gm=mix(gm,vec3(.2,.105,.04)*(.3+g1.g*5.),smoothstep(.045,.13,onda+borda*.05)*${d.folhas.toFixed(2)});` : ''} gm=mix(gm,${vec(d.orla || [.23, .17, .06])}*(.5+g1.g*4.),smoothstep(.12,.5,mk.r+borda*.2)*.55);
-        float duro=smoothstep(.3,.62,vColor.r+borda*.3); vec2 pe=vec2((vUv.x+vUv.y)*.7,vColor.b*30.); float veio=texture2D(map,pe*vec2(.035,.11)).g, fina=texture2D(map,pe*vec2(.16,.3)).g; vec3 ro=mix(vec3(.065,.06,.06),vec3(.2,.17,.14),smoothstep(.24,.36,veio+.12*sin(vColor.b*42.+vUv.x*.35)))*(.2+fina*2.6)*(.7+onda*1.2); gm=mix(gm,ro,duro); gm=mix(gm,vec3(.86,.9,.96),smoothstep(.35,.65,vColor.g+borda*.25));
+        ${d.nevasca ? 'gm=vec3(.86,.9,.96)*(.5+onda*1.5);' : ''} float duro=smoothstep(.3,.62,vColor.r+borda*.3); vec2 pe=vec2((vUv.x+vUv.y)*.7,vColor.b*30.); float veio=texture2D(map,pe*vec2(.035,.11)).g, fina=texture2D(map,pe*vec2(.16,.3)).g; vec3 ro=mix(vec3(.065,.06,.06),vec3(.2,.17,.14),smoothstep(.24,.36,veio+.12*sin(vColor.b*42.+vUv.x*.35)))*(.2+fina*2.6)*(.7+onda*1.2);${d.nevasca ? ' ro*=vec3(.8,1.05,1.75);' : ''} gm=mix(gm,ro,duro); gm=mix(gm,vec3(.86,.9,.96)${d.nevasca ? '*(.5+onda*1.5)' : ''},smoothstep(.35,.65,vColor.g+borda*.25));
         ${d.piso ? 'misto*=1.-duro;' : ''}
         diffuseColor.rgb*=mix(gm,te*${d.terra ? vec(d.terra) + '*' : ''}(.95+onda*.7),misto)*(1.-.5*mk.g)*(.5+.5*smoothstep(0.,.3,grama));${d.piso ? ' misto*=1.-.9*smoothstep(.36,.62,ps.r+borda*.3);' : ''}`);
       if (perto) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', T.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vUv \)/g, 'texture2D( normalMap, vUv*.27 )').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*max(misto,duro);'));
@@ -120,7 +120,7 @@ window.criarTerreno = function (d) {
       const p = [], q = [], u = [], cor = [], ix = [];
       for (let j = 0; j <= P; j++) for (let i = 0; i <= P; i++) {
         const I = a * P + i, J = b * P + j, x = I * CEL - LADO / 2, z = J * CEL - LADO / 2, y = h(I, J); no.set(h(I - 1, J) - h(I + 1, J), 2 * CEL, h(I, J - 1) - h(I, J + 1)).normalize();
-        p.push(x, y, z); q.push(no.x, no.y, no.z); u.push(x, z); cor.push(suave(.8, .62, no.y) * suave(2, 4.5, y), suave(d.neve || 15.5, (d.neve || 15.5) + 3.5, y + 2 * no.y), y / 30);
+        p.push(x, y, z); q.push(no.x, no.y, no.z); u.push(x, z); cor.push(suave(.8, .62, no.y) * suave(2, 4.5, y), d.nevasca ? suave(.56, .74, no.y) : suave(d.neve || 15.5, (d.neve || 15.5) + 3.5, y + 2 * no.y), y / 30);
         if (i < P && j < P) { const k = j * (P + 1) + i; ix.push(k, k + P + 1, k + 1, k + 1, k + P + 1, k + P + 2); }
       }
       const o = new T.Mesh(malha(p, q, u, cor, ix), M); o.receiveShadow = true; o.renderOrder = 1; o.name = 'chao'; grupo.add(o);

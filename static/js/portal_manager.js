@@ -107,6 +107,14 @@ class PortalManager {
                 descricao: 'A capital do Rei Eskel, parada na noite da traição',
                 niveis: [65, 75],
                 imagem: '/static/images/portal/ruinas_valdhar.jpg'
+            },
+
+            picos_gelados: {
+                nome: 'Picos Gelados',
+                icone: '❄️',
+                descricao: 'Neve, cristais e o santuário no alto da montanha',
+                niveis: [85, 95],
+                imagem: '/static/images/portal/picos_gelados.jpg'
             }
 
         };
@@ -2225,7 +2233,7 @@ class PortalManager {
     }
 
 
-    selecionarDestinoPortal(
+    async selecionarDestinoPortal(
         destino
     ) {
 
@@ -2252,6 +2260,11 @@ class PortalManager {
         this.viajandoPeloPortal = true;
 
         this.fecharMenuPortal();
+
+        if (!(await this.scene.aceitarZonaDeRisco(destino.regiao))) {
+            this.viajandoPeloPortal = false;
+            return;
+        }
 
         this.mostrarFlashPortal(() => {
             this.viajandoPeloPortal = false;

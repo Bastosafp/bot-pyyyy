@@ -10,6 +10,9 @@ const ANIMACOES_PARADAS_ESPECIAIS = {
 };
 window.ANIMACOES_PARADAS_ESPECIAIS = ANIMACOES_PARADAS_ESPECIAIS;
 
+// Regiões que pedem nível para entrar. Aqui é só o aviso: quem barra é o servidor (NIVEL_MINIMO em modules/map_movement.py).
+window.ZONAS_DE_RISCO = { picos_gelados: { nome: 'Picos Gelados', niveis: [85, 95] } };
+
 const PERFIS_SPRITE_PERSONAGEM = {
     guerreiro_guardiao_eldora_m: {
         larguraQuadro: 256,
@@ -341,6 +344,9 @@ class MapaScene extends Phaser.Scene {
         }
         if (this.regiaoAtual === 'ruinas_valdhar') {
             this.load.image('tiles_ruinas_valdhar_base', '/static/images/tilesets/ruinas_valdhar_base.jpg?v=1');
+        }
+        if (this.regiaoAtual === 'picos_gelados') {
+            this.load.image('tiles_picos_gelados_base', '/static/images/tilesets/picos_gelados_base.jpg?v=1');
         }
 
         if (this.regiaoAtual === 'capital_eldora') {
@@ -759,8 +765,8 @@ class MapaScene extends Phaser.Scene {
             );
         }
 
-        // Andares 2 e 3 da Mina, Pântano, Forja e Valdhar: uma imagem por mapa, como o andar 1.
-        if (['mina_ferro_2', 'mina_ferro_3', 'pantano_maldito', 'forja_abandonada', 'ruinas_valdhar'].includes(this.regiaoAtual) && map.tilesets.some(t => t.name === 'chao')) {
+        // Andares 2 e 3 da Mina, Pântano, Forja, Valdhar e Picos Gelados: uma imagem por mapa, como o andar 1.
+        if (['mina_ferro_2', 'mina_ferro_3', 'pantano_maldito', 'forja_abandonada', 'ruinas_valdhar', 'picos_gelados'].includes(this.regiaoAtual) && map.tilesets.some(t => t.name === 'chao')) {
             todosTilesets.push(
                 map.addTilesetImage('chao', 'tiles_' + this.regiaoAtual + '_base')
             );
@@ -907,6 +913,7 @@ class MapaScene extends Phaser.Scene {
             'tiles_pantano_maldito_base',
             'tiles_forja_abandonada_base',
             'tiles_ruinas_valdhar_base',
+            'tiles_picos_gelados_base',
             'tiles_campos_linho_linho',
             'tiles_campos_linho_agua',
             'tiles_campos_linho_construcao',
@@ -934,7 +941,7 @@ class MapaScene extends Phaser.Scene {
             ]
             : this.regiaoAtual === 'pico_grifo'
             ? ['Chao', 'Chao2', 'Arvores', 'Arvores2', 'Decoracao']
-            : ['mina_ferro', 'mina_ferro_2', 'mina_ferro_3', 'pantano_maldito', 'forja_abandonada', 'ruinas_valdhar'].includes(this.regiaoAtual)
+            : ['mina_ferro', 'mina_ferro_2', 'mina_ferro_3', 'pantano_maldito', 'forja_abandonada', 'ruinas_valdhar', 'picos_gelados'].includes(this.regiaoAtual)
             ? ['Chao']
             : this.regiaoAtual === 'campos_linho'
             ? [
@@ -5157,6 +5164,28 @@ class MapaScene extends Phaser.Scene {
     }
 
 
+    // Avisa sobre a zona de caça e devolve se o jogador vai entrar.
+    async aceitarZonaDeRisco(destino) {
+        const zona = window.ZONAS_DE_RISCO[destino];
+        if (!zona) return true;
+
+        const [minimo, maximo] = zona.niveis;
+        let heroi = {};
+        try {
+            heroi = await (await fetch(`/api/personagem/${localStorage.getItem('jogadorEldoraID')}`)).json();
+        } catch (erro) {
+            console.warn('Nível não consultado; o servidor confere na entrada.', erro);
+        }
+
+        const nivel = Number(heroi.level) || 0;
+        if (nivel && nivel < minimo) {
+            await window.alertaEldora('Passagem bloqueada', `${zona.nome} é zona de caça do nível ${minimo} ao ${maximo}. Você está no nível ${nivel}: volte quando chegar ao ${minimo}.`);
+            return false;
+        }
+        return window.confirmarEldora(`${zona.nome} é zona de caça do nível ${minimo} ao ${maximo}. Os monstros são muito fortes e quem morre perde XP. Quer entrar?`, 'Zona de alto risco');
+    }
+
+
     // ========================================================
     // 🌀 VERIFICAR TRANSIÇÕES
     // ========================================================
@@ -5551,6 +5580,19 @@ class MapaScene extends Phaser.Scene {
                 });
 
 
+                return;
+            }
+
+
+            if (window.ZONAS_DE_RISCO?.[destino]) {
+                this.confirmacaoTransicaoAberta = true;
+                this.isMoving = false;
+                this.player?.body?.stop();
+                this.aceitarZonaDeRisco(destino).then(entrar => {
+                    this.confirmacaoTransicaoAberta = false;
+                    if (entrar) this.executarTransicaoMapa(destino, nasceX, nasceY);
+                    else this.transicaoRecusadaId = obj.id;
+                });
                 return;
             }
 
