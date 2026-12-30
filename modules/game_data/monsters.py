@@ -1352,7 +1352,7 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 560, "attack": 50, "defense": 52, "initiative": 42, "luck": 68,
             "xp_reward": 28, "gold_drop": 8,
-            #"loot_table": [{"item_id": , "drop_chance": 32}],
+            "loot_table": [{"item_id": "couro_curtido", "drop_chance": 25}],
             "media_key": "lebre_neve_media"
         },
         {
@@ -1362,7 +1362,7 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 565, "attack": 56, "defense": 50, "initiative": 46, "luck": 57,
             "xp_reward": 28, "gold_drop": 12,
-            #"loot_table": [{"item_id": ,"drop_chance": 32}],
+            "loot_table": [{"item_id": "couro_reforcado", "drop_chance": 20}],
             "media_key": "urso_polar_jovem_media"
         },
         {
@@ -1372,7 +1372,7 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 570, "attack": 64, "defense": 50, "initiative": 53, "luck": 45,
             "xp_reward": 28, "gold_drop": 15,
-            #"loot_table": [{"item_id": ,"drop_chance": 32}],
+            "loot_table": [{"item_id": "nucleo_de_golem", "drop_chance": 15}, {"item_id": "cristal_mana_bruto", "drop_chance": 20}],
             "media_key": "golem_de_gelo_media"
         },
         {
@@ -1382,7 +1382,7 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 575, "attack": 52, "defense": 58, "initiative": 50, "luck": 42,
             "xp_reward": 28, "gold_drop": 18,
-            #"loot_table": [{"item_id": ,"drop_chance": 32}],
+            "loot_table": [{"item_id": "essencia_elemental", "drop_chance": 12}],
             "media_key": "elemental_vento_gelido_media"
         },
         {
@@ -1392,7 +1392,7 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 580, "attack": 65, "defense": 55, "initiative": 57, "luck": 49,
             "xp_reward": 28, "gold_drop": 25,
-            #"loot_table": [{"item_id": ,"drop_chance": 32}],
+            "loot_table": [{"item_id": "couro_reforcado", "drop_chance": 35}, {"item_id": "essencia_furia", "drop_chance": 8}],
             "media_key": "urso_polar_alfa_media"
         },
         {
@@ -1402,10 +1402,7 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 585, "attack": 70, "defense": 65, "initiative": 42, "luck": 55,
             "xp_reward": 28, "gold_drop": 30,
-            "loot_table": [
-            #{"item_id": , "drop_chance": 32},
-            #{"item_id": }
-            ],
+            "loot_table": [{"item_id": "cristal_mana", "drop_chance": 20}, {"item_id": "essencia_elemental_pura", "drop_chance": 3}],
             "media_key": "gigante_congelado_media"
         }
     ],

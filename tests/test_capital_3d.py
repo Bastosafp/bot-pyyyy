@@ -139,10 +139,10 @@ class Mapas3DTests(unittest.TestCase):
                 with self.subTest(s["spawn_id"]):
                     self.assertLess(min(math.hypot(a - s["x"], b - s["y"]) for a, b in vistas), 24)
 
-    def test_todo_premio_do_pantano_e_da_forja_existe(self):
+    def test_todo_premio_das_regioes_novas_existe(self):
         from modules.game_data.items import ITEMS_DATA
         from modules.game_data.monsters import MONSTERS_DATA
-        for m in MONSTERS_DATA["pantano_maldito"] + MONSTERS_DATA["forja_abandonada"]:
+        for m in MONSTERS_DATA["pantano_maldito"] + MONSTERS_DATA["forja_abandonada"] + MONSTERS_DATA["picos_gelados"]:
             for premio in m["loot_table"]:
                 with self.subTest(m["id"]):
                     self.assertIn(premio["item_id"], ITEMS_DATA)
