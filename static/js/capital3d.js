@@ -83,7 +83,7 @@
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 16, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 17, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);

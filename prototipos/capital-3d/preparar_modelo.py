@@ -46,7 +46,17 @@ PECAS['brinco_ferro'] = {**_JOIA, 'osso': 'cabeca', 'sob': 'cabeca', 'brinco': {
 
 # armas: peça rígida, sem ossos. Sai com o meio do cabo na origem, a ponta para +z e o fio para baixo e para cima (y), do jeito que a palma segura.
 # comprimento = tamanho no corpo de altura 2; cabo = trecho de couro no GLB, em fração da altura; fino = quanto afinar o cabo para os dedos fecharem; couro = cor
-ARMAS = {'espada_ferro': {'comprimento': .95, 'cabo': (.105, .235), 'fino': .68, 'couro': (.24, .15, .115), 'brilho': 1.4}}
+ARMAS = {'espada_ferro': {'comprimento': .95, 'cabo': (.105, .235), 'fino': .68, 'couro': (.24, .15, .115), 'brilho': 1.4},
+         'faca_goblin': {'comprimento': .56, 'cabo': (.08, .36), 'fino': .8, 'couro': (.27, .15, .09), 'brilho': 1.2}}
+
+# monstros com corpo de gente: juntas medidas no modelo com altura 2 (lado E, o D é espelhado); soma = o que os movimentos do esqueleto ganham para as proporções dele
+MONSTROS = {'mob_goblin_batedor': {
+    'meio': {'quadril': (0, .62, -.02), 'tronco': (0, .76, -.03), 'cabeca': (0, 1.16, -.01)},
+    'lado': {'braco': (.31, 1.0, -.08), 'antebraco': (.455, .85, -.08), 'mao': (.62, .69, -.01), 'ponta': (.73, .57, .02), 'palma': (.655, .585, .035), 'perna': (.17, .52, -.03), 'canela': (.205, .35, -.03), 'pe': (.23, .12, -.06),
+             'dedo1': (.7, .59, .085), 'dedo1b': (.725, .53, .11), 'dedo1c': (.745, .475, .125), 'dedo2': (.735, .59, .03), 'dedo2b': (.765, .52, .033), 'dedo2c': (.785, .455, .036), 'dedo3': (.735, .59, -.045), 'dedo3b': (.76, .525, -.048), 'dedo3c': (.775, .465, -.05),
+             'polegar': (.605, .655, .075), 'polegarb': (.6, .6, .125), 'polegarc': (.595, .53, .145)},
+    'soma': {'bracoE': [0, 0, .4], 'bracoD': [0, 0, -.4]},
+    'tapa': ((-.4, 1.2, -.6), (.4, 1.95, -.2))}}  # tapa = caixa onde a IA deixou furos (costas do capuz)
 
 def passa(v, a, b):
     t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -286,6 +296,36 @@ def marcar_roupa(nome):
     verde = ((c[..., 1] > c[..., 0] * 1.03) & (c.max(-1) - c.min(-1) > .22 * c.max(-1))).sum(1) >= 2; maos = [OSSOS.index(o) for o in OSSOS if o.startswith(('mao', 'dedo', 'polegar'))]; mao = (np.isin(le('osso', 'u1', 4), maos) * le('peso', '<f4', 4)).sum(1)[le('idx', '<u2', 3)]; A, B = np.array(LADO['antebraco']), np.array(LADO['mao']); longe = ((le('pos', '<f4', 3) * [1, 0, 0]).__abs__() + le('pos', '<f4', 3) * [0, 1, 1] - B) @ (B - A) / np.linalg.norm(B - A); mao = (mao.max(1) > .02) & (longe[le('idx', '<u2', 3)].min(1) > -.075); partes = {'calca': verde & (Y > .1) & (Y < .75), 'bota': ~verde & (Y < .23), 'mao': mao}
     d.pop('calca', None); d['roupa'] = {k: base64.b64encode(np.flatnonzero(p).astype('<u2').tobytes()).decode() for k, p in partes.items()}; json.dump(d, open(f'modelos/{nome}.json', 'w')); print('roupa do corpo:', {k: int(p.sum()) for k, p in partes.items()})
 
+def tapar_furos(s, caixa):
+    """Fecha com um leque de triângulos cada furo pequeno cuja beirada está toda dentro da caixa."""
+    e = np.sort(s.edges, 1); _, i, n = np.unique(e, axis=0, return_index=True, return_counts=True); b = s.edges[i[n == 1]]; _, g = connected_components(coo_matrix((np.ones(len(b)), b.T), (len(s.vertices),) * 2), False); v, f, feitos = s.vertices.tolist(), s.faces.tolist(), 0
+    for k in np.unique(g[b[:, 0]]):
+        q = b[g[b[:, 0]] == k]; p = s.vertices[np.unique(q)]
+        if (p < caixa[0]).any() or (p > caixa[1]).any() or np.ptp(p, 0).max() > .4: continue
+        f += [[y, x, len(v)] for x, y in q]; v.append(p.mean(0)); feitos += 1
+    print('furos tapados', feitos); return trimesh.Trimesh(v, f, process=False)
+
+def pesos_monstro(v, arestas, cor, juntas):
+    """Pesos do monstro com corpo de gente. A cor separa o que a posição não separa: perna verde da saia, mão da munhequeira e lenço do ombro."""
+    j = {k: np.array(p) for k, p in {**juntas['meio'], **juntas['lado']}.items()}; dedos = [d for d in DEDOS if d in j]; ossos = [*juntas['meio'], *(n + s for s in 'ED' for n in ('braco', 'antebraco', 'mao', 'perna', 'canela', 'pe', *dedos, *(d + 'b' for d in dedos)))]
+    W = np.zeros((len(v), len(ossos))); i = ossos.index; x, y = np.abs(v[:, 0]), v[:, 1]; e = np.stack([x, y, v[:, 2]], 1); pele = cor[:, 1] > cor[:, 0] * 1.02; lenco = (cor[:, 0] > cor[:, 1] * 2.2) & (y < 1.2)
+    def corte(a, b, c, larg): n = (j[b] - j[a]) / np.linalg.norm(j[b] - j[a]) + (j[c] - j[b]) / np.linalg.norm(j[c] - j[b]); n /= np.linalg.norm(n); return passa((e - j[b]) @ n, -larg, larg)
+    braco = np.where(y > .93, passa(x, .24, .36), x > .31 + (.95 - y) * .2) * (y < 1.15) * (y > .42) * ~lenco; cabeca = passa(y, 1.135, 1.165) * ~lenco * (1 - braco); corpo = (1 - braco) * (1 - cabeca); tronco = passa(y, .68, .82)
+    saia = ~pele & (y > .33); perna = corpo * np.where(saia, passa(y, .66, .4) * .4, passa(y, .6, .5)); cotovelo, pulso, joelho, pe = corte('braco', 'antebraco', 'mao', .05), corte('antebraco', 'mao', 'ponta', .03) * pele, corte('perna', 'canela', 'pe', .05) * ~saia, passa(y, .17, .1)
+    W[:, i('cabeca')] = cabeca; W[:, i('tronco')] = (corpo - perna) * tronco; W[:, i('quadril')] = (corpo - perna) * (1 - tronco)
+    def ate(a, b): d = j[b] - j[a]; t = ((e - j[a]) @ d) / (d @ d); return np.linalg.norm(e - j[a] - np.clip(t, 0, 1)[:, None] * d, axis=1), t * np.linalg.norm(d)
+    base, meio = [ate(d, d + 'b') for d in dedos], [ate(d + 'b', d + 'c') for d in dedos]; qual = np.argmin([np.minimum(p[0], q[0]) for p, q in zip(base, meio)], 0)
+    for s, l in (('E', v[:, 0]), ('D', -v[:, 0])):
+        b, p = braco * (l > 0), perna * passa(l, -.04, .04); mao = b * cotovelo * pulso
+        W[:, i('braco' + s)] = b * (1 - cotovelo); W[:, i('antebraco' + s)] = b * cotovelo * (1 - pulso); W[:, i('perna' + s)] = p * (1 - joelho); W[:, i('canela' + s)] = p * joelho * (1 - pe); W[:, i('pe' + s)] = p * joelho * pe
+        for n, d in enumerate(dedos): f1, f2 = (qual == n) * passa(base[n][1], -.02, .02), passa(meio[n][1], -.015, .015); W[:, i(d + s)], W[:, i(d + 'b' + s)] = mao * f1 * (1 - f2), mao * f1 * f2
+        W[:, i('mao' + s)] = mao - sum(W[:, i(d + b + s)] for d in dedos for b in ('', 'b'))
+    i0, i1 = np.concatenate([arestas, arestas[:, ::-1]]).T; g = np.bincount(i0, minlength=len(v))[:, None]
+    for _ in range(3): soma = np.zeros_like(W); np.add.at(soma, i0, W[i1]); W = np.where(g > 0, W * .5 + soma / np.maximum(g, 1) * .5, W)
+    ordem = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ordem, 1); w = (w / w.sum(1, keepdims=True)).round(2); w[:, 0] += 1 - w.sum(1); assert np.isfinite(w).all(), 'peso inválido'  # duas casas: o arquivo comprime bem melhor
+    lados = {k + s: [p[0] * l, p[1], p[2]] for s, l in (('E', 1), ('D', -1)) for k, p in juntas['lado'].items()}
+    return ordem, w, {'ossos': ossos, 'juntas': {**juntas['meio'], **lados}, 'soma': juntas['soma']}
+
 def arma(entrada, nome, tri=3000, lado=512):
     a = ARMAS[nome]; m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = np.asarray(m.vertices, float), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
     alt = (v[:, 1] - v[:, 1].min()) / np.ptp(v[:, 1]); c0, c1 = a['cabo']; k = 1 - (1 - a['fino']) * passa(alt, c0 - .02, c0 + .005) * (1 - passa(alt, c1 - .005, c1 + .02)); v = np.stack([v[:, 2] * k, v[:, 0] * k, (alt - (c0 + c1) / 2) * np.ptp(v[:, 1])], 1) * a['comprimento'] / np.ptp(v[:, 1])
@@ -295,19 +335,22 @@ def arma(entrada, nome, tri=3000, lado=512):
     malha = rigido(o, nome, tri, lado, pts, nor, cor); print('arma', *malha, 'couro', couro.sum())
 
 def monstro(entrada, nome, tri=4000, lado=512):
-    """Monstro sem ossos (slimes): altura 1, base no chão, olhando para +z. O movimento é amassar e esticar, feito em monstros.js."""
+    """Monstro: base no chão, olhando para +z. Sem ossos (slimes) tem altura 1 e só amassa e estica; em MONSTROS tem altura 2 e usa o esqueleto universal."""
     m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = np.asarray(m.vertices, float), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
-    v = (v - [(v[:, 0].min() + v[:, 0].max()) / 2, v[:, 1].min(), (v[:, 2].min() + v[:, 2].max()) / 2]) / np.ptp(v[:, 1]); f = so_pele(v, f, chao=True)
+    v = (v - [(v[:, 0].min() + v[:, 0].max()) / 2, v[:, 1].min(), (v[:, 2].min() + v[:, 2].max()) / 2]) / np.ptp(v[:, 1]); f = so_pele(v, f, chao=True); v = v * (2 if nome in MONSTROS else 1)
     o = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]
-    o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor))
+    o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor, MONSTROS.get(nome)))
 
-def rigido(o, nome, tri, lado, pts, nor, cor):
-    """Reduz, recorta, pinta e grava um modelo sem ossos."""
+def rigido(o, nome, tri, lado, pts, nor, cor, juntas=None):
+    """Reduz, recorta, pinta e grava uma arma ou um monstro."""
     s = trimesh.Trimesh(*fast_simplification.simplify(np.asarray(o.vertices, np.float32), np.asarray(o.faces, np.int32), target_count=tri, agg=4)); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices()
+    if juntas: s = tapar_furos(s, juntas['tapa'])
     atlas = xatlas.Atlas(); atlas.add_mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.uint32), np.asarray(s.vertex_normals, np.float32)); op = xatlas.PackOptions(); op.resolution = lado; op.padding = 3; op.bilinear = True; atlas.generate(pack_options=op)
     vm, nf, nuv = atlas[0]; P, N = np.asarray(s.vertices)[vm], np.asarray(s.vertex_normals)[vm]; assert np.isfinite(N).all() and len(P) < 65536
     tex, cheio = assar(P, N, nf, nuv, lado, pts, nor, cor); Image.fromarray((tex * 255).astype(np.uint8)).save(f'modelos/{nome}.webp', quality=92, method=6)
-    b64 = lambda x, t: base64.b64encode(np.asarray(x, t).tobytes()).decode(); json.dump({'pos': b64(P, '<f4'), 'nor': b64(N, '<f4'), 'uv': b64(nuv, '<f4'), 'idx': b64(nf, '<u2')}, open(f'modelos/{nome}.json', 'w'))
+    b64 = lambda x, t: base64.b64encode(np.asarray(x, t).tobytes()).decode(); outra = {}
+    if juntas: osso, w, outra = pesos_monstro(np.asarray(s.vertices), s.edges_unique, cor[cKDTree(pts).query(s.vertices, 15)[1]].mean(1), juntas); outra.update(osso=b64(osso[vm], 'u1'), peso=b64(w[vm], '<f4'))
+    json.dump({**outra, 'pos': b64(P, '<f4'), 'nor': b64(N, '<f4'), 'uv': b64(nuv, '<f4'), 'idx': b64(nf, '<u2')}, open(f'modelos/{nome}.json', 'w'))
     return len(nf), 'triângulos', P.min(0).round(3), P.max(0).round(3), 'coberta', round(cheio * 100), '%'
 
 def assar(P, N, F, UV, lado, pts, nor, cor, lados=.02):

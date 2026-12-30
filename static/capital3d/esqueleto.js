@@ -40,7 +40,7 @@
     if (!r.ok) throw new Error('Não consegui abrir o modelo ' + nome); const d = await r.json(), geo = new T.BufferGeometry(), por = (n, v, t) => geo.setAttribute(n, new T.BufferAttribute(v, t));
     por('position', ler(d.pos, Float32Array), 3); por('normal', ler(d.nor, Float32Array), 3); por('uv', ler(d.uv, Float32Array), 2); if (d.osso) { por('skinIndex', ler(d.osso, Uint8Array), 4); por('skinWeight', ler(d.peso, Float32Array), 4); } geo.setIndex(new T.BufferAttribute(ler(d.idx, Uint16Array), 1));
     let geoPeito = null; if (d.pos_peito) { geoPeito = geo.clone(); geoPeito.setAttribute('position', new T.BufferAttribute(ler(d.pos_peito, Float32Array), 3)); geoPeito.setAttribute('normal', new T.BufferAttribute(ler(d.nor_peito, Float32Array), 3)); } // caimento por cima do peitoral
-    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { ossos: d.ossos, juntas: d.juntas, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
+    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { ossos: d.ossos, juntas: d.juntas, soma: d.soma, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
   }
 
   // o corpo por baixo de uma peça: a mesma malha, sem os triângulos que a peça cobre, para a roupa não atravessar o metal
@@ -53,7 +53,7 @@
 
   // cada uso do mesmo modelo ganha seu próprio esqueleto; malha e pintura são divididas entre todos
   function criar(modelo) {
-    const { ossos: nomes, juntas } = modelo, grupo = new T.Group(), J = n => new T.Vector3(...juntas[n]), bones = nomes.map(n => { const b = new T.Bone(); b.name = n; return b; }), O = Object.fromEntries(nomes.map((n, i) => [n, bones[i]]));
+    const { ossos: nomes, juntas, soma = {} } = modelo, grupo = new T.Group(), J = n => new T.Vector3(...juntas[n]), bones = nomes.map(n => { const b = new T.Bone(); b.name = n; return b; }), O = Object.fromEntries(nomes.map((n, i) => [n, bones[i]]));
     const repouso = {}, preso = {}, giroMundo = {}, baixo = new T.Vector3(0, -1, 0), solta = [];
     // o modelo vem em pose A: cada osso de braço e perna nasce girado para a direção em que foi desenhado, e zero passa a ser "reto para baixo"
     for (const n of nomes) {
@@ -70,7 +70,7 @@
       relogio += dt; if (preso.D) preso.D.visible = nome !== 'trabalhar'; // ali o braço bate martelo: a arma fica guardada
       const cru = MOVIMENTOS[nome](direto === undefined ? relogio : direto), pose = dobrarDedos(preso.D && nome !== 'atacar' && nome !== 'trabalhar' ? carregarArma(cru) : cru, preso), k = direto === undefined ? 1 - Math.exp(-dt * (nome === 'atacar' || nome === 'trabalhar' ? 30 : 14)) : 1;
       if (pecas.cabeca && nome === 'acenar') pose.antebracoE[2] -= .3; if (pecas.cabeca && nome === 'trabalhar') { pose.bracoD[2] -= .55; pose.antebracoD[2] -= .8; } // o elmo é mais largo que a cabeça: a mão passa mais aberta
-      for (const n of nomes) { const [rx, ry, rz, tor = 0] = pose[n] || [0, 0, 0]; q.setFromEuler(e.set(rx, ry, rz)); if (tor) q.multiply(qt.setFromAxisAngle(eixo, tor)); if (repouso[n]) q.premultiply(repouso[n]); O[n].quaternion.slerp(q, k); } chao(); O.quadril.position.y += pose.pula || 0; return pose;
+      for (const n of nomes) { const [rx, ry, rz, tor = 0] = pose[n] || [0, 0, 0], [sx, sy, sz] = soma[n] || [0, 0, 0]; q.setFromEuler(e.set(rx + sx, ry + sy, rz + sz)); if (tor) q.multiply(qt.setFromAxisAngle(eixo, tor)); if (repouso[n]) q.premultiply(repouso[n]); O[n].quaternion.slerp(q, k); } chao(); O.quadril.position.y += pose.pula || 0; return pose;
     }
     // equipamento: a peça usa os mesmos ossos do corpo, uma em cada lugar ('peito', 'cabeca'...). vestir(lugar, null) tira
     const pecas = {}; let coberto = null;

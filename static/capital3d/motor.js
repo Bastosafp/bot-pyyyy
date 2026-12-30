@@ -369,9 +369,9 @@
 
   // ---------- outros jogadores, criaturas e portais: o desenho do Phaser em pé no mundo 3D ----------
   // Monstros que já têm modelo (modelos/mob_<id>): o desenho do Phaser vale até o modelo chegar, e continua valendo se ele falhar.
-  const MOBS_3D = ['pequeno_slime', 'slime_verde', 'slime_terra', 'slime_escuridao'], BRILHO = { slime_terra: .08 }, modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
+  const MOBS_3D = ['pequeno_slime', 'slime_verde', 'slime_terra', 'slime_escuridao', 'goblin_batedor'], BRILHO = { slime_terra: .08 }, ARMA_MOB = { goblin_batedor: 'faca_goblin' }, modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
   const mobDe = nome => /^ss_mob_/.test(nome || '') && MOBS_3D.find(id => nome.endsWith('_' + id));
-  function pedirMob(id) { const p = modelosMob[id] = modelosMob[id] || { m: null }; if (!p.pedido) p.pedido = window.Esqueleto.carregar('mob_' + id).then(m => { p.m = m; }).catch(e => { console.error(e); }); return p; }
+  function pedirMob(id) { const p = modelosMob[id] = modelosMob[id] || { m: null }; if (!p.pedido) p.pedido = Promise.all([window.Esqueleto.carregar('mob_' + id), ARMA_MOB[id] && window.Esqueleto.carregar(ARMA_MOB[id])]).then(([m, arma]) => { if (arma) m.arma = { ...arma, material: pintura3d(arma) }; if (m.ossos) { m.geo.computeBoundingSphere(); m.geo.boundingSphere.radius *= 1.4; } p.m = m; }).catch(e => { console.error(e); }); return p; }
   // um pulo de gelatina: agacha, salta esticada, bate no chão e treme. t de 0 a 1 → [altura, quanto estica]
   const pulo = t => t < .25 ? [0, 1 - .2 * Math.sin(t / .25 * 1.57)] : t < .6 ? [Math.sin((t - .25) / .35 * Math.PI), .8 + .36 * Math.sin((t - .25) / .35 * Math.PI)] : [0, 1 - .26 * Math.exp(-(t - .6) * 9) * Math.cos((t - .6) * 34)];
   function gelatina(modelo, brilho = .5) {
@@ -401,6 +401,28 @@
       }
     };
   }
+  // monstro com corpo de gente: anda para onde vai, encara o jogador que chega perto e de vez em quando ameaça com um golpe
+  function gente(modelo) {
+    const material = pintura3d(modelo), b = window.Esqueleto.criar({ ...modelo, material }), m = b.grupo; b.contorno.visible = false; b.corpo.frustumCulled = true; m.name = 'monstro'; cena.add(m);
+    if (modelo.arma) { b.segurar(modelo.arma); b.ossos.maoD.children[b.ossos.maoD.children.length - 1].children[1].visible = false; }
+    let olha = rnd(-.7, .7), gira = olha, antes = agora(), troca = antes + rnd(2, 5), golpe = 0, andou = 0, ux = null, uz = null;
+    return {
+      m, material,
+      viver(x, y, z, tam) {
+        const t = agora(), dt = Math.min(.1, t - antes), dx = heroi.x - x, dz = heroi.z - z, longe = Math.hypot(dx, dz), perto = lugar === 'cidade' && longe < 5; antes = t;
+        if (ux !== null && Math.hypot(x - ux, z - uz) > .002) { andou = t; olha = Math.atan2(x - ux, z - uz); } ux = x; uz = z; const anda = t - andou < .15;
+        if (!anda && perto) olha = Math.atan2(dx, dz); if (t > troca) { troca = t + (perto ? rnd(2.5, 4.5) : rnd(3, 6)); if (perto && !anda && !calmo) golpe = t + window.Esqueleto.GOLPE; else if (!anda) olha = giro + rnd(-.9, .9); }
+        const r = olha - gira; gira += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 7); m.position.set(x, y, z); m.rotation.y = gira; m.scale.setScalar(tam / 2); material.transparent = material.opacity < 1;
+        if (longe < 16) b.mover(anda ? 'andar' : t < golpe ? 'atacar' : 'parado', calmo && !anda ? 0 : dt); return 0;
+      },
+      morrer() { // cai de costas e some
+        const t1 = agora(); material.transparent = true; morrendo.add(function passo() {
+          const k = (agora() - t1) / (calmo ? .01 : .9); if (k >= 1) { cena.remove(m); b.soltar(); material.dispose(); morrendo.delete(passo); return; }
+          m.rotation.set(-1.5 * Math.min(1, k * 2) ** 2, gira, 0, 'YXZ'); m.scale.setScalar(m.scale.y * (k > .7 ? .9 : 1)); material.opacity = Math.min(1, (1 - k) * 3);
+        });
+      }
+    };
+  }
   const texturas = new Map();
   function figura(nome) {
     const id = mobDe(nome), modelo = id && pedirMob(id); let gel = null;
@@ -411,7 +433,7 @@
       por(img, [u0, v0, u1, v1], x, z, larg, alt, alfa, cor, onde = 'cidade') {
         const ve = onde === lugar && !viajando; m.visible = pe.visible = ve; if (gel) gel.m.visible = ve; if (!ve) return;
         if (modelo && modelo.m) {
-          gel = gel || gelatina(modelo.m, BRILHO[id]); m.visible = false; const y = window.Rio.altura(x, z), alto = gel.viver(x, .03 + y, z, alt * .8);
+          gel = gel || (modelo.m.ossos ? gente(modelo.m) : gelatina(modelo.m, BRILHO[id])); m.visible = false; const y = window.Rio.altura(x, z), alto = gel.viver(x, .03 + y, z, alt * .8);
           pe.position.set(x, .06 + y, z); pe.scale.setScalar(larg * (.72 - .2 * alto)); gel.material.opacity = alfa; pe.material.opacity = .6 * alfa; corDoAtor({ x, z }, gel.material); if (cor !== undefined && cor !== 0xffffff) gel.material.color.multiply(TINTA.setHex(cor)); return;
         }
         let t = texturas.get(img); if (!t) { t = new T.Texture(img); t.encoding = T.sRGBEncoding; const suaviza = render.capabilities.isWebGL2; t.generateMipmaps = suaviza; t.minFilter = suaviza ? T.LinearMipmapLinearFilter : T.LinearFilter; t.needsUpdate = true; texturas.set(img, t); } // sem isso, criatura com desenho grande fica chiada
