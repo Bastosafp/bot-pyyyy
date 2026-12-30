@@ -172,10 +172,10 @@ def visto_de_fora(cheio):
         for z in range(len(C)): luz = np.roll(luz, passo, (0, 1)) & ~C[z]; U[z] |= luz
     return ceu
 
-def so_pele(v, f, passo=.005, ilha=0):
-    """A IA entrega o corpo oco, com uma parede de fora e outra de dentro, que aparecia nas dobras. Divide o espaço em cubinhos e fica só com as faces que alguém de fora enxerga, olhando de 26 direções. Ilhas tiradas com menos de `ilha` faces voltam: eram erro da conta e viravam buraco."""
+def so_pele(v, f, passo=.005, ilha=0, chao=False):
+    """A IA entrega o corpo oco, com uma parede de fora e outra de dentro, que aparecia nas dobras. Divide o espaço em cubinhos e fica só com as faces que alguém de fora enxerga, olhando de 26 direções. Ilhas tiradas com menos de `ilha` faces voltam: eram erro da conta e viravam buraco. Com `chao`, a base conta como tapada: por um furo embaixo se enxergava o lado de dentro."""
     m = trimesh.Trimesh(v, f, process=False); p = np.concatenate([trimesh.sample.sample_surface(m, 3000000, seed=2)[0], v]); o = v.min(0) - 6 * passo; n = np.ceil((np.ptp(v, 0) + 12 * passo) / passo).astype(int)
-    cheio = np.zeros(n, bool); cheio[tuple(((p - o) / passo).astype(int).T)] = True; ceu = visto_de_fora(cheio); voto = np.zeros(len(f)); c, nn = m.triangles_center, m.face_normals
+    cheio = np.zeros(n, bool); cheio[tuple(((p - o) / passo).astype(int).T)] = True; cheio[:, :8] |= chao; ceu = visto_de_fora(cheio); voto = np.zeros(len(f)); c, nn = m.triangles_center, m.face_normals
     for d in (1, 1.5, 2, 2.5, 3):  # o primeiro cubinho vazio na direção da face diz de que lado ela está
         k = tuple(((c + nn * passo * d - o) / passo).astype(int).T); livre = (voto == 0) & ~cheio[k]; voto[livre] = np.where(ceu[k][livre], 1, -1)
     unicos, volta = np.unique(v.round(6), axis=0, return_inverse=True); adj = trimesh.Trimesh(unicos, volta.ravel()[f], process=False).face_adjacency; i0, i1 = np.concatenate([adj, adj[:, ::-1]]).T; w = voto.astype(float)
@@ -297,7 +297,7 @@ def arma(entrada, nome, tri=3000, lado=512):
 def monstro(entrada, nome, tri=4000, lado=512):
     """Monstro sem ossos (slimes): altura 1, base no chão, olhando para +z. O movimento é amassar e esticar, feito em monstros.js."""
     m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = np.asarray(m.vertices, float), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
-    v = (v - [(v[:, 0].min() + v[:, 0].max()) / 2, v[:, 1].min(), (v[:, 2].min() + v[:, 2].max()) / 2]) / np.ptp(v[:, 1]); f = so_pele(v, f)
+    v = (v - [(v[:, 0].min() + v[:, 0].max()) / 2, v[:, 1].min(), (v[:, 2].min() + v[:, 2].max()) / 2]) / np.ptp(v[:, 1]); f = so_pele(v, f, chao=True)
     o = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]
     o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor))
 
