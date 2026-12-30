@@ -1016,8 +1016,6 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         if (hudMapa) hudMapa.style.display = 'none';
 
         document.getElementById('combate-loading').style.display = 'flex';
-        const btnMute = document.getElementById('btn-mute-global');
-        if (btnMute) btnMute.style.display = 'none';
         
         const partyHud = document.getElementById('eldora-party-hud');
         if (partyHud) partyHud.style.display = 'none';
@@ -2900,8 +2898,6 @@ function sairDaArena(retornoConfirmado = false) {
         if (regAtual === 'capital_eldora') window.AudioManager.tocarMusica('bgm_capital');
     }
     
-    const btnMute = document.getElementById('btn-mute-global');
-    if (btnMute) btnMute.style.display = 'block';
     
     if (window.dadosCombateAtual) window.dadosCombateAtual.rodadaVisualCancelada = true;
     document.getElementById('tela-combate-global').style.display = 'none';

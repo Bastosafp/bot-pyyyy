@@ -18,22 +18,6 @@
     height: 44px;
 }
 
-#eldora-hub-toggle {
-    z-index: 79;
-    top: calc(env(safe-area-inset-top, 0px) + 12px);
-    right: 62px;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid #a78a4d;
-    border-radius: 12px;
-}
-
-#eldora-controles-hub {
-    z-index: 90;
-    max-width: calc(100vw - 32px);
-}
-
 #menu-overlay {
     z-index: 100;
     height: 100dvh;
@@ -345,17 +329,7 @@
 }
 
 body.menu-aberto #btn-abrir-menu,
-body.menu-aberto #eldora-hub-toggle,
-body.menu-aberto #eldora-controles-hub,
-body.game-overlay-active #btn-abrir-menu,
-body.game-overlay-active #eldora-hub-toggle,
-body.game-overlay-active #eldora-controles-hub,
-body.ui-modal-aberta #eldora-hub-toggle,
-body.ui-modal-aberta #eldora-controles-hub,
-body.combate-aberto #eldora-hub-toggle,
-body.combate-aberto #eldora-controles-hub,
-body.fora-do-mapa #eldora-hub-toggle,
-body.fora-do-mapa #eldora-controles-hub {
+body.game-overlay-active #btn-abrir-menu {
     visibility: hidden !important;
     pointer-events: none !important;
 }
@@ -978,8 +952,7 @@ background-size: cover;
 }
 
 /* Ícones flutuantes sem placas coloridas atrás deles. */
-#btn-abrir-menu,
-#eldora-hub-toggle {
+#btn-abrir-menu {
     background: transparent !important;
     border: 0 !important;
     border-radius: 0 !important;
@@ -995,18 +968,7 @@ background-size: cover;
     filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .55));
 }
 
-#eldora-hub-toggle {
-    display: grid;
-    place-items: center;
-    padding: 0 !important;
-    color: #f6dfa5 !important;
-    font-size: 28px;
-    line-height: 1;
-    text-shadow: 0 2px 6px rgba(0, 0, 0, .72);
-}
-
-#btn-abrir-menu:hover,
-#eldora-hub-toggle:hover {
+#btn-abrir-menu:hover {
     background: transparent !important;
     border-color: transparent !important;
     box-shadow: none !important;

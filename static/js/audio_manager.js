@@ -1,12 +1,46 @@
 // audio_manager.js - Central de Áudio do Mundo de Eldora
 
+// De 0 a 100. No padrão, cada som sai na altura em que sempre saiu; acima dele, sai mais alto.
+const VOLUME_PADRAO = { geral: 100, musica: 50, efeitos: 60 };
+
+function lerVolumes() {
+    let salvo = null;
+    try { salvo = JSON.parse(localStorage.getItem("eldora_volumes")); } catch (_) {}
+    return Object.fromEntries(Object.entries(VOLUME_PADRAO).map(([tipo, padrao]) => {
+        const valor = salvo?.[tipo];
+        return [tipo, Number.isFinite(valor) ? Math.max(0, Math.min(100, valor)) : padrao];
+    }));
+}
+
+// O iPhone ignora audio.volume: lá o som passa por um controle de ganho.
+const VOLUME_TRAVADO = (() => { const a = new Audio(); a.volume = 0.5; return a.volume !== 0.5; })();
+let contextoSom = null;
+
+// O iPhone só solta o som depois de um toque, e o prende de novo após uma ligação.
+if (VOLUME_TRAVADO) ["touchend", "click"].forEach(tipo => window.addEventListener(tipo, () => contextoSom?.resume(), { capture: true, passive: true }));
+
+function criarSom(link) {
+    const som = new Audio();
+    if (VOLUME_TRAVADO) {
+        som.crossOrigin = "anonymous";
+        contextoSom = contextoSom || new (window.AudioContext || window.webkitAudioContext)();
+        som.ganho = contextoSom.createGain();
+        contextoSom.createMediaElementSource(som).connect(som.ganho).connect(contextoSom.destination);
+        contextoSom.resume();
+    }
+    som.src = link;
+    return som;
+}
+
 const AudioManager = {
     // Configurações Iniciais
     isMuted: localStorage.getItem("eldora_muted") === "true",
+    volumes: lerVolumes(),
 
     musicaAtual: null,
     chaveAtual: null,
     srcAtual: null,
+    chaveSilenciada: null,
 
     listaSfx: [],
 
@@ -144,12 +178,37 @@ const AudioManager = {
             );
         }
     },
+    // 🎚️ VOLUMES (tela de Configurações)
+    ajustarVolume(som, tipo, base) {
+        const volume = Math.min(1, base * (this.volumes.geral / 100) * (this.volumes[tipo] / VOLUME_PADRAO[tipo]));
+        if (som.ganho) som.ganho.gain.value = volume;
+        else som.volume = volume;
+    },
+
+    definirVolumes(volumes) {
+        this.volumes = volumes;
+        if (this.musicaAtual) this.ajustarVolume(this.musicaAtual, "musica", 0.3);
+        try {
+            localStorage.setItem("eldora_volumes", JSON.stringify(volumes));
+        } catch (erro) {
+            console.warn("Não foi possível salvar o volume:", erro);
+        }
+    },
+
+    mudarVolume(tipo, valor) {
+        this.definirVolumes({ ...this.volumes, [tipo]: Number(valor) });
+    },
+
+    volumesPadrao() {
+        this.definirVolumes({ ...VOLUME_PADRAO });
+    },
+
     // 🔊 FUNÇÃO PARA TOCAR EFEITOS (SFX)
     tocarSFX(chave) {
         if (this.isMuted || !this.assets[chave]) return;
 
-        let sfx = new Audio(this.assets[chave]);
-        sfx.volume = ({ som_clique: 0.3, som_coleta: 0.5, som_moeda: 0.5, som_turno: 0.45 })[chave] ?? 0.6;
+        let sfx = criarSom(this.assets[chave]);
+        this.ajustarVolume(sfx, "efeitos", ({ som_clique: 0.3, som_coleta: 0.5, som_moeda: 0.5, som_turno: 0.45 })[chave] ?? 0.6);
         sfx.play().catch(e => console.warn("Áudio bloqueado:", e));
         this.listaSfx.push(sfx);
 
@@ -176,6 +235,13 @@ const AudioManager = {
             this.musicaAtual
         ) {
 
+            return;
+        }
+
+
+        // Com o som desligado, lembra qual música tocar quando religar.
+        if (this.isMuted) {
+            this.chaveSilenciada = chave;
             return;
         }
 
@@ -213,11 +279,7 @@ const AudioManager = {
         }
 
 
-        if (
-            this.isMuted
-            ||
-            !linkMusica
-        ) {
+        if (!linkMusica) {
 
             return;
         }
@@ -235,7 +297,7 @@ const AudioManager = {
 
 
         this.musicaAtual =
-            new Audio(
+            criarSom(
                 linkMusica
             );
 
@@ -244,8 +306,7 @@ const AudioManager = {
             true;
 
 
-        this.musicaAtual.volume =
-            0.3;
+        this.ajustarVolume(this.musicaAtual, "musica", 0.3);
 
 
         this.musicaAtual
@@ -260,6 +321,7 @@ const AudioManager = {
     },
 
     pararMusica() {
+        this.chaveSilenciada = null;
         if (this.musicaAtual) {
             this.musicaAtual.pause();
             this.musicaAtual.currentTime = 0;
@@ -283,7 +345,6 @@ const AudioManager = {
     // 🔕 BOTÃO MESTRE: LIGA/DESLIGA
     toggleMute() {
         this.isMuted = !this.isMuted;
-        this.atualizarIconeBotao();
 
         try {
             localStorage.setItem("eldora_muted", this.isMuted);
@@ -292,36 +353,14 @@ const AudioManager = {
         }
         
         if (this.isMuted) {
+            const chave = this.chaveAtual;
             this.pararTudo();
-        } else {
-            // Se o jogador religou o som, verifica onde ele está e volta a tocar!
-            if (window.jogoEldora) {
-                let cenaMapa = window.jogoEldora.scene.getScene('MapaScene');
-                if (cenaMapa && cenaMapa.regiaoAtual === 'capital_eldora') {
-                    this.tocarMusica('bgm_capital');
-                }
-            }
+            this.chaveSilenciada = chave;
+        } else if (this.chaveSilenciada) {
+            this.tocarMusica(this.chaveSilenciada);
         }
-        
+
         return this.isMuted;
-    },
-
-    atualizarIconeBotao() {
-        const img = document.getElementById("img-mute-icon");
-        const botao = document.getElementById("btn-mute-global");
-        if (img) {
-            const iconeLigado = "/static/images/ui/icone_som_ligado.png?v=1";
-            const iconeDesligado = "/static/images/ui/icone_som_desligado.png?v=1";
-
-            img.src = this.isMuted ? iconeDesligado : iconeLigado;
-            img.style.opacity = "1";
-        }
-
-        if (botao) {
-            botao.setAttribute("aria-pressed", String(this.isMuted));
-            botao.setAttribute("aria-label", this.isMuted ? "Som desligado. Clique para ligar" : "Som ligado. Clique para desligar");
-            botao.title = this.isMuted ? "Som desligado — clique para ligar" : "Som ligado — clique para desligar";
-        }
     }
 };
 
@@ -340,8 +379,3 @@ window.AudioManager = AudioManager;
         AudioManager.tocarSFX('som_clique');
     }, { capture: true, passive: true });
 })();
-const botaoMuteGlobal = document.getElementById("btn-mute-global");
-if (botaoMuteGlobal) {
-    botaoMuteGlobal.addEventListener("click", () => AudioManager.toggleMute());
-}
-AudioManager.atualizarIconeBotao();

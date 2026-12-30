@@ -229,28 +229,8 @@ document.addEventListener('DOMContentLoaded', iniciarAnalogicoEldora);
 // ==========================================
 
 // Variáveis de referência para não ficar buscando no DOM toda hora
-let hub = null;
 let joystickArea = null;
 let containerAjustavel = null;
-
-// Alterna a abertura do Hub (Mostra/Esconde)
-window.alternarHubControles = function() {
-    if (!hub) hub = document.getElementById('eldora-controles-hub');
-    
-    // Alterna a classe que esconde/mostra o menu
-    let menuFechado = hub.classList.toggle('oculta-hub');
-    
-    // Busca os botões que ficam flutuando no mapa (Passe e Chat)
-    let botoesFlutuantes = document.querySelectorAll('.btn-passe-mapa, .btn-social-mapa');
-    
-    if (menuFechado) {
-        // Se o menu fechou, devolve os botões do mapa para a tela
-        botoesFlutuantes.forEach(b => b.style.display = ''); 
-    } else {
-        // Se o menu abriu, esconde os botões para a tela ficar limpa
-        botoesFlutuantes.forEach(b => b.style.display = 'none');
-    }
-};
 
 // --- AÇÕES DO MENU ---
 
@@ -303,7 +283,6 @@ window.ajustarTamanhoJoystick = function() {
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
     // 1. Busca os elementos
-    hub = document.getElementById('eldora-controles-hub');
     joystickArea = document.getElementById('joystick-blindagem-externa');
     containerAjustavel = document.getElementById('joystick-container');
     

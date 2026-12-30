@@ -1,0 +1,57 @@
+<section id="config-eldora" role="dialog" aria-modal="true" aria-labelledby="config-titulo">
+    <div class="config-topo">
+        <h2 id="config-titulo">Configurações</h2>
+        <button type="button" id="config-fechar" onclick="fecharConfiguracoes()" aria-label="Fechar configurações">✕</button>
+    </div>
+
+    <div class="config-abas" role="tablist" aria-label="Tipos de configuração">
+        <button type="button" role="tab" id="config-aba-som" aria-controls="config-som" aria-selected="true">Som</button>
+        <button type="button" role="tab" id="config-aba-graficos" aria-controls="config-graficos" aria-selected="false">Gráficos</button>
+        <button type="button" role="tab" id="config-aba-controles" aria-controls="config-controles" aria-selected="false">Controles</button>
+        <button type="button" role="tab" id="config-aba-conta" aria-controls="config-conta" aria-selected="false">Conta</button>
+    </div>
+
+    <div class="config-corpo">
+        <div id="config-som" role="tabpanel" aria-labelledby="config-aba-som">
+            <label class="config-linha">
+                <span>Som do jogo<small>Liga ou desliga tudo de uma vez</small></span>
+                <span class="switch"><input type="checkbox" id="config-som-ligado"><span class="slider-round"></span></span>
+            </label>
+            <fieldset id="config-volumes">
+                <label class="config-barra"><span>Volume geral</span><output for="config-vol-geral"></output>
+                    <input type="range" id="config-vol-geral" data-volume="geral" min="0" max="100" step="5"></label>
+                <label class="config-barra"><span>Música</span><output for="config-vol-musica"></output>
+                    <input type="range" id="config-vol-musica" data-volume="musica" min="0" max="100" step="5"></label>
+                <label class="config-barra"><span>Efeitos<small>Golpes, moedas, toques e avisos</small></span><output for="config-vol-efeitos"></output>
+                    <input type="range" id="config-vol-efeitos" data-volume="efeitos" min="0" max="100" step="5"></label>
+                <button type="button" class="config-botao" id="config-som-padrao">Voltar ao volume original</button>
+            </fieldset>
+        </div>
+
+        <div id="config-graficos" role="tabpanel" aria-labelledby="config-aba-graficos" hidden>
+            <label class="config-linha">
+                <span>Gráficos leves<small>Menos detalhes e jogo mais solto. Desligue para ver tudo na qualidade alta.</small></span>
+                <span class="switch"><input type="checkbox" id="check-capital3d-leve" onchange="Capital3D.qualidade(this.checked)"><span class="slider-round"></span></span>
+            </label>
+        </div>
+
+        <div id="config-controles" role="tabpanel" aria-labelledby="config-aba-controles" hidden>
+            <label class="config-linha">
+                <span>Mostrar analógico<small>Sem ele, toque no chão para andar</small></span>
+                <span class="switch"><input type="checkbox" id="check-visibilidade" onchange="alternarVisibilidadeJoystick()"><span class="slider-round"></span></span>
+            </label>
+            <label class="config-barra"><span>Tamanho do analógico</span><output for="slider-tamanho"></output>
+                <input type="range" id="slider-tamanho" min="50" max="150" step="5" value="100" oninput="ajustarTamanhoJoystick()"></label>
+            <label class="config-barra"><span>Visibilidade do analógico</span><output for="slider-opacidade"></output>
+                <input type="range" id="slider-opacidade" min="10" max="100" step="5" value="100" oninput="ajustarOpacidadeJoystick()"></label>
+        </div>
+
+        <div id="config-conta" role="tabpanel" aria-labelledby="config-aba-conta" hidden>
+            <label class="config-linha">
+                <span>Idioma do chat<small>Em que língua você lê as mensagens</small></span>
+                <select id="config-idioma"><option value="pt">Português</option><option value="es">Espanhol</option><option value="en">Inglês</option></select>
+            </label>
+            <button type="button" class="config-botao" onclick="window.location.href='/login'">Trocar de herói</button>
+        </div>
+    </div>
+</section>

@@ -182,7 +182,7 @@
             else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
         }
     });
-    [menu, toggle, document.getElementById('menu-overlay'), document.getElementById('eldora-hub-toggle'), document.getElementById('eldora-controles-hub')].filter(Boolean).forEach(el => {
+    [menu, toggle, document.getElementById('menu-overlay')].filter(Boolean).forEach(el => {
         ['pointerdown','pointerup','click','touchstart','touchend'].forEach(type => el.addEventListener(type, e => e.stopPropagation(), {passive:true}));
     });
     let scheduled = false;
