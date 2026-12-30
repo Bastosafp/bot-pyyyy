@@ -1,4 +1,4 @@
-// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito e Campos de Linho). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
+// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito, Campos de Linho e Pico do Grifo). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
 // pixels do mapa 2D); aqui a posição é convertida para o mundo 3D, que cuida da imagem, da câmera e de por onde se anda.
 // A cidade roda num iframe atrás do Phaser, para não misturar nomes, teclas e estilos com os do jogo.
 (function () {
@@ -45,6 +45,10 @@
         campos_linho: {
             pagina: 'linho.html', titulo: 'Campos de Linho em 3D', chao: [57, 29.7], lado: 120, ...RETA,
             toques: [{ x: 4.94, z: -14.3, w: 1.6, h: 3.6, r: 3, z1: -12.5, ac: { tipo: 'portal' } }]
+        },
+        pico_grifo: {
+            pagina: 'pico.html', titulo: 'Pico do Grifo em 3D', chao: [31, 55], lado: 120, ...RETA,
+            toques: [{ x: 9.49, z: 35.36, w: 1.6, h: 3.6, r: 3, z1: 37.2, ac: { tipo: 'portal' } }]
         }
     };
     let R = REGIOES.capital_eldora; // região aberta; só há uma por vez
@@ -52,7 +56,7 @@
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 5, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 6, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);

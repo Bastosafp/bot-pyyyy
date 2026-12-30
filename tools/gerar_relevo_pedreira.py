@@ -2,57 +2,17 @@
 # Uso, na raiz do projeto: python tools/gerar_relevo_pedreira.py   (precisa de numpy e Pillow)
 # As listas FECHA, ABRE e ANC são ajustes à mão, em blocos do Tiled: paredão forçado, chão forçado e altura de cada patamar.
 # Depois de rodar, gere de novo colisoes_pedreira.json (docs/capital-3d.md).
-import base64, json, os
 import numpy as np
-from PIL import Image
+from relevo_mapa import N, box, casas, comps, desenho, dil, janela, milimetros, resolver, ret, retangulos, u8, b64
 
-m=json.load(open('static/regions/pedreira_granito.tmj',encoding='utf8')); W=m['width']; H=m['height']
-ts=[]
-for t in m['tilesets']:
-    if t['tilewidth']==32: ts.append((t['firstgid'],t['columns'],t['tilecount'],Image.open(os.path.join('static/regions',t['image'])).convert('RGBA')))
-im=Image.new('RGBA',(W*32,H*32))
-def tile(g):
-    f=g>>29; g&=0x1fffffff
-    for a,c,n,i in reversed(ts):
-        if g>=a and g<a+n:
-            k=g-a; q=i.crop((k%c*32,k//c*32,k%c*32+32,k//c*32+32))
-            if f&1: q=q.transpose(Image.TRANSPOSE)
-            if f&4: q=q.transpose(Image.FLIP_LEFT_RIGHT)
-            if f&2: q=q.transpose(Image.FLIP_TOP_BOTTOM)
-            return q
-for l in m['layers']:
-    if l['type']!='tilelayer' or not l.get('visible',True): continue
-    for k,g in enumerate(l['data']):
-        if g:
-            q=tile(g)
-            if q: im.alpha_composite(q,(k%W*32,k//W*32))
-
-a=np.asarray(im.convert('RGB')).astype(float)
-def box(x,r):
-    p=np.pad(x,((r+1,r),(r+1,r)),mode='edge').cumsum(0).cumsum(1); n=2*r+1; return (p[n:,n:]-p[:-n,n:]-p[n:,:-n]+p[:-n,:-n])/n/n
+a=np.asarray(desenho('pedreira_granito').convert('RGB')).astype(float)
 R,G,B=a[...,0],a[...,1],a[...,2]; L=(R+G+B)/3; sat=a.max(2)-a.min(2)
 verde=((G>R+6)&(G>B+18)).astype(float); escuro=((L<112)&(verde<1)).astype(float); ocre=((R>150)&(R-B>95)).astype(float); areia=((R-B>32)&(L>120)&(ocre<1)).astype(float); granito=((R-B<=32)&(L>=128)&(verde<1)).astype(float)
-def casas(x,r): return box(x,r)[8::16,8::16]
 V,E,O,A,Gn=[casas(q,r) for q,r in((verde,10),(escuro,11),(ocre,8),(areia,10),(granito,10))]
-N=120
-def viz(m,k=1):
-    p=np.pad(m,k); return [p[k:-k,2*k:],p[k:-k,:-2*k],p[2*k:,k:-k],p[:-2*k,k:-k]]
-def dil(m): return m|np.any(viz(m),0)
-def comps(m,diag=False):
-    r=np.zeros(m.shape,int); n=0; out=[]
-    for y,x in zip(*np.nonzero(m)):
-        if r[y,x]: continue
-        n+=1; q=[(y,x)]; r[y,x]=n
-        for a,b in q:
-            for c,d in ((a+1,b),(a-1,b),(a,b+1),(a,b-1)):
-                if 0<=c<N and 0<=d<N and m[c,d] and not r[c,d]: r[c,d]=n; q.append((c,d))
-        out.append(q)
-    return out
 rocha=(E>.42)&(V<=.4)
 # fecha os veios ocres e as frestas claras que ficam entre duas colunas
 for k in (1,2):
     p=np.pad(rocha,((0,0),(k,k))); rocha=rocha|(p[:,2*k:]&p[:,:-2*k]&~(V>.4))
-def ret(m,x0,z0,x1,z1,v): m[round(z0*2):round(z1*2),round(x0*2):round(x1*2)]=v
 FECHA=[(27.5,45.5,30,49.3),(26.6,0,27.8,5.3),(31.8,0,33,5.3),(12,22,13,25),(10,40,11.5,43),(41.5,26,43,32),(45,31.5,47,35),(33,43.7,37.8,45),(33.5,46.3,38,49.4),(46.8,40,49.5,43.5),(20.3,35,22,38.5),(18.6,27,20.5,31.5),(24,21.6,29.2,23.5),(48,8.4,50,12),(37.5,6.5,39,9.7),(26.5,9.8,29,12.3),(32,11.3,34,12.4)]
 ABRE=[(41,37.3,42.7,38.8),(8.7,15,11,20.6),(29.6,21.3,31.9,27.2),(53.1,19,55.1,25.5),(30.9,43.4,32.9,50),(27.9,0,31.7,8)]
 for r in FECHA: ret(rocha,*r,True)
@@ -82,10 +42,6 @@ for x,z,h in ANC:
     if rocha[j,i]: print('âncora em rocha',x,z)
     H[j,i]=h; fixo[j,i]=True
 livre=~rocha
-def resolver(H,abertas,fixo,n):
-    H=np.where(np.isnan(H),np.nanmean(H),H); w=np.array(viz(abertas.astype(float))); s=w.sum(0)
-    for _ in range(n): v=(np.array(viz(H))*w).sum(0)/np.maximum(s,1); H=np.where(abertas&~fixo&(s>0),v,H)
-    return H
 comanc=np.zeros((N,N),bool)
 for c in comps(livre):
     if any(fixo[y,x] for y,x in c):
@@ -100,9 +56,6 @@ for a in q:
     for b in ((a[0]+1,a[1]),(a[0]-1,a[1]),(a[0],a[1]+1),(a[0],a[1]-1)):
         if 0<=b[0]<N and 0<=b[1]<N and livre[b] and not rim[b] and not alc[b] and dy(a,b)<.75: alc[b]=True; q.append(b)
 # ---------- exporta ----------
-ESC=1.3
-from numpy.lib.stride_tricks import sliding_window_view as jan
-def janela(a,k,f): return f(jan(np.pad(a,k,constant_values=np.nan),(2*k+1,2*k+1)).reshape(N,N,-1),-1)
 import warnings; warnings.filterwarnings('ignore')
 hi=janela(H1,4,np.nanmax); lo=janela(H1,4,np.nanmin); s=np.clip((H-lo)/np.maximum(hi-lo,.01),0,1); s=np.clip((s-.03)/.2,0,1); s=.3+.7*s
 col=np.where(np.isnan(hi)|(hi-lo<.5),H+.35,lo+(hi-lo)*s); col=np.maximum(col,H+.1)
@@ -110,20 +63,9 @@ muro=np.zeros((N,N),bool)
 for a,b,z0,z1 in ((8.2,8.7,15.6,20.3),(11,11.5,15.6,20.3),(29,29.6,21.5,27),(31.9,32.4,21.5,27),(52.6,53.1,20,25),(55.1,55.6,19.7,25),(30.3,30.9,43.7,49.6),(32.9,33.5,43.7,49.6)): ret(muro,a,z0,b,z1,True)
 col[muro]=H[muro]+.45
 H=np.where(rocha&~muro,np.where(np.isnan(lo),H-.4,np.minimum(lo,H))-.1,H) # o chão fica no nível de baixo, escondido pelas colunas
-# retângulos fechados: tudo que não se alcança andando
-resta=~alc; caixas=[]
-for y in range(N):
-    for x in range(N):
-        if not resta[y,x]: continue
-        w=1
-        while x+w<N and resta[y,x+w]: w+=1
-        h=1
-        while y+h<N and resta[y+h,x:x+w].all(): h+=1
-        resta[y:y+h,x:x+w]=False; caixas+=[x,y,w,h]
-u8=lambda v:np.clip(np.round(v),0,255).astype(np.uint8)
-b=lambda a:base64.b64encode(a.tobytes()).decode()
-h16=np.clip(np.round((H*ESC+8)*1000),0,65535).astype('<u2'); c16=np.clip(np.round((col*ESC+8)*1000),0,65535).astype('<u2')
+caixas=retangulos(alc)
+h16,c16=milimetros(H),milimetros(col)
 marca=rocha*1+alc*2+muro*4; perto=dil(dil(rocha))
 fala=np.stack([u8(255*np.clip(Gn*1.25,0,1)),u8(255*np.clip(O*1.6,0,1)),u8(255*np.clip(V*1.7,0,1)),u8(marca)],-1)
-open('static/capital3d/pedreira_dados.js','w',encoding='utf8',newline='\n').write('// Relevo e pisos da Pedreira em casas de 16 px (120 x 120), tirados do desenho de static/regions/pedreira_granito.tmj.\n// alto: chão; coluna: topo do basalto (milímetros + 8 m); piso: granito, ocre, mato, marcas (1 rocha, 2 dá para andar, 4 mureta); caixas: x, y, largura e altura fechadas.\nwindow.PEDREIRA = { alto: "%s", coluna: "%s", piso: "%s", caixas: %s, pedras: %s };\n'%(b(h16),b(c16),b(fala),str(caixas).replace(' ',''),str([float(v) for p in pedras for v in p]).replace(' ','')))
+open('static/capital3d/pedreira_dados.js','w',encoding='utf8',newline='\n').write('// Relevo e pisos da Pedreira em casas de 16 px (120 x 120), tirados do desenho de static/regions/pedreira_granito.tmj.\n// alto: chão; coluna: topo do basalto (milímetros + 8 m); piso: granito, ocre, mato, marcas (1 rocha, 2 dá para andar, 4 mureta); caixas: x, y, largura e altura fechadas.\nwindow.PEDREIRA = { alto: "%s", coluna: "%s", piso: "%s", caixas: %s, pedras: %s };\n'%(b64(h16),b64(c16),b64(fala),str(caixas).replace(' ',''),str([float(v) for p in pedras for v in p]).replace(' ','')))
 print('caixas',len(caixas)//4,'pedras',pedras)
