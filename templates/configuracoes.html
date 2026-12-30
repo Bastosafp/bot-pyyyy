@@ -48,10 +48,18 @@
                 <span>Mostrar analógico<small>Sem ele, toque no chão para andar</small></span>
                 <span class="switch"><input type="checkbox" id="check-visibilidade" onchange="alternarVisibilidadeJoystick()"><span class="slider-round"></span></span>
             </label>
+            <label class="config-linha">
+                <span>Lado do analógico<small>Em que canto da tela ele fica</small></span>
+                <select id="config-lado" onchange="mudarLadoJoystick(this.value)"><option value="esquerda">Esquerda</option><option value="direita">Direita</option></select>
+            </label>
             <label class="config-barra"><span>Tamanho do analógico</span><output for="slider-tamanho"></output>
                 <input type="range" id="slider-tamanho" min="50" max="150" step="5" value="100" oninput="ajustarTamanhoJoystick()"></label>
             <label class="config-barra"><span>Visibilidade do analógico</span><output for="slider-opacidade"></output>
                 <input type="range" id="slider-opacidade" min="10" max="100" step="5" value="100" oninput="ajustarOpacidadeJoystick()"></label>
+            <label class="config-linha">
+                <span>Vibração<small id="config-vibracao-nota">O celular treme nas lutas e ao subir de nível</small></span>
+                <span class="switch"><input type="checkbox" id="config-vibracao"><span class="slider-round"></span></span>
+            </label>
         </div>
 
         <div id="config-conta" role="tabpanel" aria-labelledby="config-aba-conta" hidden>

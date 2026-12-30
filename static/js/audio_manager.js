@@ -19,6 +19,27 @@ let contextoSom = null;
 // O iPhone só solta o som depois de um toque, e o prende de novo após uma ligação.
 if (VOLUME_TRAVADO) ["touchend", "click"].forEach(tipo => window.addEventListener(tipo, () => contextoSom?.resume(), { capture: true, passive: true }));
 
+// 📳 Vibração: acompanha alguns efeitos, mesmo com o som desligado. Só treme em quem ligou nas Configurações.
+const VIBRACOES = { som_monstro: 40, som_critico: 90, som_level_up: [60, 60, 160] };
+const Vibracao = {
+    ligada: localStorage.getItem("eldora_vibracao") === "1",
+    // dentro do Telegram quem vibra é o próprio aplicativo; fora dele, o iPhone não deixa páginas vibrarem
+    telegram: ["android", "ios"].includes(window.Telegram?.WebApp?.platform) && window.Telegram.WebApp.isVersionAtLeast("6.1") ? window.Telegram.WebApp.HapticFeedback : null,
+    disponivel() { return Boolean(this.telegram || (navigator.vibrate && navigator.maxTouchPoints > 0)); },
+    ligar(sim) {
+        this.ligada = sim;
+        localStorage.setItem("eldora_vibracao", sim ? "1" : "0");
+        this.vibrar("som_critico"); // amostra
+    },
+    vibrar(chave) {
+        if (!this.ligada || !VIBRACOES[chave] || !this.disponivel()) return;
+        if (!this.telegram) navigator.vibrate(VIBRACOES[chave]);
+        else if (chave === "som_level_up") this.telegram.notificationOccurred("success");
+        else this.telegram.impactOccurred(chave === "som_critico" ? "heavy" : "medium");
+    }
+};
+window.Vibracao = Vibracao;
+
 function criarSom(link) {
     const som = new Audio();
     if (VOLUME_TRAVADO) {
@@ -205,6 +226,7 @@ const AudioManager = {
 
     // 🔊 FUNÇÃO PARA TOCAR EFEITOS (SFX)
     tocarSFX(chave) {
+        Vibracao.vibrar(chave);
         if (this.isMuted || !this.assets[chave]) return;
 
         let sfx = criarSom(this.assets[chave]);

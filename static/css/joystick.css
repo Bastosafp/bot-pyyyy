@@ -36,6 +36,9 @@ input, textarea {
     pointer-events: none !important; 
 }
 
+#joystick-blindagem-externa.joy-direita { left: auto; right: 30px; }
+#joystick-blindagem-externa.joy-direita #joystick-container { transform-origin: bottom right; }
+
 /* O Container agora é um analógico real */
 #joystick-container {
     width: 150px;

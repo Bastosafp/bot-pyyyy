@@ -278,6 +278,12 @@ window.ajustarTamanhoJoystick = function() {
     localStorage.setItem('eldora_hud_joystick_tamanho', slider.value);
 };
 
+// D. Escolher o lado da tela
+window.mudarLadoJoystick = function(lado) {
+    document.getElementById('joystick-blindagem-externa').classList.toggle('joy-direita', lado === 'direita');
+    localStorage.setItem('eldora_hud_joystick_lado', lado);
+};
+
 // ==========================================
 // 4. RECUPERANDO A MEMÓRIA AO CARREGAR O JOGO
 // ==========================================
@@ -292,6 +298,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let sliderTamanho = document.getElementById('slider-tamanho');
 
     if (!joystickArea) return; // Segurança
+
+    if (localStorage.getItem('eldora_hud_joystick_lado') === 'direita') {
+        document.getElementById('config-lado').value = 'direita';
+        mudarLadoJoystick('direita');
+    }
 
     // 3. Lê as preferências do localStorage
     let prefVisivel = localStorage.getItem('eldora_hud_joystick_visivel');
@@ -309,8 +320,8 @@ document.addEventListener('DOMContentLoaded', () => {
         checkbox.checked = false;
         joystickArea.classList.add('oculta-joystick');
     } else {
-        // Primeira vez carregando: No Mobile mostra, no PC depende do CSS
-        checkbox.checked = true; // Switch começa ligado
+        // Primeira vez: o analógico começa escondido, e a chave precisa dizer isso
+        checkbox.checked = !joystickArea.classList.contains('oculta-joystick');
     }
 
     // 5. Aplica a Opacidade Salva

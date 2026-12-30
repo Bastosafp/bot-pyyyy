@@ -16,6 +16,10 @@
         el('check-capital3d-leve').checked = window.Capital3D.estado().leve;
         el('config-fps').value = window.LimiteFps.estado().limite;
         el('config-fps-mostrar').checked = window.LimiteFps.estado().mostrar;
+        const vibra = window.Vibracao;
+        el('config-vibracao').disabled = !vibra.disponivel();
+        el('config-vibracao').checked = vibra.ligada && vibra.disponivel();
+        if (!vibra.disponivel()) el('config-vibracao-nota').textContent = 'Este aparelho não deixa o jogo vibrar';
         el('config-idioma').value = window.obterIdiomaChat();
         mostrarNumeros();
     }
@@ -61,6 +65,7 @@
     });
     el('config-som-ligado').addEventListener('change', () => { window.AudioManager.toggleMute(); sincronizar(); });
     el('config-som-padrao').addEventListener('click', () => { window.AudioManager.volumesPadrao(); sincronizar(); });
+    el('config-vibracao').addEventListener('change', e => window.Vibracao.ligar(e.target.checked));
     el('config-idioma').addEventListener('change', e => {
         localStorage.setItem('eldoraIdiomaChat', e.target.value);
         window.sincronizarIdiomaChat();
