@@ -240,6 +240,7 @@ def notificar_novo_pedido(
 
         produto_texto = (
             f"💎 Pacote: <b>{gemas} Gemas</b>\n"
+            + (f"🎒 <b>{pacote_nome}</b>\n" if tipo_produto == "pacote_iniciante" else "")
         )
 
     texto = (
@@ -329,6 +330,7 @@ def notificar_comprovante_recebido(
 
         produto_texto = (
             f"💎 Gemas: <b>{gemas}</b>\n"
+            + (f"🎒 <b>{pacote_nome}</b>\n" if tipo_produto == "pacote_iniciante" else "")
         )
 
     texto = (

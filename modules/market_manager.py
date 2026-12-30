@@ -4,7 +4,7 @@ import copy
 import logging
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from bson import ObjectId
 from pymongo import ReturnDocument
 from pymongo.read_concern import ReadConcern
@@ -19,6 +19,12 @@ users_col = core.users_collection
 db = users_col.database if users_col is not None else None
 market_col = db['market_listings'] if db is not None else None
 counters_col = db['counters'] if db is not None else None
+sales_col = db['market_sales'] if db is not None else None
+
+SEM_COMERCIO = frozenset({'gems', 'sigilo_protecao', 'ticket_arena', 'chave_da_catacumba', 'cristal_de_abertura'})
+DESTAQUE_GEMAS = 5
+DESTAQUE_HORAS = 24
+DIAS_PRECO_MEDIO = 7
 
 class MarketError(Exception): pass
 class ListingNotFound(MarketError): pass
@@ -144,6 +150,24 @@ def _deliver(doc, payload, quantity):
     inv[base] = {'base_id': base, 'quantity': amount}
 
 
+def _registrar_venda(base_id, currency, quantity, total, session):
+    sales_col.insert_one({'base_id': base_id, 'currency': 'ouro' if currency == 'ouro' else 'gemas',
+                          'quantity': quantity, 'total': total, 'sold_at': datetime.now(timezone.utc)}, session=session)
+
+
+def precos_medios():
+    """{(item, moeda): {'media': preço por unidade, 'vendidos': unidades}} dos últimos dias."""
+    if sales_col is None: return {}
+    # O índice com prazo apaga as vendas antigas; criar de novo o mesmo índice não custa nada.
+    sales_col.create_index('sold_at', expireAfterSeconds=30 * 86400)
+    desde = datetime.now(timezone.utc) - timedelta(days=DIAS_PRECO_MEDIO)
+    grupos = sales_col.aggregate([
+        {'$match': {'sold_at': {'$gte': desde}}},
+        {'$group': {'_id': {'item': '$base_id', 'moeda': '$currency'}, 'total': {'$sum': '$total'}, 'vendidos': {'$sum': '$quantity'}}},
+    ])
+    return {(g['_id']['item'], g['_id']['moeda']): {'media': g['total'] / g['vendidos'], 'vendidos': g['vendidos']} for g in grupos}
+
+
 def create_listing(*, seller_id, item_id, total_price, quantity=1, currency='ouro'):
     price = _positive(total_price, 'Preço')
     quantity = _positive(quantity, 'Quantidade')
@@ -162,7 +186,7 @@ def create_listing(*, seller_id, item_id, total_price, quantity=1, currency='our
         base = re.sub(r'_[a-fA-F0-9]{8}$', '', item.get('base_id', item_id))
         info = ITEMS_DATA.get(base)
         if not info: raise InvalidListing('Item não cadastrado no catálogo.')
-        if info.get('tradable') is False or item.get('tradable') is False or base in {'gems', 'sigilo_protecao', 'ticket_arena', 'chave_da_catacumba', 'cristal_de_abertura'}:
+        if info.get('tradable') is False or item.get('tradable') is False or base in SEM_COMERCIO:
             raise InvalidListing('Este item não pode ser comercializado.')
         moeda_configurada = str(info.get('market_currency', '')).strip().lower()
         moeda_obrigatoria = {
@@ -254,6 +278,10 @@ async def purchase_listing(*, buyer_id, listing_id, quantity=None, context=None)
         changes = {'quantity':remaining, 'total_price':total-price, 'active':remaining > 0}
         if not remaining: changes['sold_at'] = _now_iso()
         market_col.update_one({'_id':listing['_id']}, {'$set':changes}, session=session)
+        payload = _payload(listing)
+        # Equipamento tem refino e runas próprios: a média entre peças diferentes enganaria.
+        if payload.get('type') == 'stack':
+            _registrar_venda(payload['base_id'], currency, qty * int(payload.get('qty', 1)), price, session)
         listing.update(changes, tax=tax, seller_amount=price-tax)
         return listing, price
     result = _transaction(commit)
@@ -275,6 +303,22 @@ async def cancel_listing(listing_id, *, seller_id):
     return result
 
 
+def highlight_listing(listing_id, *, seller_id):
+    """Põe o anúncio no topo por um dia. As Gemas saem do jogo."""
+    def commit(session):
+        listing = _active(listing_id, session)
+        if str(listing['seller_id']) != str(seller_id): raise PermissionDenied('Você só pode destacar os seus anúncios.')
+        if str(listing.get('destaque_ate') or '') > _now_iso(): raise InvalidListing('Este anúncio já está em destaque.')
+        pago = users_col.update_one({'_id':_player_id(seller_id), 'gems':{'$gte':DESTAQUE_GEMAS}}, {'$inc':{'gems':-DESTAQUE_GEMAS}}, session=session)
+        if pago.modified_count != 1: raise InvalidPurchase(f'O destaque custa {DESTAQUE_GEMAS} Gemas.')
+        ate = (datetime.now(timezone.utc) + timedelta(hours=DESTAQUE_HORAS)).isoformat()
+        market_col.update_one({'_id':listing['_id']}, {'$set':{'destaque_ate':ate}}, session=session)
+        return {**listing, 'destaque_ate':ate}
+    result = _transaction(commit)
+    _invalidate(seller_id)
+    return result
+
+
 def list_active(*, region_key=None, base_id=None, sort_by='created_at', ascending=False,
                 page=1, page_size=20, price_per_unit=False, viewer_id=None):
     if market_col is None: return []
@@ -287,6 +331,11 @@ def list_active(*, region_key=None, base_id=None, sort_by='created_at', ascendin
         query.pop('target_buyer_id')
         query['$or'] = [{'target_buyer_id':None}, {'target_buyer_id':{'$in':variants}}, {'seller_id':{'$in':variants}}]
     listings = list(market_col.find(query).sort('unit_price' if sort_by == 'price' else 'created_at', 1 if ascending else -1).skip((max(1,page)-1)*page_size).limit(page_size))
+    if page == 1:
+        # Quem pagou o destaque aparece primeiro, mesmo que o anúncio já tenha saído da primeira página.
+        destaques = list(market_col.find({**query, 'destaque_ate':{'$gt':_now_iso()}}).sort('destaque_ate', -1).limit(page_size))
+        ids = {listing['_id'] for listing in destaques}
+        listings = destaques + [listing for listing in listings if listing['_id'] not in ids]
     return [listing for listing in listings if _listing_is_sellable(listing)]
 
 

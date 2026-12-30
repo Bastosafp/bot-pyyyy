@@ -98,7 +98,7 @@
     function mapaVisivel() {
         const hud = document.getElementById('hud-moderno');
         if (!hud || hud.offsetParent === null) return false;
-        return !document.body.classList.contains('combate-aberto');
+        return !document.body.classList.contains('combate-aberto') && !window.__mercadoAberto;
     }
 
     let passoAtual = null;

@@ -18,6 +18,7 @@ from pymongo import (
 )
 
 from modules.premium_store_registry import (
+    PACOTE_INICIANTE,
     formatar_valor_reais,
     listar_pacotes_gemas,
     obter_eldora_premium,
@@ -1137,6 +1138,41 @@ def _expirar_pedidos_antigos(
 
 
 # ============================================================
+# 🎒 PACOTE DE INICIANTE
+# ============================================================
+
+def _pode_comprar_iniciante(jogador):
+    """Uma compra por herói: não oferece de novo a quem já recebeu ou já tem um pedido em andamento."""
+    if not PACOTE_INICIANTE["ativo"] or jogador.get("pacote_iniciante"):
+        return False
+    return not premium_orders_col.find_one({
+        "user_id": jogador["_id"],
+        "tipo_produto": PACOTE_INICIANTE["tipo_produto"],
+        "status": {"$in": [STATUS_AGUARDANDO_PAGAMENTO, STATUS_EM_ANALISE, STATUS_PROCESSANDO_APROVACAO, STATUS_APROVADO]},
+    })
+
+
+def _credito_iniciante(jogador, codigo_pedido):
+    """(filtro, alteração, gemas) para entregar o pacote uma única vez."""
+    from modules.player.inventory import backpack_tier
+    ganha_mochila = backpack_tier(jogador) < PACOTE_INICIANTE["mochila_tier"]
+    gemas = PACOTE_INICIANTE["gemas"] + (0 if ganha_mochila else PACOTE_INICIANTE["gemas_no_lugar_da_mochila"])
+    filtro = {
+        "_id": jogador["_id"],
+        "premium_order_credits": {"$ne": codigo_pedido},
+        "pacote_iniciante": {"$ne": True},
+        # Se a mochila mudar no meio da aprovação, nada é entregue e o GM aprova de novo.
+        "backpack_tier": jogador["backpack_tier"] if "backpack_tier" in jogador else {"$exists": False},
+    }
+    alteracao = {
+        "$inc": {"gems": gemas},
+        "$set": {"pacote_iniciante": True, **({"backpack_tier": PACOTE_INICIANTE["mochila_tier"]} if ganha_mochila else {})},
+        "$addToSet": {"premium_order_credits": codigo_pedido, "unlocked_banners": PACOTE_INICIANTE["banner"]},
+    }
+    return filtro, alteracao, gemas
+
+
+# ============================================================
 # 🛍️ CATÁLOGO
 # ============================================================
 
@@ -1174,6 +1210,7 @@ def obter_catalogo(
             "character_name": 1,
             "gems": 1,
             "eldora_premium": 1,
+            "pacote_iniciante": 1,
         },
     )
 
@@ -1192,6 +1229,12 @@ def obter_catalogo(
     )
 
     pacotes = []
+
+    if _pode_comprar_iniciante(jogador):
+        pacotes.append({
+            **PACOTE_INICIANTE,
+            "valor_formatado": formatar_valor_reais(PACOTE_INICIANTE["valor_centavos"]),
+        })
 
 
     for pacote in (
@@ -1346,6 +1389,7 @@ def criar_pedido(
 
         {
             "character_name": 1,
+            "pacote_iniciante": 1,
         },
     )
 
@@ -1361,6 +1405,16 @@ def criar_pedido(
     _expirar_pedidos_antigos(
         jogador_id
     )
+
+
+    if (
+        pacote.get("tipo_produto") == PACOTE_INICIANTE["tipo_produto"]
+        and not _pode_comprar_iniciante(jogador)
+    ):
+        return {
+            "success": False,
+            "error": "Este herói já comprou o Pacote de Iniciante ou tem um pedido dele em aberto. Veja em Pedidos.",
+        }
 
 
     agora = _agora()
@@ -3802,7 +3856,7 @@ def aprovar_pedido_manual(
         }
 
 
-    if tipo_produto == "gemas":
+    if tipo_produto in ("gemas", PACOTE_INICIANTE["tipo_produto"]):
 
         if gemas <= 0:
             return {
@@ -4253,7 +4307,7 @@ def aprovar_pedido_manual(
     # 💎 GARANTIA DO FLUXO DE GEMAS
     # --------------------------------------------------------
 
-    if tipo_produto != "gemas":
+    if tipo_produto not in ("gemas", PACOTE_INICIANTE["tipo_produto"]):
         return {
             "success": False,
 
@@ -4272,6 +4326,8 @@ def aprovar_pedido_manual(
         {
             "gems": 1,
             "premium_order_credits": 1,
+            "backpack_tier": 1,
+            "pacote_iniciante": 1,
         },
     )
 
@@ -4291,7 +4347,29 @@ def aprovar_pedido_manual(
     # ainda não estiver registrado no jogador.
     # --------------------------------------------------------
 
+    credito_iniciante = None
+
+    if tipo_produto == PACOTE_INICIANTE["tipo_produto"]:
+
+        if (
+            jogador.get("pacote_iniciante")
+            and codigo_pedido not in (jogador.get("premium_order_credits") or [])
+        ):
+            premium_orders_col.update_one(
+                {"_id": pedido["_id"], "status": STATUS_PROCESSANDO_APROVACAO},
+                {"$set": {"status": STATUS_EM_ANALISE, "atualizado_em": agora}},
+            )
+            return {
+                "success": False,
+                "error": "Este herói já recebeu o Pacote de Iniciante. Recuse este pedido e devolva o valor.",
+            }
+
+        credito_iniciante = _credito_iniciante(jogador, codigo_pedido)
+        gemas = credito_iniciante[2]
+
     credito = users_col.update_one(
+        *credito_iniciante[:2]
+    ) if credito_iniciante else users_col.update_one(
         {
             "_id":
                 jogador_id,

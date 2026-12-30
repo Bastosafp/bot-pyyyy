@@ -396,3 +396,25 @@
  #modal-detalhes-mercado .mercado-detalhe-shell h3 { font-size:16px; }
  #modal-detalhes-mercado .mercado-detalhe-footer { padding:12px 16px; }
 }
+
+/* Pedidos de compra, preço médio e destaque */
+#ui-mercado .tab-mercado-pedidos { border-color:#4d6b4a; background:linear-gradient(145deg,#1c3224,#111a29 82%); color:#a9dba6; }
+#ui-mercado .tab-mercado-pedidos:hover { border-color:#79a874; background:linear-gradient(145deg,#254431,#131d2b 82%); }
+#ui-mercado .tab-mercado-pedidos[aria-selected="true"] { background:linear-gradient(140deg,#2e6340,#1b3026 82%); border-color:#94d98d; color:#e2f8df; box-shadow:0 0 0 1px #94d98d28; }
+#ui-mercado .mercado-tab-icon.pedidos { font-size:15px; }
+#ui-mercado .mercado-pedido-form { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:24px; padding:14px; border:1px solid #33465f; border-radius:14px; background:#0b1524; }
+#ui-mercado .mercado-pedido-item, #ui-mercado .mercado-pedido-resumo, #ui-mercado .mercado-pedido-form .mercado-publicar { grid-column:1 / -1; }
+#ui-mercado .mercado-pedido-resumo, #ui-mercado .mercado-media { margin:0; color:#a6d9fc; font-size:12px; }
+#ui-mercado .mercado-media { margin-bottom:12px; }
+#ui-mercado .mercado-chip-extra { display:inline-block; margin:6px 5px 0 0; padding:3px 7px; border:1px solid #38546e; border-radius:6px; background:#10243a; color:#b5dcf8; font-size:10px; }
+#ui-mercado .mercado-card.mercado-card-destaque { border-color:#e3b957 !important; box-shadow:0 0 16px #e3b95733 !important; }
+#ui-mercado .mercado-card button.mercado-destacar { border-color:#b68f42 !important; background:linear-gradient(145deg,#57431c,#2b2313) !important; color:#ffe3a1 !important; font-size:10px !important; }
+#ui-mercado .mercado-card-pedido > div:nth-child(3) > div:first-child { color:#9bd8ff !important; font-weight:700; white-space:nowrap; }
+#ui-mercado .mercado-card-pedido .mercado-card-aside button { font-size:10px !important; color:#d9e7f6; }
+#ui-mercado .mercado-card-pedido .mercado-card-aside button:disabled { opacity:.55; cursor:default; }
+@media(max-width:480px) {
+ #ui-mercado .tab-mercado { flex-direction:column; justify-content:center; gap:4px; min-height:62px; text-align:center; }
+ #ui-mercado .mercado-card { flex-wrap:wrap; }
+ #ui-mercado .mercado-card > div:nth-child(3) { flex:1 0 100% !important; flex-direction:row !important; align-items:center !important; justify-content:flex-end; }
+}
+#ui-mercado .mercado-pedidos-vazio { margin:0; padding:20px 8px; color:#8b9ab0; text-align:center; }

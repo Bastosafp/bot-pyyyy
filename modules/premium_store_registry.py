@@ -216,6 +216,29 @@ PACOTES_GEMAS = {
 }
 
 # ============================================================
+# 🎒 PACOTE DE INICIANTE (uma compra por herói)
+# ============================================================
+
+PACOTE_INICIANTE = {
+    "id": "pacote_iniciante",
+    "tipo_produto": "pacote_iniciante",
+    "nome": "Pacote de Iniciante",
+    "gemas": 100,
+    "valor_centavos": 500,
+    "mochila_tier": 2,
+    # Quem já aumentou a mochila recebe o valor dela em Gemas.
+    "gemas_no_lugar_da_mochila": 100,
+    "banner": "capital_entardecer",
+    "descricao": (
+        "Só uma vez por herói: 100 Gemas, Mochila Reforçada (80 espaços) "
+        "e o banner Capital ao Entardecer. Quem já tem a mochila recebe +100 Gemas."
+    ),
+    "selo": "🎒 UMA VEZ POR HERÓI",
+    "destaque": True,
+    "ativo": True,
+}
+
+# ============================================================
 # 👑 ELDORA PREMIUM
 # ============================================================
 
@@ -382,6 +405,10 @@ def obter_produto_loja(
         ] = "gemas"
 
         return pacote
+
+
+    if produto_id == PACOTE_INICIANTE["id"] and PACOTE_INICIANTE["ativo"]:
+        return deepcopy(PACOTE_INICIANTE)
 
 
     premium = obter_eldora_premium()

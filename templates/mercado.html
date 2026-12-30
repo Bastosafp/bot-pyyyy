@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/static/css/mercado.css?v=12">
+<link rel="stylesheet" href="/static/css/mercado.css?v=13">
 <div id="ui-mercado" style="display:none;">
     <div class="mercado-shell" role="dialog" aria-modal="true" aria-labelledby="mercado-titulo">
         <div class="mercado-header">
@@ -10,12 +10,26 @@
             <button class="tab-mercado tab-mercado-ouro" role="tab" aria-selected="false" aria-controls="aba-comprar-ouro" data-aba="aba-comprar-ouro" onclick="mudarAbaMercado('aba-comprar-ouro', this)"><span class="mercado-tab-icon ouro" aria-hidden="true"><span class="mercado-tab-dot ouro"></span></span><span class="mercado-tab-copy"><span>Ouro</span><small>COMPRAR</small></span></button>
             <button class="tab-mercado tab-mercado-gemas" role="tab" aria-selected="false" aria-controls="aba-comprar-gemas" data-aba="aba-comprar-gemas" onclick="mudarAbaMercado('aba-comprar-gemas', this)"><span class="mercado-tab-icon gemas" aria-hidden="true"><span class="mercado-tab-dot gemas"></span></span><span class="mercado-tab-copy"><span>Gemas</span><small>COMPRAR</small></span></button>
             <button class="tab-mercado tab-mercado-anunciar" role="tab" aria-selected="false" aria-controls="aba-vender" data-aba="aba-vender" onclick="mudarAbaMercado('aba-vender', this)"><span class="mercado-tab-icon anunciar" aria-hidden="true">＋</span><span class="mercado-tab-copy"><span>Anunciar</span><small>VENDER ITEM</small></span></button>
+            <button class="tab-mercado tab-mercado-pedidos" role="tab" aria-selected="false" aria-controls="aba-pedidos" data-aba="aba-pedidos" onclick="mudarAbaMercado('aba-pedidos', this)"><span class="mercado-tab-icon pedidos" aria-hidden="true">🔎</span><span class="mercado-tab-copy"><span>Pedidos</span><small>PROCURA-SE</small></span></button>
         </div>
         <div id="mercado-notificacao" class="mercado-notificacao" role="status" aria-live="polite" aria-atomic="true" hidden></div>
         <div class="mercado-body">
             <div id="mercado-busca-area" class="mercado-busca-area"><label for="mercado-busca">BUSCAR NO MERCADO</label><div class="mercado-search-field"><span aria-hidden="true">⌕</span><input id="mercado-busca" type="search" placeholder="Nome do item ou vendedor…" oninput="filtrarMercado()" autocomplete="off"></div></div>
             <div id="aba-comprar-ouro" class="conteudo-mercado" role="tabpanel"><div class="mercado-section"><div class="mercado-section-mark ouro" aria-hidden="true"><span></span></div><div class="mercado-section-copy"><span class="mercado-section-eyebrow">VITRINE</span><h3>Ofertas em ouro</h3></div><span class="mercado-section-badge">🪙 <span>Preço por lote</span></span></div><div id="lista-ouro" class="mercado-lista"></div><p class="mercado-sem-resultados" hidden>Nenhuma oferta corresponde à busca.</p></div>
             <div id="aba-comprar-gemas" class="conteudo-mercado" role="tabpanel" style="display:none;"><div class="mercado-section"><div class="mercado-section-mark gemas" aria-hidden="true"><span></span></div><div class="mercado-section-copy"><span class="mercado-section-eyebrow">VITRINE</span><h3>Ofertas em gemas</h3></div><span class="mercado-section-badge gemas">💎 <span>Preço por lote</span></span></div><div id="lista-gemas" class="mercado-lista"></div><p class="mercado-sem-resultados" hidden>Nenhuma oferta corresponde à busca.</p></div>
+            <div id="aba-pedidos" class="conteudo-mercado" role="tabpanel" style="display:none;">
+                <div class="mercado-section"><div class="mercado-section-copy"><span class="mercado-section-eyebrow">PROCURA-SE</span><h3>Peça o que você precisa</h3></div><span class="mercado-section-badge gemas">💎 <span>Gemas reservadas</span></span></div>
+                <form id="form-pedido-mercado" class="mercado-pedido-form" onsubmit="criarPedidoMercado(event)">
+                    <div class="mercado-pedido-item"><label for="pedido-item">Item que você procura</label><select id="pedido-item" required onchange="calcularPedidoMercado()"><option value="">Escolha o item…</option></select></div>
+                    <div><label for="pedido-qtd">Quantidade</label><input type="number" inputmode="numeric" id="pedido-qtd" min="1" max="500" step="1" value="1" required oninput="calcularPedidoMercado()"></div>
+                    <div><label for="pedido-preco">Gemas por unidade</label><input type="number" inputmode="numeric" id="pedido-preco" min="1" step="1" placeholder="Ex.: 10" required oninput="calcularPedidoMercado()"></div>
+                    <p id="pedido-resumo" class="mercado-pedido-resumo" aria-live="polite">O pedido precisa somar pelo menos 30 Gemas.</p>
+                    <button type="submit" class="mercado-publicar">Publicar pedido <span aria-hidden="true">→</span></button>
+                </form>
+                <div class="mercado-section"><h3>Pedidos abertos</h3><span>Tem o item? Venda na hora</span></div>
+                <div id="lista-pedidos" class="mercado-lista"></div>
+                <p class="mercado-sem-resultados" hidden>Nenhum pedido corresponde à busca.</p>
+            </div>
             <div id="aba-vender" class="conteudo-mercado" role="tabpanel" style="display:none;">
                 <div class="mercado-section"><h3>Crie seu anúncio</h3><span>Da mochila para o mercado</span></div>
                 <div class="mercado-item-field">
@@ -29,6 +43,7 @@
                     <div class="mercado-moeda-campo"><label id="label-moeda-mercado">Receber em</label><select id="select-moeda" hidden><option value="ouro">Ouro</option><option value="gema">Gemas</option></select><div class="mercado-moeda-picker" id="mercado-moeda-picker"><button type="button" id="btn-moeda-mercado" class="mercado-moeda-trigger" aria-labelledby="label-moeda-mercado mercado-moeda-nome" aria-haspopup="listbox" aria-expanded="false" onclick="toggleMoedaMercado(event)"><span id="mercado-moeda-icone" class="mercado-moeda-icone ouro" aria-hidden="true">🪙</span><span id="mercado-moeda-nome">Ouro</span><span class="mercado-moeda-chevron" aria-hidden="true">⌄</span></button><div id="lista-moedas-mercado" class="mercado-moeda-opcoes" role="listbox" aria-label="Escolha a moeda para receber" hidden><button type="button" role="option" aria-selected="true" data-moeda="ouro" onclick="selecionarMoedaMercado('ouro')"><span class="mercado-moeda-icone ouro" aria-hidden="true">🪙</span><span><strong>Ouro</strong><small>Moeda do reino</small></span><span class="mercado-moeda-selecionada" aria-hidden="true">✓</span></button><button type="button" role="option" aria-selected="false" data-moeda="gema" onclick="selecionarMoedaMercado('gema')"><span class="mercado-moeda-icone gemas" aria-hidden="true">💎</span><span><strong>Gemas</strong><small>Moeda premium</small></span><span class="mercado-moeda-selecionada" aria-hidden="true">✓</span></button></div></div></div>
                     <div class="mercado-price-field"><label for="input-preco">Preço total do lote</label><input type="number" inputmode="numeric" id="input-preco" oninput="calcularTaxaReino()" min="1" step="1" placeholder="Ex.: 150"></div><small class="mercado-price-help">Valor por todos os itens, não por unidade.</small>
                 </div>
+                <p id="mercado-media-venda" class="mercado-media" hidden></p>
                 <div class="mercado-resumo" aria-live="polite">
                     <div><span>Preço anunciado</span><strong id="res-bruto">0</strong></div>
                     <div class="mercado-tax"><span>Taxa da Coroa <span class="mercado-tax-badge">10%</span></span><strong id="res-taxa">−0</strong></div>

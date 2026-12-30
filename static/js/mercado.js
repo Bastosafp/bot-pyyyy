@@ -513,6 +513,7 @@ function selecionarMoedaMercado(moeda) {
     });
     fecharSeletorMoedaMercado();
     calcularTaxaReino();
+    mostrarMediaDaVenda();
 }
 
 function mercadoMoedaObrigatoriaDoItem(item) {
@@ -577,6 +578,7 @@ function selecionarItemDropdown(item, nomeItem, textoQuantidade, corBorda) {
     document.getElementById('lista-dropdown-venda').style.display = 'none';
 
     renderizarPreviewItemVendaMercado(item);
+    mostrarMediaDaVenda();
 }
 
 function renderizarPreviewItemVendaMercado(item) {
@@ -788,7 +790,7 @@ function mudarAbaMercado(abaId) {
 function filtrarMercado() {
     const normalizar = valor => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const busca = normalizar(document.getElementById('mercado-busca')?.value);
-    for (const id of ['lista-ouro', 'lista-gemas']) {
+    for (const id of ['lista-ouro', 'lista-gemas', 'lista-pedidos']) {
         const lista = document.getElementById(id);
         if (!lista) continue;
         const cards = lista.querySelectorAll('.mercado-card');
@@ -1230,6 +1232,9 @@ async function carregarVitrineMercado() {
         const listaGemas = document.getElementById('lista-gemas');
         const meuId = String(localStorage.getItem("jogadorEldoraID") || "");
 
+        window.__mercadoMedias = data.medias || {};
+        carregarPedidosMercado();
+
         listaOuro.innerHTML = '';
         listaGemas.innerHTML = '';
         window.__mercadoAnunciosPorId = {};
@@ -1358,7 +1363,22 @@ async function carregarVitrineMercado() {
                 </div>
             `;
 
+            const media = mercadoTextoMedia(anuncio.item_id, anuncio.moeda);
+            if (media) mercadoChip(card, media);
+            if (anuncio.destaque) {
+                card.classList.add('mercado-card-destaque');
+                mercadoChip(card, '⭐ Destaque');
+            }
+
             const btn = card.querySelector('button');
+            if (isMeuAnuncio && !anuncio.destaque) {
+                const destacar = document.createElement('button');
+                destacar.type = 'button';
+                destacar.className = 'mercado-destacar';
+                destacar.textContent = '⭐ Destacar · 5 💎';
+                destacar.onclick = ev => { ev.stopPropagation(); destacarAnuncioMercado(anuncio.id_venda); };
+                btn.before(destacar);
+            }
             btn.onclick = (ev) => {
                 ev.stopPropagation();
 
@@ -1391,6 +1411,155 @@ async function carregarVitrineMercado() {
         console.error(e);
         if (window.alertaEldora) window.alertaEldora("Mercado", "Falha ao carregar a vitrine.", "erro");
     }
+}
+
+// ==========================================
+// PREÇO MÉDIO, DESTAQUE E PEDIDOS DE COMPRA
+// ==========================================
+function mercadoTextoMedia(itemId, moeda) {
+    const media = window.__mercadoMedias?.[moeda === 'ouro' ? 'ouro' : 'gemas']?.[itemId];
+    if (!media) return '';
+    return `Média 7 dias: ${media.media.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ${moeda === 'ouro' ? '🪙' : '💎'} cada`;
+}
+
+function mercadoChip(card, texto) {
+    const chip = document.createElement('span');
+    chip.className = 'mercado-chip-extra';
+    chip.textContent = texto;
+    card.children[1].append(chip);
+}
+
+function mostrarMediaDaVenda() {
+    const aviso = document.getElementById('mercado-media-venda');
+    const uid = document.getElementById('select-item-venda')?.value;
+    if (!aviso) return;
+    const item = uid && window.perfilDadosGlobais?.inventario?.find?.(i => mercadoItemUid(i) === uid);
+    aviso.hidden = !item;
+    if (item) aviso.textContent = mercadoTextoMedia(mercadoItemBaseId(item), document.getElementById('select-moeda').value) || 'Ninguém vendeu este item nos últimos 7 dias: o preço é com você.';
+}
+
+async function mercadoEnviar(rota, dados) {
+    const chave = rota + JSON.stringify(dados);
+    if (mercadoOperacoesPendentes.has(chave)) return false;
+    mercadoOperacoesPendentes.add(chave);
+    try {
+        const res = await fetch(`/api/mercado/${rota}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: localStorage.getItem('jogadorEldoraID'), ...dados })
+        });
+        const data = await res.json();
+        mercadoNotificar(data.sucesso ? data.mensagem : (data.erro || 'Não foi possível concluir.'), data.sucesso ? 'sucesso' : 'erro');
+        document.querySelector('#ui-mercado .mercado-body')?.scrollTo({ top: 0 });
+        if (!data.sucesso) return false;
+        await window.carregarMeuPerfil?.();
+        await carregarVitrineMercado();
+        return true;
+    } catch (erro) {
+        console.error('Falha no mercado:', erro);
+        mercadoNotificar('Falha de conexão. Confira sua mochila antes de tentar de novo.', 'erro');
+        return false;
+    } finally {
+        mercadoOperacoesPendentes.delete(chave);
+    }
+}
+
+async function destacarAnuncioMercado(idVenda) {
+    if (await window.confirmarEldora('Por 5 Gemas, seu anúncio fica no topo da vitrine por 24 horas. As Gemas não voltam se você cancelar o anúncio. Destacar?')) {
+        await mercadoEnviar('destacar', { id_venda: idVenda });
+    }
+}
+
+function calcularPedidoMercado() {
+    const item = document.getElementById('pedido-item').value;
+    const total = (mercadoInteiroPositivo(document.getElementById('pedido-qtd').value) || 0) * (mercadoInteiroPositivo(document.getElementById('pedido-preco').value) || 0);
+    const media = item && mercadoTextoMedia(item, 'gemas');
+    document.getElementById('pedido-resumo').textContent = [
+        total < 30 ? 'O pedido precisa somar pelo menos 30 Gemas.' : `${total.toLocaleString('pt-BR')} Gemas ficam reservadas até alguém vender ou você cancelar.`,
+        media
+    ].filter(Boolean).join(' ');
+}
+
+async function criarPedidoMercado(evento) {
+    evento.preventDefault();
+    const dados = {
+        item_id: document.getElementById('pedido-item').value,
+        quantidade: document.getElementById('pedido-qtd').value,
+        preco_unitario: document.getElementById('pedido-preco').value
+    };
+    if (await mercadoEnviar('pedidos/criar', dados)) {
+        evento.target.reset();
+        calcularPedidoMercado();
+    }
+}
+
+async function venderParaPedidoMercado(pedido, tenho) {
+    const maximo = Math.min(tenho, pedido.faltam);
+    const quantidade = maximo === 1 ? '1' : await window.solicitarTextoEldora(`Quantos "${pedido.nome}" você quer vender? Você tem ${tenho} e o pedido precisa de ${pedido.faltam}.`, String(maximo));
+    if (quantidade === null || quantidade === undefined) return;
+    const qtd = mercadoInteiroPositivo(quantidade);
+    if (!qtd || qtd > maximo) { mercadoNotificar(`Informe um número de 1 a ${maximo}.`, 'erro'); return; }
+    if (await window.confirmarEldora(`Vender ${qtd}x ${pedido.nome} por ${qtd * pedido.preco_unitario} Gemas? O reino fica com 10% de taxa.`)) {
+        await mercadoEnviar('pedidos/atender', { id_pedido: pedido.id, quantidade: qtd });
+    }
+}
+
+async function carregarPedidosMercado() {
+    const lista = document.getElementById('lista-pedidos'), seletor = document.getElementById('pedido-item');
+    if (!lista || !seletor) return;
+    let data;
+    try {
+        data = await (await fetch('/api/mercado/pedidos', { cache: 'no-store' })).json();
+        if (!data.sucesso) throw new Error(data.erro);
+    } catch (erro) {
+        console.error('Pedidos de compra:', erro);
+        lista.innerHTML = '<p class="mercado-pedidos-vazio">Não foi possível carregar os pedidos.</p>';
+        return;
+    }
+    if (seletor.options.length === 1) {
+        const nomes = { evolucao: 'Evolução', runas: 'Runas', aprendizado: 'Tomos', materiais: 'Materiais', consumiveis: 'Consumíveis', outros: 'Outros' };
+        const grupos = new Map();
+        for (const item of data.catalogo) {
+            const tipo = mercadoCategoriaDoItem({ base_id: item.item_id, category: item.categoria, type: item.tipo });
+            const categoria = nomes[tipo] ? tipo : 'outros';
+            if (!grupos.has(categoria)) grupos.set(categoria, []);
+            grupos.get(categoria).push(item);
+        }
+        const ordem = Object.keys(nomes), lugar = c => ordem.indexOf(c);
+        for (const [categoria, itens] of [...grupos].sort((a, b) => lugar(a[0]) - lugar(b[0]))) {
+            const grupo = document.createElement('optgroup');
+            grupo.label = nomes[categoria];
+            itens.forEach(item => grupo.append(new Option(item.nome, item.item_id)));
+            seletor.append(grupo);
+        }
+    }
+
+    const meuId = String(localStorage.getItem('jogadorEldoraID') || '');
+    const inventario = Array.isArray(window.perfilDadosGlobais?.inventario) ? window.perfilDadosGlobais.inventario : [];
+    lista.innerHTML = data.pedidos.length ? '' : '<p class="mercado-pedidos-vazio">Nenhum pedido aberto. Seja o primeiro a pedir.</p>';
+    for (const pedido of data.pedidos) {
+        const meu = pedido.buyer_id === meuId;
+        const tenho = inventario.filter(i => mercadoItemBaseId(i) === pedido.item_id && i.tradable !== false).reduce((soma, i) => soma + (Number(i.qtd || i.quantity || i.quantidade || 1) || 0), 0);
+        const card = document.createElement('div');
+        card.className = 'mercado-card mercado-card-pedido';
+        card.dataset.busca = `${pedido.nome} ${pedido.comprador} ${pedido.item_id}`;
+        card.innerHTML = `<div><img src="/static/assets/box.png" alt=""></div>
+            <div><div class="mercado-card-title">${mercadoHtml(pedido.nome)}</div>
+                <div class="mercado-card-meta"><span class="mercado-card-chip">Faltam ${pedido.faltam} de ${pedido.quantidade}</span><span class="mercado-card-chip">${meu ? 'Seu pedido' : 'Procura: ' + mercadoHtml(pedido.comprador)}</span></div></div>
+            <div class="mercado-card-aside"><div>${pedido.preco_unitario} 💎 cada</div><button type="button"></button></div>`;
+        mercadoAplicarImagem(card.querySelector('img'), { base_id: pedido.item_id, tipo: pedido.tipo, icon_url: pedido.icon_url });
+        const media = mercadoTextoMedia(pedido.item_id, 'gemas');
+        if (media) mercadoChip(card, media);
+        const botao = card.querySelector('button');
+        botao.textContent = meu ? 'Cancelar' : tenho ? `Vender (tenho ${tenho})` : 'Você não tem';
+        botao.disabled = !meu && !tenho;
+        botao.onclick = async () => {
+            if (!meu) return venderParaPedidoMercado(pedido, tenho);
+            if (await window.confirmarEldora(`Cancelar o pedido? ${pedido.faltam * pedido.preco_unitario} Gemas voltam para você.`)) await mercadoEnviar('pedidos/cancelar', { id_pedido: pedido.id });
+        };
+        lista.append(card);
+    }
+    filtrarMercado();
 }
 
 async function confirmarVenda() {

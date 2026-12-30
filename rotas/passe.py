@@ -8,6 +8,7 @@ from modules.game_data.season_pass import (
     RECOMPENSAS_PASSE,
 )
 from modules.game_data.skins import SKIN_SHOP_CATALOG
+from modules.game_data.visuais_temporada import BANNERS_ESPECIAIS, CAMPO, TEMPORADA, itens_da_temporada
 
 # Cria o Blueprint do Passe
 passe_bp = Blueprint('passe_bp', __name__)
@@ -72,7 +73,38 @@ def api_status_loja_skins(user_id):
         "skin_equipada": jogador.get("equipped_skin"),
         "genero": genero,
         "skins": skins,
+        "gemas": max(0, int(jogador.get("gems", 0) or 0)),
+        "temporada": {
+            "fim": TEMPORADA["fim"].isoformat(),
+            "itens": [{
+                "id": visual_id, "tipo": item["tipo"], "nome": item["nome"], "descricao": item["descricao"], "gemas": item["gemas"],
+                "imagem": BANNERS_ESPECIAIS[visual_id]["path"] if item["tipo"] == "banner" else None,
+                "possui": visual_id in (jogador.get(CAMPO[item["tipo"]]) or []),
+            } for visual_id, item in itens_da_temporada(genero).items()],
+        },
     })
+
+
+@passe_bp.route('/api/loja-skins/comprar', methods=['POST'])
+def api_comprar_visual_da_temporada():
+    dados = request.get_json(silent=True) or {}
+    jogador, erro = _jogador_da_sessao(dados.get("user_id"), exigir_csrf=True)
+    if erro:
+        return erro
+    visual_id = str(dados.get("visual_id", ""))
+    item = itens_da_temporada(_genero_chave(jogador)).get(visual_id)
+    if not item:
+        return jsonify({"sucesso": False, "erro": "Este visual não está à venda agora."}), 404
+    campo = CAMPO[item["tipo"]]
+    resultado = users_collection.update_one(
+        {"_id": jogador["_id"], "gems": {"$gte": item["gemas"]}, campo: {"$ne": visual_id}},
+        {"$inc": {"gems": -item["gemas"]}, "$addToSet": {campo: visual_id}},
+    )
+    if not resultado.modified_count:
+        ja_tem = visual_id in ((users_collection.find_one({"_id": jogador["_id"]}) or {}).get(campo) or [])
+        return jsonify({"sucesso": False, "erro": "Você já possui este visual." if ja_tem else f"Você precisa de {item['gemas']} Gemas."}), 400
+    _clear_pass_player_cache(jogador["_id"])
+    return jsonify({"sucesso": True, "message": f"{item['nome']} é seu! Vista em Mochila & Perfil, na opção de customizar."})
 
 
 @passe_bp.route('/api/loja-skins/resgatar', methods=['POST'])

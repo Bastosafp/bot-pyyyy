@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ateliê de Skins - Eldora</title>
-    <link rel="stylesheet" href="/static/css/loja_skins.css?v=1">
+    <link rel="stylesheet" href="/static/css/loja_skins.css?v=2">
 </head>
 <body>
     <main class="skin-shop">
@@ -18,12 +18,18 @@
         </header>
         <section class="shop-note"><span>✨</span><p>Por temporada: a faixa grátis concede 25 fragmentos. A faixa paga acrescenta 60, totalizando 85 para quem tem Premium. O saldo acumula entre temporadas e resgata skins diretamente.</p></section>
         <div id="skin-shop-message" class="shop-message" role="status" hidden></div>
+        <section id="temporada" class="temporada" hidden>
+            <h2>Por tempo limitado</h2>
+            <p id="temporada-texto"></p>
+            <div id="temporada-grid" class="skin-grid"></div>
+            <h2>Skins por fragmentos</h2>
+        </section>
         <section id="skin-grid" class="skin-grid" aria-live="polite">
             <div class="loading-card">Carregando o catálogo…</div>
         </section>
         <footer><button class="back-button" onclick="window.history.back()">← Voltar ao mapa</button></footer>
     </main>
     <script src="/static/js/portal_session.js?v=1"></script>
-    <script src="/static/js/loja_skins.js?v=1"></script>
+    <script src="/static/js/loja_skins.js?v=2"></script>
 </body>
 </html>

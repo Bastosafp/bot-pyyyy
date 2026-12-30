@@ -30,7 +30,41 @@
         }
     }
 
+    function renderSeason() {
+        const { itens, fim } = shopData.temporada;
+        document.getElementById('temporada').hidden = !itens.length;
+        document.getElementById('temporada-texto').textContent = `À venda até ${new Date(new Date(fim) - 1).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}. Quem compra fica para sempre. Você tem ${Number(shopData.gemas).toLocaleString('pt-BR')} 💎.`;
+        const seasonGrid = document.getElementById('temporada-grid');
+        seasonGrid.innerHTML = itens.map((item) => `<article class="skin-card">
+            <div class="skin-art ${escapeHtml(item.tipo)}"><img loading="lazy" src="${item.imagem || `${baseAssets}corpo_completo/${encodeURIComponent(item.id)}_full.png`}" alt="${escapeHtml(item.nome)}"></div>
+            <div class="skin-info"><h2>${escapeHtml(item.nome)}</h2><p>${escapeHtml(item.descricao)}</p></div>
+            <button class="skin-action" data-visual="${escapeHtml(item.id)}" ${item.possui || shopData.gemas < item.gemas ? 'disabled' : ''}>${item.possui ? 'JÁ É SEU' : `COMPRAR · 💎 ${item.gemas}`}</button>
+        </article>`).join('');
+        seasonGrid.querySelectorAll('.skin-action:not(:disabled)').forEach((button) => button.addEventListener('click', () => buy(button, itens.find((item) => item.id === button.dataset.visual))));
+    }
+
+    async function buy(button, item) {
+        // Primeiro toque pede confirmação no próprio botão; o segundo compra.
+        if (!button.dataset.confirm) {
+            button.dataset.confirm = '1';
+            button.textContent = `CONFIRMAR · 💎 ${item.gemas}`;
+            return;
+        }
+        button.disabled = true;
+        try {
+            const headers = await window.portalSessionHeaders({ 'Content-Type': 'application/json' });
+            const response = await fetch('/api/loja-skins/comprar', { method: 'POST', headers, body: JSON.stringify({ user_id: userId, visual_id: item.id }) });
+            const result = await response.json();
+            if (!response.ok || !result.sucesso) throw new Error(result.erro || 'Não foi possível comprar.');
+            showMessage(result.message);
+        } catch (error) {
+            showMessage(error.message, true);
+        }
+        await loadShop();
+    }
+
     function render() {
+        renderSeason();
         const fragments = Number(shopData.fragmentos || 0);
         fragmentsDisplay.textContent = fragments.toLocaleString('pt-BR');
         const owned = new Set(shopData.skins_desbloqueadas || []);

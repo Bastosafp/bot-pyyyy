@@ -1087,7 +1087,7 @@
                                 pacote.destaque
                                 ? `
                                     <div class="loja-premium-badge">
-                                        🔥 MAIS POPULAR
+                                        ${escaparHtml(pacote.selo || "🔥 MAIS POPULAR")}
                                     </div>
                                 `
                                 : ""
@@ -1945,9 +1945,11 @@
                                 pedido.pacote_nome ||
                                 "Eldora Premium"
                             )}`
-                            : `💎 ${formatarNumero(
-                                pedido.gemas || 0
-                            )} Gemas`;
+                            : pedido.tipo_produto === "pacote_iniciante"
+                                ? `🎒 ${escaparHtml(pedido.pacote_nome)}`
+                                : `💎 ${formatarNumero(
+                                    pedido.gemas || 0
+                                )} Gemas`;
 
                     const statusHtml = `
                         <span

@@ -4,7 +4,10 @@
 # 💎 CATÁLOGO OFICIAL DE COSMÉTICOS
 # ==============================================================================
 
+from modules.game_data.visuais_temporada import BANNERS_ESPECIAIS
+
 CATALOGO_BANNERS = {
+    **{banner_id: banner["path"] for banner_id, banner in BANNERS_ESPECIAIS.items()},
     "padrao": "https://github.com/user-attachments/assets/7ad6b3ba-6d74-465d-bd26-c6e9b1712c09",
     "azul": "https://github.com/user-attachments/assets/7ad6b3ba-6d74-465d-bd26-c6e9b1712c09",
     "verde": "https://github.com/user-attachments/assets/85290052-1c2e-4191-9bfc-8c650833c016",

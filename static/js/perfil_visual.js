@@ -32,6 +32,10 @@ window.CATALOGO_SISTEMA = {
         'azul':     { nome: 'Azul Arcano', path: `${GITHUB_BASE}banners/azul.png` },
         'verde':    { nome: 'Floresta', path: `${GITHUB_BASE}banners/verde.png` },
         'banner_xiongmaoren_s1': { nome: 'Banner Panda', path: `${GITHUB_BASE}banners/banner_xiongmaoren_s1.png` },
+        'picos_gelados': { nome: 'Lago dos Picos', path: '/static/images/banners/picos_gelados.webp' },
+        'deserto_ancestral': { nome: 'Oásis do Deserto', path: '/static/images/banners/deserto_ancestral.webp' },
+        'cais_valdhar': { nome: 'Cais de Valdhar', path: '/static/images/banners/cais_valdhar.webp' },
+        'capital_entardecer': { nome: 'Capital ao Entardecer', path: '/static/images/banners/capital_entardecer.webp' },
     }
 };
 

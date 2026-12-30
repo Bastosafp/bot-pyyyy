@@ -2585,6 +2585,9 @@ def api_listar_mercado():
     try:
         # Puxa todas as vendas ativas direto pelo cérebro do gerenciador
         anuncios = market_manager.list_active(page_size=50)
+        medias = {'ouro': {}, 'gemas': {}}
+        for (item_vendido, moeda_venda), preco in market_manager.precos_medios().items():
+            medias[moeda_venda][item_vendido] = preco
         
         lista_ouro = []
         lista_gemas = []
@@ -2633,6 +2636,7 @@ def api_listar_mercado():
                 "preco_unitario": precio_total / max(1, quantidade),
                 "item_details": detalhe,
                 "moeda": anuncio.get('currency', 'ouro'), # market_manager opera por Ouro por padrão
+                "destaque": str(anuncio.get('destaque_ate') or '') > market_manager._now_iso(),
                 "seller_id": str(anuncio.get('seller_id', '')) # Essencial pro botão Cancelar aparecer!
             }
             
@@ -2641,9 +2645,87 @@ def api_listar_mercado():
             else:
                 lista_gemas.append(card_anuncio)
                 
-        return jsonify(_json_seguro_mongo({"sucesso": True, "ouro": lista_ouro, "gemas": lista_gemas}))
+        return jsonify(_json_seguro_mongo({"sucesso": True, "ouro": lista_ouro, "gemas": lista_gemas, "medias": medias}))
     except Exception as e:
         return jsonify({"sucesso": False, "erro": "Erro ao sintonizar a vitrine real."})
+
+def _responder_mercado(acao):
+    """Recusas do mercado viram aviso para o jogador; qualquer outra falha vai para o registro."""
+    try:
+        dados = request.get_json(silent=True)
+        if not isinstance(dados, dict) or not dados.get('user_id'):
+            return jsonify({"sucesso": False, "erro": "Dados inválidos."}), 400
+        return jsonify({"sucesso": True, "mensagem": acao(dados)})
+    except market_manager.MarketError as erro:
+        return jsonify({"sucesso": False, "erro": str(erro)})
+    except Exception:
+        from flask import current_app
+        current_app.logger.exception('Falha no mercado')
+        return jsonify({"sucesso": False, "erro": "O mercado não respondeu. Tente novamente."}), 500
+
+
+def _nome_do_item(base_id):
+    return (items_data.ITEMS_DATA.get(base_id) or {}).get('display_name') or str(base_id).replace('_', ' ').title()
+
+
+@webapp_bp.route('/api/mercado/destacar', methods=['POST'])
+def api_destacar_anuncio():
+    def acao(dados):
+        anuncio = market_manager.highlight_listing(dados.get('id_venda'), seller_id=dados['user_id'])
+        _avisar_atualizacao_mercado(anuncio, anuncio['seller_id'])
+        return f"Anúncio em destaque por {market_manager.DESTAQUE_HORAS} horas."
+    return _responder_mercado(acao)
+
+
+@webapp_bp.route('/api/mercado/pedidos', methods=['GET'])
+def api_listar_pedidos_de_compra():
+    from modules import market_orders
+    try:
+        catalogo = [
+            {"item_id": base_id, "nome": _nome_do_item(base_id), "categoria": str(info.get('category') or ''), "tipo": str(info.get('type') or '')}
+            for base_id, info in items_data.ITEMS_DATA.items() if market_orders.pode_pedir(base_id)
+        ]
+        pedidos = [{
+            "id": str(p['_id']), "buyer_id": p['buyer_id'], "comprador": p['buyer_name'], "item_id": p['base_id'], "nome": _nome_do_item(p['base_id']),
+            "tipo": (items_data.ITEMS_DATA.get(p['base_id']) or {}).get('type'), "icon_url": (items_data.ITEMS_DATA.get(p['base_id']) or {}).get('icon_url'),
+            "quantidade": p['quantity'], "faltam": p['remaining'], "preco_unitario": p['unit_price'],
+        } for p in market_orders.abertos()]
+        return jsonify({"sucesso": True, "pedidos": pedidos, "catalogo": sorted(catalogo, key=lambda item: item['nome'])})
+    except Exception:
+        from flask import current_app
+        current_app.logger.exception('Falha ao listar os pedidos de compra')
+        return jsonify({"sucesso": False, "erro": "Não foi possível carregar os pedidos."}), 500
+
+
+@webapp_bp.route('/api/mercado/pedidos/criar', methods=['POST'])
+def api_criar_pedido_de_compra():
+    from modules import market_orders
+    def acao(dados):
+        pedido = market_orders.criar(buyer_id=dados['user_id'], base_id=dados.get('item_id'), quantity=dados.get('quantidade'), unit_price=dados.get('preco_unitario'))
+        _avisar_atualizacao_mercado(pedido, pedido['buyer_id'])
+        return f"Pedido publicado. {pedido['quantity'] * pedido['unit_price']} Gemas ficaram reservadas."
+    return _responder_mercado(acao)
+
+
+@webapp_bp.route('/api/mercado/pedidos/atender', methods=['POST'])
+def api_atender_pedido_de_compra():
+    from modules import market_orders
+    def acao(dados):
+        pedido = market_orders.atender(seller_id=dados['user_id'], order_id=dados.get('id_pedido'), quantity=dados.get('quantidade'))
+        _avisar_atualizacao_mercado(pedido, dados['user_id'], pedido['buyer_id'])
+        return f"Venda concluída! Você recebeu {pedido['recebido']} Gemas."
+    return _responder_mercado(acao)
+
+
+@webapp_bp.route('/api/mercado/pedidos/cancelar', methods=['POST'])
+def api_cancelar_pedido_de_compra():
+    from modules import market_orders
+    def acao(dados):
+        pedido = market_orders.cancelar(buyer_id=dados['user_id'], order_id=dados.get('id_pedido'))
+        _avisar_atualizacao_mercado(pedido, pedido['buyer_id'])
+        return f"Pedido cancelado. {pedido['devolvido']} Gemas voltaram para você."
+    return _responder_mercado(acao)
+
 
 # ==========================================
 # 3. ROTA: COMPRAR ITEM (USANDO O MOTOR DO MANAGER)
@@ -2894,6 +2976,11 @@ def atualizar_perfil_visual():
         
         busca_id = ObjectId(user_id) if len(str(user_id)) == 24 else int(user_id)
         
+        from modules.game_data.visuais_temporada import pode_vestir
+        jogador = users_collection.find_one({"_id": busca_id}, {"class": 1, "gender": 1, "equipped_skin": 1, "unlocked_skins": 1, "unlocked_banners": 1}) or {}
+        if not pode_vestir(jogador, skin=dados.get('skin'), banner=dados.get('banner')):
+            return jsonify({"sucesso": False, "erro": "Você ainda não possui este visual."}), 403
+
         # Prepara os dados de atualização baseados no que o JS enviou
         update_data = {}
         if 'avatar' in dados:
