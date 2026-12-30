@@ -15,6 +15,9 @@
   // fora do golpe, a arma vai baixa e ao lado do corpo. O pulso fica firme: a mão e a arma acompanham o braço, que balança menos para a lâmina não chegar ao rosto
   function carregarArma(pose) { const b = clamp(pose.bracoD[0] * .5, -.4, .3); return Object.assign(pose, { bracoD: [b + .1, 0, -.26], antebracoD: [-.3 + Math.min(0, b) * .3, 0, 0], maoD: [.05, 0, 0] }); }
 
+  // cajado: o antebraço vai à frente e desfaz o balanço do braço, então o cajado fica sempre em pé ao lado do corpo
+  function carregarCajado(pose) { const b = .2 + clamp(pose.bracoD[0] * .3, -.25, .25); return Object.assign(pose, { bracoD: [b, 0, -.62], antebracoD: [-Math.PI / 2 - b, 0, -.42, -.36], maoD: [0, 0, 0, -.36] }); }
+
   // ---------- movimentos: valem para qualquer personagem. t em segundos → { osso: [rx, ry, rz, torção em volta do próprio osso] } com braços e pernas retos para baixo em zero ----------
   const S = Math.sin, base = { bracoE: [0, 0, .2], bracoD: [0, 0, -.2], antebracoE: [-.18, 0, 0], antebracoD: [-.18, 0, 0] };
   const GOLPE = 1.15; // segundos de um golpe inteiro
@@ -40,7 +43,7 @@
     if (!r.ok) throw new Error('Não consegui abrir o modelo ' + nome); const d = await r.json(), geo = new T.BufferGeometry(), por = (n, v, t) => geo.setAttribute(n, new T.BufferAttribute(v, t));
     por('position', ler(d.pos, Float32Array), 3); por('normal', ler(d.nor, Float32Array), 3); por('uv', ler(d.uv, Float32Array), 2); if (d.osso) { por('skinIndex', ler(d.osso, Uint8Array), 4); por('skinWeight', ler(d.peso, Float32Array), 4); } geo.setIndex(new T.BufferAttribute(ler(d.idx, Uint16Array), 1));
     let geoPeito = null; if (d.pos_peito) { geoPeito = geo.clone(); geoPeito.setAttribute('position', new T.BufferAttribute(ler(d.pos_peito, Float32Array), 3)); geoPeito.setAttribute('normal', new T.BufferAttribute(ler(d.nor_peito, Float32Array), 3)); } // caimento por cima do peitoral
-    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { ossos: d.ossos, juntas: d.juntas, soma: d.soma, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
+    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { ossos: d.ossos, juntas: d.juntas, soma: d.soma, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, emPe: d.emPe, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
   }
 
   // o corpo por baixo de uma peça: a mesma malha, sem os triângulos que a peça cobre, para a roupa não atravessar o metal
@@ -68,7 +71,7 @@
     function mover(nome, dt, direto) { // cada osso persegue a pose do movimento, então a troca entre movimentos é suave
       if (nome !== atual) { atual = nome; if (nome === 'atacar') relogio = 0; } // o golpe sempre começa do começo
       relogio += dt; if (preso.D) preso.D.visible = nome !== 'trabalhar'; // ali o braço bate martelo: a arma fica guardada
-      const cru = MOVIMENTOS[nome](direto === undefined ? relogio : direto), pose = dobrarDedos(preso.D && nome !== 'atacar' && nome !== 'trabalhar' ? carregarArma(cru) : cru, preso), k = direto === undefined ? 1 - Math.exp(-dt * (nome === 'atacar' || nome === 'trabalhar' ? 30 : 14)) : 1;
+      const cru = MOVIMENTOS[nome](direto === undefined ? relogio : direto), pose = dobrarDedos(preso.D && nome !== 'atacar' && nome !== 'trabalhar' ? (preso.D.emPe ? carregarCajado : carregarArma)(cru) : cru, preso), k = direto === undefined ? 1 - Math.exp(-dt * (nome === 'atacar' || nome === 'trabalhar' ? 30 : 14)) : 1;
       if (pecas.cabeca && nome === 'acenar') pose.antebracoE[2] -= .3; if (pecas.cabeca && nome === 'trabalhar') { pose.bracoD[2] -= .55; pose.antebracoD[2] -= .8; } // o elmo é mais largo que a cabeça: a mão passa mais aberta
       for (const n of nomes) { const [rx, ry, rz, tor = 0] = pose[n] || [0, 0, 0], [sx, sy, sz] = soma[n] || [0, 0, 0]; q.setFromEuler(e.set(rx + sx, ry + sy, rz + sz)); if (tor) q.multiply(qt.setFromAxisAngle(eixo, tor)); if (repouso[n]) q.premultiply(repouso[n]); O[n].quaternion.slerp(q, k); } chao(); O.quadril.position.y += pose.pula || 0; return pose;
     }
@@ -84,7 +87,7 @@
     // arma na mão: a mão fecha e a arma (modelo de carregar) fica presa na palma, com o cabo ao longo do eixo z dela. segurar(null) solta
     function segurar(arma, s = 'D') {
       if (preso[s]) O['mao' + s].remove(preso[s]); preso[s] = null; if (!arma) return;
-      const m = 'mao' + s, objeto = preso[s] = new T.Group(); objeto.add(new T.Mesh(arma.geo, arma.material), new T.Mesh(arma.geo, CONTORNO_ARMA)); objeto.position.copy(J('palma' + s).sub(J(m)).applyQuaternion(giroMundo[m].clone().invert())); O[m].add(objeto);
+      const m = 'mao' + s, objeto = preso[s] = new T.Group(); objeto.emPe = arma.emPe; if (arma.emPe) objeto.rotation.z = Math.PI / 2; objeto.add(new T.Mesh(arma.geo, arma.material), new T.Mesh(arma.geo, CONTORNO_ARMA)); objeto.position.copy(J('palma' + s).sub(J(m)).applyQuaternion(giroMundo[m].clone().invert())); O[m].add(objeto);
     }
     return { grupo, ossos: O, corpo, contorno, mover, vestir, segurar, soltar() { esq.dispose(); } };
   }

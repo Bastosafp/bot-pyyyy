@@ -47,7 +47,8 @@ PECAS['brinco_ferro'] = {**_JOIA, 'osso': 'cabeca', 'sob': 'cabeca', 'brinco': {
 # armas: peça rígida, sem ossos. Sai com o meio do cabo na origem, a ponta para +z e o fio para baixo e para cima (y), do jeito que a palma segura.
 # comprimento = tamanho no corpo de altura 2; cabo = trecho de couro no GLB, em fração da altura; fino = quanto afinar o cabo para os dedos fecharem; couro = cor
 ARMAS = {'espada_ferro': {'comprimento': .95, 'cabo': (.105, .235), 'fino': .68, 'couro': (.24, .15, .115), 'brilho': 1.4},
-         'faca_goblin': {'comprimento': .56, 'cabo': (.08, .36), 'fino': .8, 'couro': (.27, .15, .09), 'brilho': 1.2}}
+         'faca_goblin': {'comprimento': .56, 'cabo': (.08, .36), 'fino': .8, 'couro': (.27, .15, .09), 'brilho': 1.2},
+         'cajado_necromante': {'comprimento': 1.75, 'cabo': (.30, .42), 'fino': .8, 'couro': (.27, .17, .11), 'brilho': 1.35, 'emPe': True}}
 
 # monstros com corpo de gente: juntas medidas no modelo com altura 2 (lado E, o D é espelhado); soma = o que os movimentos do esqueleto ganham para as proporções dele
 MONSTROS = {'mob_goblin_batedor': {
@@ -332,7 +333,7 @@ def arma(entrada, nome, tri=3000, lado=512):
     o = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]
     couro = (cor[:, 0] > cor[:, 2] * 1.5) & (abs(pts[:, 2]) < (c1 - c0) * a['comprimento'] * .8); luz = cor[couro].max(1); cor = np.clip(cor * a['brilho'], 0, 1); cor[couro] = np.clip(np.outer(luz / np.median(luz), a['couro']), 0, 1)  # a IA avermelha o couro
     o.merge_vertices(merge_tex=True, merge_norm=True); partes = trimesh.graph.connected_components(o.face_adjacency, nodes=np.arange(len(o.faces))); o.update_faces(np.concatenate([p for p in partes if len(p) > 200])); o.remove_unreferenced_vertices()
-    malha = rigido(o, nome, tri, lado, pts, nor, cor); print('arma', *malha, 'couro', couro.sum())
+    malha = rigido(o, nome, tri, lado, pts, nor, cor, emPe=a.get('emPe')); print('arma', *malha, 'couro', couro.sum())
 
 def monstro(entrada, nome, tri=4000, lado=512):
     """Monstro: base no chão, olhando para +z. Sem ossos (slimes) tem altura 1 e só amassa e estica; em MONSTROS tem altura 2 e usa o esqueleto universal."""
@@ -341,14 +342,14 @@ def monstro(entrada, nome, tri=4000, lado=512):
     o = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]
     o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor, MONSTROS.get(nome)))
 
-def rigido(o, nome, tri, lado, pts, nor, cor, juntas=None):
+def rigido(o, nome, tri, lado, pts, nor, cor, juntas=None, emPe=None):
     """Reduz, recorta, pinta e grava uma arma ou um monstro."""
     s = trimesh.Trimesh(*fast_simplification.simplify(np.asarray(o.vertices, np.float32), np.asarray(o.faces, np.int32), target_count=tri, agg=4)); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices()
     if juntas: s = tapar_furos(s, juntas['tapa'])
     atlas = xatlas.Atlas(); atlas.add_mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.uint32), np.asarray(s.vertex_normals, np.float32)); op = xatlas.PackOptions(); op.resolution = lado; op.padding = 3; op.bilinear = True; atlas.generate(pack_options=op)
     vm, nf, nuv = atlas[0]; P, N = np.asarray(s.vertices)[vm], np.asarray(s.vertex_normals)[vm]; assert np.isfinite(N).all() and len(P) < 65536
     tex, cheio = assar(P, N, nf, nuv, lado, pts, nor, cor); Image.fromarray((tex * 255).astype(np.uint8)).save(f'modelos/{nome}.webp', quality=92, method=6)
-    b64 = lambda x, t: base64.b64encode(np.asarray(x, t).tobytes()).decode(); outra = {}
+    b64 = lambda x, t: base64.b64encode(np.asarray(x, t).tobytes()).decode(); outra = {'emPe': True} if emPe else {}
     if juntas: osso, w, outra = pesos_monstro(np.asarray(s.vertices), s.edges_unique, cor[cKDTree(pts).query(s.vertices, 15)[1]].mean(1), juntas); outra.update(osso=b64(osso[vm], 'u1'), peso=b64(w[vm], '<f4'))
     json.dump({**outra, 'pos': b64(P, '<f4'), 'nor': b64(N, '<f4'), 'uv': b64(nuv, '<f4'), 'idx': b64(nf, '<u2')}, open(f'modelos/{nome}.json', 'w'))
     return len(nf), 'triângulos', P.min(0).round(3), P.max(0).round(3), 'coberta', round(cheio * 100), '%'

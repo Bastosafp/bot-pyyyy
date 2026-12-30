@@ -180,7 +180,7 @@
   }
   function desenhar3d(a, dt) {
     a.m.visible = a.pe.visible = a.lugar === lugar; if (!a.m.visible) return;
-    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 14); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; a.boneco.mover(a.golpe > 0 ? 'atacar' : a.anda ? 'correr' : 'parado', dt); if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material);
+    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 14); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; a.boneco.mover(a.golpe > 0 ? 'atacar' : a.anda ? 'correr' : 'parado', dt); if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); if (a.pinturaArma) a.pinturaArma.color.copy(a.material.color);
   }
   function desenharAtor(a, dt, giro) {
     if (a.boneco) return desenhar3d(a, dt);
@@ -448,11 +448,15 @@
   const TINTA = new T.Color();
 
   // corpo 3D do herói: cada classe pronta tem o seu, baixado só quando alguém usa; as outras aparências usam o desenho do jogo
-  const corpos = {};
-  function corpo3d(nome) {
+  const corpos = {}, armas = {};
+  function armar(c, nome) { // a arma equipada aparece na mão; sem modelo 3D ainda, a mão fica livre
+    if (c.arma === nome) return; c.arma = nome; c.pinturaArma = null; c.boneco.segurar(null); if (!nome) return;
+    (armas[nome] = armas[nome] || window.Esqueleto.carregar(nome).then(m => ({ ...m, material: pintura3d(m) }))).then(m => { if (c.arma !== nome) return; c.boneco.segurar(m); c.pinturaArma = m.material; if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
+  }
+  function corpo3d(nome, arma) {
     if (nome && !(nome in corpos)) { corpos[nome] = null; window.Esqueleto.carregar(nome).then(m => { const c = corpos[nome] = ator3d(m, heroi.x, heroi.z, { olha: heroi.olha }); atores.splice(atores.indexOf(c), 1); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); }); }
     for (const n in corpos) if (n !== nome && corpos[n]) corpos[n].m.visible = corpos[n].pe.visible = false;
-    heroi.corpo = nome && corpos[nome] || null; return !!heroi.corpo;
+    heroi.corpo = nome && corpos[nome] || null; if (heroi.corpo) armar(heroi.corpo, arma); return !!heroi.corpo;
   }
 
   // ---------- qualidade ----------
