@@ -162,6 +162,10 @@ def cache_arquivos_estaticos(resposta):
     ):
         idade = 86400 if request.query_string else 3600
         resposta.headers['Cache-Control'] = f'public, max-age={idade}'
+        if request.path.endswith('.tmj'):
+            # mapa: confere sempre se mudou (304) e vai como JSON, que a Cloudflare comprime
+            resposta.headers['Cache-Control'] = 'no-cache'
+            resposta.mimetype = 'application/json'
     return resposta
 
 

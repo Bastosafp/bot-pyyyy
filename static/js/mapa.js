@@ -31,6 +31,13 @@ const PERFIS_SPRITE_PERSONAGEM = {
 };
 window.PERFIS_SPRITE_PERSONAGEM = PERFIS_SPRITE_PERSONAGEM;
 
+const TEXTURAS_MAPA_2D = [
+    'grama', 'hpg', 'arvores', 'capital_eldora', 'pradaria', 'pedreira', 'pico_grifo_base', 'mina_ferro_base', 'mina_ferro_2_base',
+    'mina_ferro_3_base', 'pantano_maldito_base', 'forja_abandonada_base', 'ruinas_valdhar_base', 'picos_gelados_base',
+    'deserto_ancestral_base', 'dungeon_base', 'dungeon_paredes', 'dungeon_chao', 'campos_linho_linho', 'campos_linho_agua',
+    'campos_linho_construcao', 'campos_linho_grama_estradas', 'campos_linho_bosque_lilas', 'campos_linho_vegetacao_rara'
+].map(nome => 'tiles_' + nome);
+
 class MapaScene extends Phaser.Scene {
     constructor() {
         super('MapaScene');
@@ -276,84 +283,16 @@ class MapaScene extends Phaser.Scene {
                 : `/static/regions/${this.regiaoAtual}.tmj`;
             this.load.tilemapTiledJSON(
                 this.regiaoAtual,
-                `${arquivoMapa}?v=${Date.now()}`
+                arquivoMapa // o servidor pede para conferir sempre se mudou
             );
 
         }
         
-        // Carrega apenas os tilesets compartilhados exigidos pela região atual.
-        // Evita baixar casas, árvores e imagens de outros mapas sem necessidade.
-        if (['floresta_sombria', 'pedreira_granito'].includes(this.regiaoAtual)) {
-            this.load.image('tiles_grama', '/static/images/tilesets/grama reino.png');
-        }
-        if (this.regiaoAtual === 'floresta_sombria') {
-            this.load.image('tiles_hpg', '/static/images/tilesets/HPGLobbyTileset.png');
-        }
-        if (['campos_linho', 'floresta_sombria', 'pedreira_granito', 'pico_grifo'].includes(this.regiaoAtual)) {
-            this.load.image('tiles_arvores', '/static/images/tilesets/arvores.png?v=8c21cc3');
-        }
-        if (this.regiaoAtual === 'capital_eldora') {
-            this.load.image(
-                'tiles_capital_eldora',
-                `/static/images/regions/capital_eldora/tilesets/generated/capital_eldora_compact.png?v=${Date.now()}`
-            );
-        }
-        if (this.regiaoAtual === 'pradaria_inicial') {
-            this.load.image('tiles_pradaria', '/static/images/regions/pradaria_inicial/tilesets/pradaria.png');
-        }
-        if (this.regiaoAtual === 'campos_linho') {
-            const tilesetsCamposLinho = {
-                tiles_campos_linho_linho: 'campos_linho_linho.png',
-                tiles_campos_linho_agua: 'campos_linho_agua.png',
-                tiles_campos_linho_construcao: 'campos_linho_construcao.png',
-                tiles_campos_linho_grama_estradas: 'campos_linho_grama_estradas.png',
-                tiles_campos_linho_bosque_lilas: 'campos_linho_bosque_lilas.png',
-                tiles_campos_linho_vegetacao_rara: 'campos_linho_vegetacao_rara.png'
-            };
-
-            Object.entries(tilesetsCamposLinho).forEach(([chave, arquivo]) => {
-                this.load.image(
-                    chave,
-                    `/static/images/tilesets/${arquivo}?v=9979`
-                );
-            });
-
-            this.load.spritesheet(
-                'moinho_helices_animacao_5quadros',
-                '/static/images/tilesets/moinho_helices_animacao_5quadros.png?v=9979',
-                { frameWidth: 192, frameHeight: 192 }
-            );
-        }
-        if (this.regiaoAtual === 'pedreira_granito') {
-            this.load.image('tiles_pedreira', '/static/images/tilesets/pedreira.png');
-        }
-        if (this.regiaoAtual === 'pico_grifo') {
-            this.load.image('tiles_pico_grifo_base', '/static/images/tilesets/pico_do_grifo_base.png');
-        }
-        if (this.regiaoAtual === 'mina_ferro') {
-            this.load.image('tiles_mina_ferro_base', '/static/images/tilesets/mina_ferro_base.png?v=1');
-        }
-        if (this.regiaoAtual === 'mina_ferro_2') {
-            this.load.image('tiles_mina_ferro_2_base', '/static/images/tilesets/mina_ferro_2_base.png?v=1');
-        }
-        if (this.regiaoAtual === 'mina_ferro_3') {
-            this.load.image('tiles_mina_ferro_3_base', '/static/images/tilesets/mina_ferro_3_base.png?v=1');
-        }
-        if (this.regiaoAtual === 'pantano_maldito') {
-            this.load.image('tiles_pantano_maldito_base', '/static/images/tilesets/pantano_maldito_base.jpg?v=1');
-        }
-        if (this.regiaoAtual === 'forja_abandonada') {
-            this.load.image('tiles_forja_abandonada_base', '/static/images/tilesets/forja_abandonada_base.jpg?v=1');
-        }
-        if (this.regiaoAtual === 'ruinas_valdhar') {
-            this.load.image('tiles_ruinas_valdhar_base', '/static/images/tilesets/ruinas_valdhar_base.jpg?v=1');
-        }
-        if (this.regiaoAtual === 'picos_gelados') {
-            this.load.image('tiles_picos_gelados_base', '/static/images/tilesets/picos_gelados_base.jpg?v=1');
-        }
-        if (this.regiaoAtual === 'deserto_ancestral') {
-            this.load.image('tiles_deserto_ancestral_base', '/static/images/tilesets/deserto_ancestral_base.jpg?v=1');
-        }
+        // O mapa 3D cobre o chão: as camadas do Tiled só guardam posições e colisões.
+        // Uma textura vazia no lugar de cada tileset evita baixar até 12 MB por região.
+        TEXTURAS_MAPA_2D.forEach(chave => {
+            if (!this.textures.exists(chave)) this.textures.createCanvas(chave, 32, 32);
+        });
 
         if (this.regiaoAtual === 'capital_eldora') {
             this.load.image(
@@ -378,25 +317,6 @@ class MapaScene extends Phaser.Scene {
                     { frameWidth: 192, frameHeight: 256 }
                 );
             }
-        }
-
-        // A arte da dungeon só é necessária dentro dela. Evita baixar cerca
-        // de 14 MB de imagens durante o carregamento da Capital e das regiões.
-        if (this.regiaoAtual === 'dungeon_01') {
-            this.load.image(
-                'tiles_dungeon_base',
-                '/static/images/tilesets/dungeon1.png'
-            );
-
-            this.load.image(
-                'tiles_dungeon_paredes',
-                '/static/images/tilesets/dungeon_1_paredes.png'
-            );
-
-            this.load.image(
-                'tiles_dungeon_chao',
-                '/static/images/tilesets/dungeon_1_chao.png'
-            );
         }
 
         // ==========================================
@@ -435,19 +355,16 @@ class MapaScene extends Phaser.Scene {
         // Usamos 'main' direto que é mais rápido e estável que refs/heads/main
         const GITHUB_ASSETS = "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/";
         
-        // 👇 A MÁGICA CONTRA O CACHE DO GITHUB 👇
-        const cacheBuster = `?v=${new Date().getTime()}`;
-        
         const perfilSprite = PERFIS_SPRITE_PERSONAGEM[nomeSkin] || null;
         // Skins antigas continuam usando folhas 128×128 do catálogo remoto.
         let pathSkin = perfilSprite
             ? perfilSprite.caminho
-            : `${GITHUB_ASSETS}classes/${nomeSkin}.png${cacheBuster}`;
+            : `${GITHUB_ASSETS}classes/${nomeSkin}.png`;
         let fWidth = perfilSprite?.larguraQuadro || 128;
         let fHeight = perfilSprite?.alturaQuadro || 128;
 
         let generoCurtoFallback = (genero === 'feminino') ? 'f' : 'm';
-        const pathFallback = `${GITHUB_ASSETS}classes/aventureiro_${generoCurtoFallback}.png${cacheBuster}`;
+        const pathFallback = `${GITHUB_ASSETS}classes/aventureiro_${generoCurtoFallback}.png`;
         
         this.load.once('loaderror', (fileObj) => {
             if (fileObj.key === this.skinAtiva) {
@@ -483,7 +400,7 @@ class MapaScene extends Phaser.Scene {
             this.skinEspecialParadaId = nomeSkin;
             this.load.spritesheet(
                 animacaoParada.textureKey,
-                `${GITHUB_ASSETS}${animacaoParada.assetPath}${cacheBuster}`,
+                `${GITHUB_ASSETS}${animacaoParada.assetPath}`,
                 { frameWidth: 128, frameHeight: 128 }
             );
         } else {
@@ -923,8 +840,7 @@ class MapaScene extends Phaser.Scene {
             'tiles_deserto_ancestral_base',
             'tiles_campos_linho_linho',
             'tiles_campos_linho_agua',
-            'tiles_campos_linho_construcao',
-            'moinho_helices_animacao_5quadros'
+            'tiles_campos_linho_construcao'
         ].forEach(chave => {
 
             if (this.textures.exists(chave)) {
@@ -2289,60 +2205,6 @@ class MapaScene extends Phaser.Scene {
 
         });
 
-        // As hélices ficam em uma camada de objetos do Tiled para guardar a
-        // posição em pixels. O ponto do objeto é o centro do sprite (192×192).
-        if (
-            this.regiaoAtual === 'campos_linho' &&
-            this.textures.exists('moinho_helices_animacao_5quadros')
-        ) {
-            const camadaObjetosMoinho = map.getObjectLayer('Moinho');
-            const objetosMoinho = camadaObjetosMoinho?.objects || [];
-            const chaveAnimacaoMoinho = 'moinho_helices_girando';
-
-            if (objetosMoinho.length) {
-                if (!this.anims.exists(chaveAnimacaoMoinho)) {
-                    this.anims.create({
-                        key: chaveAnimacaoMoinho,
-                        frames: this.anims.generateFrameNumbers(
-                            'moinho_helices_animacao_5quadros',
-                            { start: 0, end: 4 }
-                        ),
-                        frameRate: 8,
-                        repeat: -1
-                    });
-                }
-
-                objetosMoinho.forEach(objeto => {
-                    if (objeto.visible === false || !objeto.gid) return;
-
-                    const helice = this.add.sprite(
-                        objeto.x,
-                        objeto.y,
-                        'moinho_helices_animacao_5quadros',
-                        0
-                    )
-                        .setOrigin(0.5, 0.5)
-                        .setDepth(22);
-
-                    if (objeto.width && objeto.height) {
-                        helice.setDisplaySize(objeto.width, objeto.height);
-                    }
-                    if (objeto.rotation) {
-                        helice.setRotation(Phaser.Math.DegToRad(objeto.rotation));
-                    }
-                    helice.play(chaveAnimacaoMoinho);
-                });
-
-                console.info(
-                    `[Campos de Linho] Hélices de ${objetosMoinho.length} moinho(s) animando como objetos do Tiled.`
-                );
-            } else {
-                console.warn(
-                    '[Campos de Linho] Camada de objetos Moinho sem hélices.'
-                );
-            }
-        }
-    
         if (map.getLayer('Camada de Colisoes')) {
 
             let layerCol = map.createLayer(
@@ -5827,7 +5689,7 @@ class MapaScene extends Phaser.Scene {
         if (this.carregandoSkinParadaEspecial === skin) return;
 
         this.carregandoSkinParadaEspecial = skin;
-        const url = `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/${config.assetPath}?v=${Date.now()}`;
+        const url = `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/${config.assetPath}`;
         this.load.once(`filecomplete-spritesheet-${config.textureKey}`, () => {
             this.carregandoSkinParadaEspecial = null;
             this.criarAnimacoesParadaEspecial(skin);
