@@ -369,17 +369,17 @@
 
   // ---------- outros jogadores, criaturas e portais: o desenho do Phaser em pé no mundo 3D ----------
   // Monstros que já têm modelo (modelos/mob_<id>): o desenho do Phaser vale até o modelo chegar, e continua valendo se ele falhar.
-  const MOBS_3D = ['pequeno_slime', 'slime_verde'], modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
+  const MOBS_3D = ['pequeno_slime', 'slime_verde', 'slime_terra'], BRILHO = { slime_terra: .08 }, modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
   const mobDe = nome => /^ss_mob_/.test(nome || '') && MOBS_3D.find(id => nome.endsWith('_' + id));
   function pedirMob(id) { const p = modelosMob[id] = modelosMob[id] || { m: null }; if (!p.pedido) p.pedido = window.Esqueleto.carregar('mob_' + id).then(m => { p.m = m; }).catch(e => { console.error(e); }); return p; }
   // um pulo de gelatina: agacha, salta esticada, bate no chão e treme. t de 0 a 1 → [altura, quanto estica]
   const pulo = t => t < .25 ? [0, 1 - .2 * Math.sin(t / .25 * 1.57)] : t < .6 ? [Math.sin((t - .25) / .35 * Math.PI), .8 + .36 * Math.sin((t - .25) / .35 * Math.PI)] : [0, 1 - .26 * Math.exp(-(t - .6) * 9) * Math.cos((t - .6) * 34)];
-  function gelatina(modelo) {
+  function gelatina(modelo, brilho = .5) {
     const material = pintura3d(modelo), pintar = material.onBeforeCompile, mola = { value: new T.Vector2() }; material.transparent = true;
     material.onBeforeCompile = s => { pintar(s); s.uniforms.mola = mola; s.vertexShader = 'uniform vec2 mola;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz += mola * position.y * position.y;');
       // gelatina: mais clara em cima e na beirada, com um ponto de luz do sol
-      s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nvec3 paraCam = normalize( vViewPosition ), paraSol = normalize( ( viewMatrix * vec4( sol, 0. ) ).xyz ); float beira = pow( 1. - abs( dot( normal, paraCam ) ), 2.4 );\nreflectedLight.directDiffuse *= mix( .62, 1.22, dot( normal, ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) * .5 + .5 );\nreflectedLight.directDiffuse += ( reflectedLight.directDiffuse * 1.3 + diffuse * .05 ) * beira + diffuse * .5 * smoothstep( .965, .99, dot( normal, normalize( paraSol + paraCam ) ) );'); };
-    material.customProgramCacheKey = () => 'gelatina';
+      s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nvec3 paraCam = normalize( vViewPosition ), paraSol = normalize( ( viewMatrix * vec4( sol, 0. ) ).xyz ); float beira = pow( 1. - abs( dot( normal, paraCam ) ), 2.4 );\nreflectedLight.directDiffuse *= mix( .62, 1.22, dot( normal, ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) * .5 + .5 );\nreflectedLight.directDiffuse += ( reflectedLight.directDiffuse * 1.3 + diffuse * .05 ) * beira + diffuse * ' + brilho.toFixed(2) + ' * smoothstep( .965, .99, dot( normal, normalize( paraSol + paraCam ) ) );'); };
+    material.customProgramCacheKey = () => 'gelatina' + brilho;
     const m = new T.Mesh(modelo.geo, material); m.name = 'monstro'; cena.add(m); let olha = rnd(-.7, .7), gira = olha, ritmo = rnd(2.6, 4), t0 = agora() - rnd(0, 3), antes = agora(), base = [0, 0, 0, 1];
     const por = (y, estica, tam) => { const l = tam / Math.sqrt(estica); m.position.set(base[0], base[1] + y, base[2]); m.scale.set(l, tam * estica, l); m.rotation.set(-.12, gira, 0, 'YXZ'); };
     return {
@@ -411,7 +411,7 @@
       por(img, [u0, v0, u1, v1], x, z, larg, alt, alfa, cor, onde = 'cidade') {
         const ve = onde === lugar && !viajando; m.visible = pe.visible = ve; if (gel) gel.m.visible = ve; if (!ve) return;
         if (modelo && modelo.m) {
-          gel = gel || gelatina(modelo.m); m.visible = false; const y = window.Rio.altura(x, z), alto = gel.viver(x, .03 + y, z, alt * .8);
+          gel = gel || gelatina(modelo.m, BRILHO[id]); m.visible = false; const y = window.Rio.altura(x, z), alto = gel.viver(x, .03 + y, z, alt * .8);
           pe.position.set(x, .06 + y, z); pe.scale.setScalar(larg * (.72 - .2 * alto)); gel.material.opacity = alfa; pe.material.opacity = .6 * alfa; corDoAtor({ x, z }, gel.material); if (cor !== undefined && cor !== 0xffffff) gel.material.color.multiply(TINTA.setHex(cor)); return;
         }
         let t = texturas.get(img); if (!t) { t = new T.Texture(img); t.encoding = T.sRGBEncoding; const suaviza = render.capabilities.isWebGL2; t.generateMipmaps = suaviza; t.minFilter = suaviza ? T.LinearMipmapLinearFilter : T.LinearFilter; t.needsUpdate = true; texturas.set(img, t); } // sem isso, criatura com desenho grande fica chiada
