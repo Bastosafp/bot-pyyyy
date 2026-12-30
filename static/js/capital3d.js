@@ -19,11 +19,11 @@
     }
     const colunaY = x3 => { const k = Math.min(1, Math.max(0, (-28 - x3) / 8)); return Y_CENTRO.map((y, i) => y + (Y_OESTE[i] - y) * k); };
     const BLOCO = 1.3; // metros de cada bloco fora da Capital, o mesmo de static/capital3d/terreno.js
-    // letreiros: textos do mapa 2D que a cidade 3D já tem nas portas. pontos: avisos presos a um lugar. chao: bloco livre para onde voltar.
+    // letreiros: textos do mapa 2D que a cidade 3D já tem nas portas. pontos: avisos presos a um lugar.
     const RETA = { para3d: (x, y) => [(x / TILE - 30) * BLOCO, (y / TILE - 30) * BLOCO], para2d: (x3, z3) => [(x3 / BLOCO + 30) * TILE, (z3 / BLOCO + 30) * TILE], letreiros: [], pontos: {} }; // mapas de 60 x 60 blocos
     const REGIOES = {
         capital_eldora: {
-            pagina: 'index.html', titulo: 'Capital de Eldora em 3D', chao: [50, 48], lado: 200,
+            pagina: 'index.html', titulo: 'Capital de Eldora em 3D', lado: 200,
             para3d: (x, y) => { const x3 = linha(x / TILE, X2, X3); return [x3, linha(y / TILE, colunaY(x3), Z3)]; },
             para2d: (x3, z3) => [linha(x3, X3, X2) * TILE, linha(z3, Z3, colunaY(x3)) * TILE],
             letreiros: [[256, 228], [1374, 1823], [1792, 2074], [1921, 1152], [1921, 1189], [371, 1159]],
@@ -31,50 +31,50 @@
             toques: [{ x: 6.2, z: -8, w: 1.6, h: 3.6, r: 3, z1: -6.2, ac: { tipo: 'portal' } }, { x: -46, z: 31.6, w: 2, h: 4, r: 2.8, z1: 32.6, ac: { tipo: 'coliseu' } }, { x: 0, z: 0, w: 1.8, h: 6, r: 4.5, z1: 0, ac: { tipo: 'cristal' } }]
         },
         pradaria_inicial: {
-            pagina: 'pradaria.html', titulo: 'Pradaria Inicial em 3D', chao: [25, 19], lado: 120, ...RETA,
+            pagina: 'pradaria.html', titulo: 'Pradaria Inicial em 3D', lado: 120, ...RETA,
             toques: [{ x: 21.45, z: -20.54, w: 1.6, h: 3.6, r: 3, z1: -18.7, ac: { tipo: 'portal' } }]
         },
         floresta_sombria: {
-            pagina: 'floresta.html', titulo: 'Floresta Sombria em 3D', chao: [30, 56], lado: 120, ...RETA,
+            pagina: 'floresta.html', titulo: 'Floresta Sombria em 3D', lado: 120, ...RETA,
             toques: [{ x: -7.15, z: 33.28, w: 1.6, h: 3.6, r: 3, z1: 35.1, ac: { tipo: 'portal' } }]
         },
         pedreira_granito: {
-            pagina: 'pedreira.html', titulo: 'Pedreira de Granito em 3D', chao: [30, 4], lado: 120, ...RETA,
+            pagina: 'pedreira.html', titulo: 'Pedreira de Granito em 3D', lado: 120, ...RETA,
             toques: [{ x: -16.25, z: -30.03, w: 1.6, h: 3.6, r: 3, z1: -28.2, ac: { tipo: 'portal' } }]
         },
         campos_linho: {
-            pagina: 'linho.html', titulo: 'Campos de Linho em 3D', chao: [57, 29.7], lado: 120, ...RETA,
+            pagina: 'linho.html', titulo: 'Campos de Linho em 3D', lado: 120, ...RETA,
             toques: [{ x: 4.94, z: -14.3, w: 1.6, h: 3.6, r: 3, z1: -12.5, ac: { tipo: 'portal' } }]
         },
         pico_grifo: {
-            pagina: 'pico.html', titulo: 'Pico do Grifo em 3D', chao: [31, 55], lado: 120, ...RETA,
+            pagina: 'pico.html', titulo: 'Pico do Grifo em 3D', lado: 120, ...RETA,
             toques: [{ x: 9.49, z: 35.36, w: 1.6, h: 3.6, r: 3, z1: 37.2, ac: { tipo: 'portal' } }]
         },
         mina_ferro: {
-            pagina: 'mina1.html', titulo: 'Mina de Ferro em 3D', chao: [30, 55], lado: 120, ...RETA,
+            pagina: 'mina1.html', titulo: 'Mina de Ferro em 3D', lado: 120, ...RETA,
             toques: [{ x: 5.98, z: 16.38, w: 1.6, h: 3.6, r: 3, z1: 18.22, ac: { tipo: 'portal' } }]
         },
-        mina_ferro_2: { pagina: 'mina2.html', titulo: 'Mina de Ferro, segundo andar, em 3D', chao: [30, 43], lado: 120, ...RETA, toques: [] },
-        mina_ferro_3: { pagina: 'mina3.html', titulo: 'Mina de Ferro, terceiro andar, em 3D', chao: [30, 43], lado: 120, ...RETA, toques: [] },
-        dungeon_01: { pagina: 'dungeon.html', titulo: 'Catacumbas do Rei Caído em 3D', chao: [8, 7], lado: 120, ...RETA, toques: [], pontos: { guardiao: { p2: [384, 89], x: -23.4, y: 2.6, z: -34.4 } } },
+        mina_ferro_2: { pagina: 'mina2.html', titulo: 'Mina de Ferro, segundo andar, em 3D', lado: 120, ...RETA, toques: [] },
+        mina_ferro_3: { pagina: 'mina3.html', titulo: 'Mina de Ferro, terceiro andar, em 3D', lado: 120, ...RETA, toques: [] },
+        dungeon_01: { pagina: 'dungeon.html', titulo: 'Catacumbas do Rei Caído em 3D', lado: 120, ...RETA, toques: [], pontos: { guardiao: { p2: [384, 89], x: -23.4, y: 2.6, z: -34.4 } } },
         pantano_maldito: {
-            pagina: 'pantano.html', titulo: 'Pântano Maldito em 3D', chao: [30, 55], lado: 120, ...RETA,
+            pagina: 'pantano.html', titulo: 'Pântano Maldito em 3D', lado: 120, ...RETA,
             toques: [{ x: 6.5, z: 33.54, w: 1.6, h: 3.6, r: 3, z1: 35.4, ac: { tipo: 'portal' } }]
         },
         forja_abandonada: {
-            pagina: 'forja.html', titulo: 'Forja Abandonada em 3D', chao: [30, 55], lado: 120, ...RETA,
+            pagina: 'forja.html', titulo: 'Forja Abandonada em 3D', lado: 120, ...RETA,
             toques: [{ x: 6.11, z: 32.63, w: 1.6, h: 3.6, r: 3, z1: 34.5, ac: { tipo: 'portal' } }]
         },
         ruinas_valdhar: {
-            pagina: 'valdhar.html', titulo: 'Ruínas de Valdhar em 3D', chao: [31, 55], lado: 120, ...RETA,
+            pagina: 'valdhar.html', titulo: 'Ruínas de Valdhar em 3D', lado: 120, ...RETA,
             toques: [{ x: 7.28, z: 29.38, w: 1.6, h: 3.6, r: 3, z1: 31.2, ac: { tipo: 'portal' } }]
         },
         picos_gelados: {
-            pagina: 'picos.html', titulo: 'Picos Gelados em 3D', chao: [30, 55], lado: 120, ...RETA,
+            pagina: 'picos.html', titulo: 'Picos Gelados em 3D', lado: 120, ...RETA,
             toques: [{ x: 6.76, z: 29.38, w: 1.6, h: 3.6, r: 3, z1: 31.2, ac: { tipo: 'portal' } }]
         },
         deserto_ancestral: {
-            pagina: 'deserto.html', titulo: 'Deserto Ancestral em 3D', chao: [46, 55], lado: 120, ...RETA,
+            pagina: 'deserto.html', titulo: 'Deserto Ancestral em 3D', lado: 120, ...RETA,
             toques: [{ x: 28.08, z: 29.9, w: 1.6, h: 3.6, r: 3, z1: 31.72, ac: { tipo: 'portal' } }]
         }
     };
@@ -83,61 +83,67 @@
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 14, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 14, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
-    let falhou = false;              // já deu errado nesta visita: fica no mapa 2D
+    const ESPERAS = [1500, 4000];    // ms antes de cada nova tentativa; depois delas, só pelo botão
+    const LENTO = 45000, DESISTE = 150000; // ms: avisa que a internet está lenta; dá a tentativa por perdida
+    let falhas = 0;                  // seguidas; a partir da primeira, abre no modo leve
     let C = null;                    // tudo o que vale enquanto a cidade está aberta
-
-    function quer3d() {
-        if (falhou) return false;
-        const e = localStorage.getItem(ESCOLHA);
-        return e ? e === '1' : !(navigator.deviceMemory && navigator.deviceMemory <= 2);
-    }
 
     // ---------- abrir e fechar ----------
     function preparar(cena) {
-        if (!REGIOES[cena.regiaoAtual] || !quer3d() || C) return;
+        if (!REGIOES[cena.regiaoAtual] || C) return;
+        falhas = 0; cena.events.once('shutdown', () => fechar(C)); cena.events.once('destroy', () => fechar(C));
+        abrir(cena);
+    }
+    function abrir(cena) {
         R = REGIOES[cena.regiaoAtual];
         const quadro = document.createElement('iframe');
         quadro.id = 'capital3d'; quadro.title = R.titulo; quadro.tabIndex = -1; quadro.setAttribute('aria-hidden', 'true');
         quadro.style.cssText = 'position:absolute;inset:0;z-index:-1;width:100%;height:100%;border:0;pointer-events:none;visibility:hidden';
-        const q = localStorage.getItem(QUALIDADE);
+        const q = falhas || navigator.deviceMemory <= 2 ? 'leve' : localStorage.getItem(QUALIDADE);
         quadro.src = '/static/capital3d/' + R.pagina + '?v=' + VERSAO + (q ? '&qualidade=' + q : '');
         const c = C = { cena, quadro, M: null, pronta: false, desistiu: false, figuras: new Map(), telaDe: new Map(), salvos: [], ouvintes: [] };
         el('game-container').prepend(quadro);
-        cena.events.once('shutdown', () => fechar(c));
-        cena.events.once('destroy', () => fechar(c));
-        c.prazo = setTimeout(() => soltarCarregamento(c), 45000);
+        let lento = false; const contar = t => window.atualizarCarregamento?.(92, t + (lento ? ' (internet lenta, aguarde)' : '...'));
+        c.prazo = setTimeout(() => { lento = true; contar('Montando o mapa'); c.prazo = setTimeout(() => falhar(c, 'demorou demais'), DESISTE - LENTO); }, LENTO);
         quadro.onload = () => {
             const j = quadro.contentWindow;
             if (C !== c) return;
-            if (!j || !j.Motor) { desistir(c, 'a cidade 3D não carregou'); return; }
-            j.Motor.passo = t => { if (!c.desistiu) window.atualizarCarregamento?.(92, t + '...'); };
-            j.Motor.pronto.then(() => { if (C === c) { c.M = j.Motor; ativar(c); } }).catch(e => desistir(c, e));
-            j.document.getElementById('tela').addEventListener('webglcontextlost', () => { if (C === c && c.pronta) { falhou = true; reabrir(cena); } });
+            if (!j || !j.Motor) { falhar(c, 'a página não carregou'); return; }
+            j.Motor.passo = contar;
+            j.Motor.pronto.then(() => { if (C === c && !c.caiu) { c.M = j.Motor; ativar(c); } }).catch(e => falhar(c, e));
+            j.document.getElementById('tela').addEventListener('webglcontextlost', () => falhar(c, 'a placa de vídeo derrubou o mapa'));
         };
-        quadro.onerror = () => desistir(c, 'sem conexão');
     }
-    function soltarCarregamento(c) { c.desistiu = true; c.cena.tentarFinalizarCarregamentoMapa?.(); }
-    function desistir(c, motivo) {
-        if (C !== c) return;
-        console.warn('[Mapa 3D] usando o mapa 2D:', motivo);
-        falhou = true; fechar(c); sairDaParede(c.cena); c.cena.tentarFinalizarCarregamentoMapa?.();
+    // o mapa 2D nunca aparece: tenta de novo sozinho e, se não der, espera o toque no botão
+    function falhar(c, motivo) {
+        if (C !== c || c.caiu) return;
+        console.warn('[Mapa 3D] falhou:', motivo);
+        if (c.pronta && performance.now() - c.desde > 60000) falhas = 0;
+        const aberto = c.cena.carregamentoMapaFinalizado; // a tela de carregamento já saiu: quem cobre o mapa é o aviso
+        fechar(c); C = c; c.caiu = true; c.pronta = false; // segue valendo como região aberta até a próxima tentativa
+        if (c.cena.player?.body) c.cena.player.body.enable = false; // ninguém anda sem ver o mapa
+        const espera = ESPERAS[falhas++], denovo = () => { if (C !== c) return; fechar(c); abrir(c.cena); if (aberto || !espera) avisar('Recuperando o mapa...'); };
+        if (espera) {
+            if (aberto) avisar('Recuperando o mapa...'); else window.atualizarCarregamento?.(92, 'Tentando carregar o mapa de novo...');
+            c.prazo = setTimeout(() => { if (!document.hidden) denovo(); else ouvir(c, document, 'visibilitychange', () => { if (!document.hidden) denovo(); }); }, espera);
+        } else { avisar('Não deu para carregar o mapa. Confira a internet e feche outros aplicativos.', () => { falhas = 1; denovo(); }); c.desistiu = true; c.cena.tentarFinalizarCarregamentoMapa?.(); }
+    }
+    function avisar(texto, tentar) { // cobre só o mapa: menus, conversa e combate continuam por cima
+        estilo(); el('c3d-aviso')?.remove();
+        const a = document.createElement('div'), p = document.createElement('p'); a.id = 'c3d-aviso'; a.setAttribute('role', 'status'); p.textContent = texto; a.append(p);
+        if (tentar) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Tentar de novo'; b.onclick = tentar; a.append(b); }
+        el('game-container').append(a);
     }
     function fechar(c) {
-        if (C !== c) return;
+        if (!c || C !== c) return;
         C = null; clearTimeout(c.prazo);
-        c.ouvintes.forEach(f => f()); c.quadro.remove();
-        el('c3d-acao')?.remove(); el('c3d-fala')?.remove();
+        c.ouvintes.forEach(f => f()); c.ouvintes.length = 0; c.quadro.remove();
+        el('c3d-acao')?.remove(); el('c3d-fala')?.remove(); el('c3d-aviso')?.remove();
     }
-    // quem salvou a posição andando na cidade 3D pode cair dentro de uma casa do mapa 2D
-    function sairDaParede(cena) {
-        if (localStorage.getItem('eldora_andou3d') !== '1' || !cena.player) return;
-        localStorage.removeItem('eldora_andou3d'); cena.player.setPosition(R.chao[0] * TILE, R.chao[1] * TILE);
-    }
-    const reabrir = cena => cena.executarTransicaoMapa(cena.regiaoAtual, ...REGIOES[cena.regiaoAtual].chao);
 
     const segurar = cena => !!C && C.cena === cena && !C.pronta && !C.desistiu;
     const ativa = () => !!C && C.pronta;
@@ -149,7 +155,7 @@
 
     function ativar(c) {
         const { cena, M } = c, cam = cena.cameras.main;
-        c.pronta = true; localStorage.setItem('eldora_andou3d', '1');
+        c.pronta = true; c.desde = performance.now(); clearTimeout(c.prazo); el('c3d-aviso')?.remove();
         for (const o of cena.children.list) if (/Tilemap/.test(o.type) || (o.type === 'Image' && /^tiles_/.test(o.texture.key))) o.setVisible(false); // o chão 2D, em blocos ou em imagem inteira
         // com a câmera do Phaser parada em 0,0, posição no mundo e posição na tela são a mesma coisa
         cam.stopFollow(); cam.removeBounds(); cam.setScroll(0, 0); cam.transparent = true;
@@ -433,17 +439,20 @@
     function espelharEstatua(c) { const o = c.cena.interativo?.objetosInterativos.find(q => q.eEstatuaPedroca); c.M.estatua.alvo = o && (o.estatuaTransformada || o.transicaoEstatua) ? 1 : 0; }
 
     // ---------- botão de ação e conversa ----------
-    const CSS = `#c3d-acao,#c3d-fala button{font:700 16px/1.2 Cinzel,Georgia,serif;border:0;border-radius:8px;min-height:48px;padding:10px 18px;cursor:pointer;color:#23150a;background:linear-gradient(#f3d38a,#d9a94a);box-shadow:0 2px 0 #7a5520,0 6px 18px rgba(0,0,0,.45);touch-action:manipulation}
+    const CSS = `#c3d-acao,#c3d-fala button,#c3d-aviso button{font:700 16px/1.2 Cinzel,Georgia,serif;border:0;border-radius:8px;min-height:48px;padding:10px 18px;cursor:pointer;color:#23150a;background:linear-gradient(#f3d38a,#d9a94a);box-shadow:0 2px 0 #7a5520,0 6px 18px rgba(0,0,0,.45);touch-action:manipulation}
 #c3d-acao{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translateX(-50%);z-index:40;max-width:calc(100vw - 32px)}
 @media (max-width:700px),(max-height:500px){#c3d-acao{left:auto;right:16px;transform:none;max-width:calc(100vw - 216px)}} /* o analógico fica à esquerda */
-#c3d-acao:focus-visible,#c3d-fala button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#c3d-acao:focus-visible,#c3d-fala button:focus-visible,#c3d-aviso button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #c3d-fala{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);z-index:60;box-sizing:border-box;width:min(640px,calc(100vw - 24px));display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:end;padding:16px 18px;border-radius:12px;background:rgba(24,19,17,.96);color:#f7eedb;box-shadow:inset 0 0 0 2px #b98a3c,0 12px 34px rgba(0,0,0,.55)}
+#c3d-aviso{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;background:#101827;color:#f7eedb}
+#c3d-aviso p{margin:0;max-width:30ch;font:600 18px/1.45 system-ui,sans-serif}
 #c3d-fala[hidden],#c3d-acao[hidden]{display:none}
 #c3d-fala img{width:clamp(84px,22vw,136px);height:clamp(84px,22vw,136px);object-fit:contain;object-position:bottom;margin:-44px 0 -16px -4px}
 #c3d-fala h2{margin:0;font:700 20px/1.2 Cinzel,Georgia,serif;color:#f3d38a}#c3d-fala p{margin:6px 0 12px;font:500 16px/1.45 system-ui,sans-serif}
 #c3d-fala .c3d-op{display:flex;flex-wrap:wrap;gap:8px}#c3d-fala .c3d-op button:last-child{color:#f7eedb;background:#4b382c;box-shadow:none}`;
+    function estilo() { if (!el('c3d-estilo')) { const s = document.createElement('style'); s.id = 'c3d-estilo'; s.textContent = CSS; document.head.append(s); } }
     function criarBotoes(c) {
-        if (!el('c3d-estilo')) { const s = document.createElement('style'); s.id = 'c3d-estilo'; s.textContent = CSS; document.head.append(s); }
+        estilo();
         const b = document.createElement('button'); b.id = 'c3d-acao'; b.type = 'button'; b.hidden = true; b.onclick = () => { const a = c.M.acao(); if (a) { b.blur(); agir(c, a); } };
         const f = document.createElement('section'); f.id = 'c3d-fala'; f.hidden = true; f.setAttribute('aria-live', 'polite'); f.innerHTML = '<img alt=""><div><h2></h2><p></p><div class="c3d-op"></div></div>';
         el('aba-reino').append(b, f);
@@ -464,9 +473,8 @@
         paraTela(x, y) { if (!ativa()) return null; const p = C.cena.player, eu = Math.hypot(x - p.x, y - p.y) < 30, [a, b] = eu ? [C.M.heroi.x, C.M.heroi.z] : para3d(x, y), t = C.M.paraTela(a, 1, b); return { x: t.x, y: t.y }; },
         // direção na tela (radianos) de um ponto do mapa 2D para outro, com a câmera girada
         angulo(x1, y1, x2, y2) { const a = para3d(x1, y1), b = para3d(x2, y2), dx = b[0] - a[0], dz = b[1] - a[1], g = C.M.giro(); return Math.atan2(dx * Math.sin(g) + dz * Math.cos(g), dx * Math.cos(g) - dz * Math.sin(g)); },
-        escolher(sim) { localStorage.setItem(ESCOLHA, sim ? '1' : '0'); falhou = false; const cena = window.jogoEldora?.scene?.getScene('MapaScene'); if (REGIOES[cena?.regiaoAtual] && !cena.isDead) reabrir(cena); },
         qualidade(leve) { localStorage.setItem(QUALIDADE, leve ? 'leve' : 'alta'); if (ativa()) C.M.qualidade(leve); },
-        estado: () => ({ quer: quer3d(), leve: ativa() ? C.M.leve() : localStorage.getItem(QUALIDADE) !== 'alta' }),
+        estado: () => ({ leve: ativa() ? C.M.leve() : localStorage.getItem(QUALIDADE) !== 'alta' }),
         // paredes do mapa 3D aberto, para o servidor conferir os passos (docs/capital-3d.md)
         colisoes: () => C.M.colisoes(para3d, R.lado),
         teste: () => C && Object.assign(C, { para2d, ritmo })
