@@ -14,7 +14,7 @@
         pico_grifo: 'Pico do Grifo', mina_ferro: 'Mina de Ferro', mina_ferro_2: 'Mina de Ferro: Galerias Fundas',
         mina_ferro_3: 'Mina de Ferro: Coração da Mina', forja_abandonada: 'Forja Abandonada',
         pantano_maldito: 'Pântano Maldito', picos_gelados: 'Picos Gelados', deserto_ancestral: 'Deserto Ancestral',
-        dungeon_01: 'Catacumbas'
+        dungeon_01: 'Catacumbas', ruinas_valdhar: 'Ruínas de Valdhar'
     };
 
     // Tipo de clima por região. Ausente = poeirinha dourada bem discreta.
@@ -32,6 +32,7 @@
         picos_gelados: ['neve'],
         pico_grifo: ['neve'],
         dungeon_01: ['vagalumes'],
+        ruinas_valdhar: ['poeira'],
         capital_eldora: ['brilho']
     };
 

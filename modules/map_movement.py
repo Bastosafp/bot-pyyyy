@@ -28,7 +28,8 @@ CITY_3D_DIR = REGIONS_DIR.parent / "capital3d"
 SUFFIX_3D = "_3d"
 FILES_3D = {"capital_eldora": "colisoes.json", "pradaria_inicial": "colisoes_pradaria.json", "floresta_sombria": "colisoes_floresta.json", "pedreira_granito": "colisoes_pedreira.json", "campos_linho": "colisoes_linho.json", "pico_grifo": "colisoes_pico.json",
             "mina_ferro": "colisoes_mina1.json", "mina_ferro_2": "colisoes_mina2.json", "mina_ferro_3": "colisoes_mina3.json",
-            "dungeon_01": "colisoes_dungeon.json", "pantano_maldito": "colisoes_pantano.json", "forja_abandonada": "colisoes_forja.json"}
+            "dungeon_01": "colisoes_dungeon.json", "pantano_maldito": "colisoes_pantano.json", "forja_abandonada": "colisoes_forja.json",
+            "ruinas_valdhar": "colisoes_valdhar.json"}
 
 
 def _finite(value, fallback=0.0):

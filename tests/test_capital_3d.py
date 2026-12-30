@@ -7,7 +7,7 @@ from unittest.mock import patch
 from modules import map_movement
 
 ABERTA, FECHADA = "0", "1"
-REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho", "pico_grifo", "mina_ferro", "mina_ferro_2", "mina_ferro_3", "dungeon_01", "pantano_maldito", "forja_abandonada")
+REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho", "pico_grifo", "mina_ferro", "mina_ferro_2", "mina_ferro_3", "dungeon_01", "pantano_maldito", "forja_abandonada", "ruinas_valdhar")
 
 
 class Mapas3DTests(unittest.TestCase):
@@ -54,7 +54,7 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertTrue(map_movement._collides(regiao + "_3d", *self.centro(FECHADA, regiao)))
 
     def test_limite_de_velocidade_continua(self):
-        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088), ("pico_grifo", 992, 1408), ("mina_ferro", 960, 1408), ("mina_ferro_2", 960, 1088), ("mina_ferro_3", 960, 1088), ("dungeon_01", 256, 260), ("pantano_maldito", 960, 1072), ("forja_abandonada", 960, 1200)):
+        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088), ("pico_grifo", 992, 1408), ("mina_ferro", 960, 1408), ("mina_ferro_2", 960, 1088), ("mina_ferro_3", 960, 1088), ("dungeon_01", 256, 260), ("pantano_maldito", 960, 1072), ("forja_abandonada", 960, 1200), ("ruinas_valdhar", 992, 1232)):
             with self.subTest(regiao):
                 _, novo_y, corrigido = map_movement.authorize_move(self.estado(x, y, regiao), x, y + 1000, now=1.0)
                 self.assertTrue(corrigido)
@@ -103,7 +103,7 @@ class Mapas3DTests(unittest.TestCase):
         self.assertEqual(map_movement.safe_position("dungeon_01_3d", 256, 224)[:2], (256, 224))
 
     def test_regioes_vizinhas_levam_uma_a_outra(self):
-        for origem, destino in (("floresta_sombria", "pantano_maldito"), ("pantano_maldito", "floresta_sombria"), ("mina_ferro_3", "forja_abandonada"), ("forja_abandonada", "mina_ferro_3")):
+        for origem, destino in (("floresta_sombria", "pantano_maldito"), ("pantano_maldito", "floresta_sombria"), ("mina_ferro_3", "forja_abandonada"), ("forja_abandonada", "mina_ferro_3"), ("pico_grifo", "ruinas_valdhar"), ("ruinas_valdhar", "pico_grifo")):
             with self.subTest(origem):
                 mapas = [json.loads((map_movement.REGIONS_DIR / f"{r}.tmj").read_text(encoding="utf-8")) for r in (origem, destino)]
                 zonas, volta = [next(c for c in mapa["layers"] if c["name"] == "Transicoes")["objects"] for mapa in mapas]
@@ -113,8 +113,8 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertFalse(map_movement._collides(destino, x, y))
                 self.assertFalse(any(z["x"] <= x <= z["x"] + z["width"] and z["y"] <= y <= z["y"] + z["height"] for z in volta))
 
-    def test_o_mapa_2d_do_pantano_e_da_forja_tem_as_mesmas_paredes_do_3d(self):
-        for regiao in ("pantano_maldito", "forja_abandonada"):
+    def test_o_mapa_2d_que_nasce_no_3d_tem_as_mesmas_paredes(self):
+        for regiao in ("pantano_maldito", "forja_abandonada", "ruinas_valdhar"):
             with self.subTest(regiao):
                 cell, rows = map_movement._grid_3d(regiao)
                 mapa = json.loads((map_movement.REGIONS_DIR / f"{regiao}.tmj").read_text(encoding="utf-8"))
@@ -179,7 +179,7 @@ class Mapas3DTests(unittest.TestCase):
             ("pico_grifo", 960, 1760): {
                 "linho": (896, 1856, 128, 64), "mina e ninho": (960, 64, 128, 64), "portal": (1140, 1850, 110, 60),
                 "planalto": (900, 740, 100, 60), "mirante do leste": (1420, 1000, 60, 50), "terreiro do oeste": (500, 960, 60, 50),
-                "margem do rio": (1700, 1390, 60, 60), "bosque do sudoeste": (310, 1780, 60, 50)},
+                "margem do rio": (1700, 1390, 60, 60), "estrada de valdhar": (1850, 1523, 60, 64), "bosque do sudoeste": (310, 1780, 60, 50)},
             ("mina_ferro", 960, 1760): {
                 "pico": (864, 1856, 224, 64), "andar 2": (896, 96, 192, 48), "portal": (1050, 1385, 110, 50),
                 "ponte de corda": (944, 760, 80, 60), "galeria desabada": (260, 380, 60, 50), "cratera": (1520, 560, 60, 50),
@@ -198,6 +198,9 @@ class Mapas3DTests(unittest.TestCase):
             ("forja_abandonada", 960, 1760): {
                 "mina": (896, 1850, 128, 38), "portal": (1058, 1770, 104, 60), "bigorna": (930, 1110, 60, 40), "cofre": (930, 440, 60, 40),
                 "fornalhas": (300, 900, 60, 60), "canil": (1600, 900, 60, 60), "golens": (380, 1540, 60, 60), "autômatos": (1540, 1540, 60, 60), "caminho do pântano": (190, 320, 60, 40)},
+            ("ruinas_valdhar", 992, 1760): {
+                "pico": (928, 1868, 128, 44), "portal": (1087, 1690, 104, 60), "pátio dos guardas": (1550, 1540, 60, 60), "bairro": (880, 1240, 60, 60),
+                "fonte": (960, 1010, 60, 40), "jardins": (1560, 1000, 60, 60), "trono": (1080, 240, 50, 40), "cais": (460, 300, 60, 60), "píer do navio": (180, 1260, 60, 60), "píer do farol": (200, 800, 60, 60)},
         }
         for (regiao, x, y), zonas in casos.items():
             vistas = self.alcancadas(regiao, x, y)

@@ -1,4 +1,4 @@
-"""Escreve o .tmj das regiões em que o 3D é o original (Pântano e Forja), a partir das paredes do 3D.
+"""Escreve o .tmj das regiões em que o 3D é o original (Pântano, Forja e Valdhar), a partir das paredes do 3D.
 
 Mudou a região? Gere de novo o colisoes_*.json dela (docs/capital-3d.md) e rode este script.
 Uso: python tools/gerar_mapa_3d.py
@@ -17,6 +17,10 @@ REGIOES = {
     "forja_abandonada": {
         "tabela": "colisoes_forja.json", "portal": ("Portal da Forja", 1058, 1749),
         "saidas": [("Volta à Mina de Ferro", 896, 1850, 128, 38, "mina_ferro_3", 30, 8)],
+    },
+    "ruinas_valdhar": {
+        "tabela": "colisoes_valdhar.json", "portal": ("Portal de Valdhar", 1087, 1667),
+        "saidas": [("Volta ao Pico do Grifo", 928, 1868, 128, 44, "pico_grifo", 55, 49)],
     },
 }
 

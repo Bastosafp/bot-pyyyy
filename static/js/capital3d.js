@@ -1,4 +1,4 @@
-// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito, Campos de Linho, Pico do Grifo, os três andares da Mina de Ferro, as Catacumbas, o Pântano Maldito e a Forja Abandonada). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
+// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito, Campos de Linho, Pico do Grifo, os três andares da Mina de Ferro, as Catacumbas, o Pântano Maldito, a Forja Abandonada e as Ruínas de Valdhar). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
 // pixels do mapa 2D); aqui a posição é convertida para o mundo 3D, que cuida da imagem, da câmera e de por onde se anda.
 // A cidade roda num iframe atrás do Phaser, para não misturar nomes, teclas e estilos com os do jogo.
 (function () {
@@ -64,6 +64,10 @@
         forja_abandonada: {
             pagina: 'forja.html', titulo: 'Forja Abandonada em 3D', chao: [30, 55], lado: 120, ...RETA,
             toques: [{ x: 6.11, z: 32.63, w: 1.6, h: 3.6, r: 3, z1: 34.5, ac: { tipo: 'portal' } }]
+        },
+        ruinas_valdhar: {
+            pagina: 'valdhar.html', titulo: 'Ruínas de Valdhar em 3D', chao: [31, 55], lado: 120, ...RETA,
+            toques: [{ x: 7.28, z: 29.38, w: 1.6, h: 3.6, r: 3, z1: 31.2, ac: { tipo: 'portal' } }]
         }
     };
     let R = REGIOES.capital_eldora; // região aberta; só há uma por vez
@@ -71,7 +75,7 @@
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 10, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 11, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);

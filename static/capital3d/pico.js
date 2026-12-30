@@ -2,7 +2,7 @@
 // nos lugares de static/regions/pico_grifo.tmj (números em pico_dados.js).
 (function () {
   'use strict';
-  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, por, folhagem, suave, ruido, MAT } = O, { criarPinturas, pinheiro, noChao, flor, galho } = window.Natureza;
+  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, por, folhagem, suave, ruido, MAT } = O, { criarPinturas, pinheiro, noChao, flor, galho, placa } = window.Natureza;
   const D = window.PICO, R = window.criarRochedo(D), { casa, dentroMapa, marca, mato, alto, piso, COLUNA } = R, CASA = .65, m = b => (b - 30) * 1.3, S = Math.sin, K = Math.cos;
   const NEVE = 13;
 
@@ -10,7 +10,7 @@
   const bordas = piso.image.data; for (let i = 0; i < 120; i++) for (const k of [i, 119 * 120 + i, i * 120, i * 120 + 119]) if (k < 119 * 120 || i < 58 || i > 66) { bordas[k * 4] = 40; bordas[k * 4 + 2] = 255; }
 
   const G = window.criarTerreno({
-    estradas: [[1.3, [[31.2, 58], [31.2, 92]]]], terreiros: [], morros: [], planos: [], serra: [17, 10], malha: 192, neve: NEVE, piso,
+    estradas: [[1.3, [[31.2, 58], [31.2, 92]]], [1.2, [[57, 48.4], [60, 48.3], [68, 47], [92, 45]]]], terreiros: [], morros: [], planos: [], serra: [17, 10], malha: 192, neve: NEVE, piso,
     grama: [.95, 1.2, .62], terra: [1, .95, .86], semMato: (x, z) => dentroMapa(x, z) && ((marca(x, z) & 5) || mato(x, z) < .5 || alto(x, z) > NEVE - 1.5),
     // fora do mapa a serra continua ao norte e dos lados; ao sul é vale, para não tapar a câmera
     nivel(x, z, fora, serra, estrada) { const f = Math.max(Math.abs(x), -z) - 39, h = alto(x, z) + .14 * (ruido((x + 80) / 160, (z + 80) / 160, 40, 40, 4) - .5); const crista = Math.abs(ruido((x + 80) / 160, (z + 80) / 160, 14, 14, 9) - .5) * 26 + Math.abs(ruido((x + 80) / 160, (z + 80) / 160, 34, 34, 10) - .5) * 9; return f > 0 ? h + (suave(0, 20, f) * serra + suave(1, 9, f) * crista) * (1 - .6 * suave(52, 34, Math.abs(x)) * suave(-34, -40, z)) * suave(34, 6, z) * suave(1.5, 12, estrada) : h; }
@@ -63,15 +63,24 @@
     C.REDONDOS.push([...NINHO, 1.15]);
   }
 
+  // ---------- estrada antiga para Valdhar: calçamento gasto e postes com as argolas de ferro do clã de Thorek ----------
+  function estradaAntiga() {
+    for (let i = 0; i < 46; i++) { const x = m(rnd(54.2, 60.5)), z = m(48.4) + rnd(-1.05, 1.05); noChao(x, z, () => por('ponte', new T.CylinderGeometry(rnd(.2, .36), .38, .16, 7), TR(x, .02, z, rnd(0, 6), rnd(-.06, .06)), CINZAS[i % 4])); }
+    for (const [x, z] of [[55.9, 47.5], [58.3, 47.5]]) { const X = m(x), Z = m(z); noChao(X, Z, () => {
+      O.caixa('pedra', X, .9, Z, .6, 2.2, .6, 0x8b90a0, { ao: .6 }); O.caixa('pedra', X, 2.08, Z, .8, .2, .8, 0xa9adba); por('metal', new T.TorusGeometry(.24, .055, 7, 18), TR(X, 1.15, Z + .36), 0x4a4e58); O.bola('metal', X, 1.42, Z + .34, .09, 0x4a4e58);
+      O.caixa('metal', X, 1.78, Z + .31, .3, .13, .04, 0xc9a24e); O.caixa('metal', X, 1.64, Z + .31, .06, .2, .04, 0xc9a24e); // marca do clã: um martelo
+    }); C.REDONDOS.push([X, Z, .45]); }
+  }
+
   C.construir = () => {
     criarPinturas(); R.pintura(); MAT.ouro = O.ajustar(new T.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .15, emissive: new T.Color(0xffb52e).convertSRGBToLinear(), emissiveIntensity: .28 }));
     G.calcular(); for (let i = 0; i < D.caixas.length; i += 4) { const [x, z, a, b] = D.caixas.slice(i, i + 4); C.SOLIDOS.push([-39 + x * CASA, -39 + z * CASA, -39 + (x + a) * CASA, -39 + (z + b) * CASA]); }
-    R.basalto({ cinzas: CINZAS, neve: NEVE - 1 }); pedras(); penhascos(); mata(); ninho(); noChao(m(37.3), m(57.2), () => window.Marcos.portal(m(37.3), m(57.2))); C.PORTAL.y = alto(m(37.3), m(57.2));
+    R.basalto({ cinzas: CINZAS, neve: NEVE - 1 }); pedras(); penhascos(); mata(); ninho(); estradaAntiga(); noChao(m(37.3), m(57.2), () => window.Marcos.portal(m(37.3), m(57.2))); C.PORTAL.y = alto(m(37.3), m(57.2));
   };
   window.Marcos.construir = () => {}; window.Marcos.LUGARES = []; window.Marcos.mover = null; window.Salas = {};
   window.Mundo = {
     horas: { dia: { exp: .84, fs: 2.35 }, tarde: { exp: .88 } }, limites: [m(.8), m(1), m(59.2), m(59.4)], inicio: [m(31.2), m(55)], passo: 5.4, casa: .65, tufos: 5600, capim: [0x7fb84a, 0x93c258, 0x6aa540, 0xa8c860], campo: [-42, -20, 42, 43], aves: null, avesAlto: 14, chao: g => G.criarChao(g),
-    montar(cidade, brilho) { for (const [x, y, z, l] of R.rios(cidade, D.agua)) { const b = brilho(0xdff2ff, l * 2.6); b.position.set(x, y + .5, z); b.material.opacity = .3; cidade.add(b); } const o = brilho(0xffc34a, 3.2); o.position.set(NINHO[0], alto(...NINHO) + 1, NINHO[1] + .4); o.material.opacity = .3; cidade.add(o); },
+    montar(cidade, brilho) { placa(cidade, m(54.4), m(46.9), 'Ruínas de Valdhar'); for (const [x, y, z, l] of R.rios(cidade, D.agua)) { const b = brilho(0xdff2ff, l * 2.6); b.position.set(x, y + .5, z); b.material.opacity = .3; cidade.add(b); } const o = brilho(0xffc34a, 3.2); o.position.set(NINHO[0], alto(...NINHO) + 1, NINHO[1] + .4); o.material.opacity = .3; cidade.add(o); },
     flores: (x, z, i) => { for (let j = 0; j < 3; j++) flor(x + rnd(-.5, .5), z + rnd(-.5, .5), [0xfafafa, 0x9ab4f0, 0xf6d86a][Math.floor(i) % 3]); },
     gente: [], nomes: {}
   };

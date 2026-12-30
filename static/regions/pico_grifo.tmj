@@ -1109,6 +1109,34 @@
                  "width":128,
                  "x":960,
                  "y":64
+                },
+                {
+                 "height":64,
+                 "id":57,
+                 "name":"Estrada antiga para Valdhar",
+                 "opacity":1,
+                 "properties":[
+                        {
+                         "name":"destino",
+                         "type":"string",
+                         "value":"ruinas_valdhar"
+                        },
+                        {
+                         "name":"nasce_x",
+                         "type":"int",
+                         "value":31
+                        },
+                        {
+                         "name":"nasce_y",
+                         "type":"int",
+                         "value":55
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":60,
+                 "x":1850,
+                 "y":1523
                 }],
 
          "opacity":1,
@@ -1118,7 +1146,7 @@
          "y":0
         }],
  "nextlayerid":9,
- "nextobjectid":57,
+ "nextobjectid":58,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.12.2",

@@ -99,6 +99,14 @@ class PortalManager {
                 descricao: 'Rios de lava e ferreiros que nunca pararam',
                 niveis: [55, 65],
                 imagem: '/static/images/portal/forja_abandonada.jpg'
+            },
+
+            ruinas_valdhar: {
+                nome: 'Ruínas de Valdhar',
+                icone: '👑',
+                descricao: 'A capital do Rei Eskel, parada na noite da traição',
+                niveis: [65, 75],
+                imagem: '/static/images/portal/ruinas_valdhar.jpg'
             }
 
         };
