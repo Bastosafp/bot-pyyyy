@@ -55,6 +55,14 @@
     por(mat, malha(p, no, u, null, ix), null, cor);
   }
 
+  // tábua com o nome do lugar, presa em dois paus; o texto fica numa malha própria. Chamar em Mundo.montar.
+  function placa(grupo, x, z, texto, giro = 0) {
+    const q = document.createElement('canvas'); q.width = 512; q.height = 128; const g = q.getContext('2d'); g.fillStyle = '#4a3524'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#32231a'; g.lineWidth = 4; for (const y of [42, 86]) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y + 3); g.stroke(); }
+    let t = 62; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e6d5a4'; do g.font = `bold ${--t}px Georgia, serif`; while (g.measureText(texto).width > 470); g.fillText(texto, 256, 66);
+    const tx = new T.CanvasTexture(q); tx.encoding = T.sRGBEncoding; tx.anisotropy = 4; const y = altura(x, z), o = new T.Mesh(new T.PlaneGeometry(2.6, .65), new T.MeshLambertMaterial({ map: tx, emissive: 0x2a2a2a, emissiveMap: tx })); o.position.set(x + Math.sin(giro) * .09, y + 1.5, z + Math.cos(giro) * .09); o.rotation.y = giro; grupo.add(o);
+    dentro(TR(x, y, z, giro), () => { for (const s of [1, -1]) cilindro('madeira', s * 1.05, .85, -.06, .08, .1, 2, 0x4a3726, 7, { rz: s * .04 }); caixa('madeira', 0, 1.5, 0, 2.75, .78, .1, 0x5b4330); }); C.REDONDOS.push([x + Math.cos(giro) * 1.05, z - Math.sin(giro) * 1.05, .2], [x - Math.cos(giro) * 1.05, z + Math.sin(giro) * 1.05, .2]);
+  }
+
   function criarPas(eixo, escala = 1) { // pás de moinho: malha à parte, para girar
     for (let i = 0; i < 4; i++) dentro(TR(0, 0, 0, 0, 0, i * Math.PI / 2 + .6), () => {
       caixa('madeira', 0, 2.5, 0, .2, 5, .18, 0x7a4c2a); caixa('pano', .52, 3.1, -.03, .82, 3.3, .03, 0xf1e4c8);
@@ -64,5 +72,5 @@
     const pas = new T.Group(); O.fechar(pas); pas.position.copy(eixo); pas.scale.setScalar(escala); pas.children.forEach(o => { o.castShadow = false; }); return pas; // giram sempre: sombra parada no chão ficaria errada
   }
 
-  window.Natureza = { galho, criarPas, criarPinturas, noChao, pinheiro, arvore, arredar, flor, cogumelo };
+  window.Natureza = { galho, criarPas, criarPinturas, noChao, pinheiro, arvore, arredar, flor, cogumelo, placa };
 })();

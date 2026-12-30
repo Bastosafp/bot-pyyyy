@@ -1,4 +1,4 @@
-// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito, Campos de Linho, Pico do Grifo, os três andares da Mina de Ferro e as Catacumbas). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
+// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito, Campos de Linho, Pico do Grifo, os três andares da Mina de Ferro, as Catacumbas e o Pântano Maldito). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
 // pixels do mapa 2D); aqui a posição é convertida para o mundo 3D, que cuida da imagem, da câmera e de por onde se anda.
 // A cidade roda num iframe atrás do Phaser, para não misturar nomes, teclas e estilos com os do jogo.
 (function () {
@@ -56,14 +56,18 @@
         },
         mina_ferro_2: { pagina: 'mina2.html', titulo: 'Mina de Ferro, segundo andar, em 3D', chao: [30, 43], lado: 120, ...RETA, toques: [] },
         mina_ferro_3: { pagina: 'mina3.html', titulo: 'Mina de Ferro, terceiro andar, em 3D', chao: [30, 43], lado: 120, ...RETA, toques: [] },
-        dungeon_01: { pagina: 'dungeon.html', titulo: 'Catacumbas do Rei Caído em 3D', chao: [8, 7], lado: 120, ...RETA, toques: [], pontos: { guardiao: { p2: [384, 89], x: -23.4, y: 2.6, z: -34.4 } } }
+        dungeon_01: { pagina: 'dungeon.html', titulo: 'Catacumbas do Rei Caído em 3D', chao: [8, 7], lado: 120, ...RETA, toques: [], pontos: { guardiao: { p2: [384, 89], x: -23.4, y: 2.6, z: -34.4 } } },
+        pantano_maldito: {
+            pagina: 'pantano.html', titulo: 'Pântano Maldito em 3D', chao: [30, 55], lado: 120, ...RETA,
+            toques: [{ x: 6.5, z: 33.54, w: 1.6, h: 3.6, r: 3, z1: 35.4, ac: { tipo: 'portal' } }]
+        }
     };
     let R = REGIOES.capital_eldora; // região aberta; só há uma por vez
     const para3d = (x, y) => R.para3d(x, y), para2d = (x, z) => R.para2d(x, z);
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 8, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 9, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);

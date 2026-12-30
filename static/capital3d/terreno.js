@@ -2,7 +2,7 @@
 // Cada região passa os seus traçados em blocos do Tiled; 1 bloco de 32 px = 1,3 m e o meio do mapa fica em 0,0.
 // d: { estradas: [[meia largura em metros, pontos]], terreiros: [[x, z em metros, a, b]], morros: [[x, z, raio, altura]], planos: [[x, z, a, b]],
 //      serra: [alto, quinas], monte(x, z), rio: [[x, z, largura]], lago: [pontos], ponte: { x0, x1, z, l }, corre: [z do lago, z do rio], beira: [x0, x1, z0, z1], aguaDe: x em metros onde a água começa (8),
-//      peixes: { x, z, a, b, regias }, grama: [r, g, b], terra: [r, g, b], folhas: 0 a 1,
+//      peixes: { x, z, a, b, regias }, grama: [r, g, b], terra: [r, g, b], orla: [r, g, b] do mato ralo em volta da terra, folhas: 0 a 1,
 //      nivel(x, z, fora, serra): altura própria da região, malha: divisões do chão, piso: textura de granito, ocre e mato, neve: altura da neve, semMato(x, z) }
 window.criarTerreno = function (d) {
   'use strict';
@@ -107,7 +107,7 @@ window.criarTerreno = function (d) {
         vec3 g1=mapTexelToLinear(texture2D(map,vUv*.21)).rgb; vec4 tc=texture2D(tTer,vUv*.27); vec3 te=mapTexelToLinear(tc).rgb;
         vec3 mk=texture2D(tMas,vUv/${LADO.toFixed(1)}+.5).rgb; float onda=mk.b*.5, borda=g1.g*3.2-.42;
         misto=smoothstep(.4,.62,mk.r+borda*.34);${d.piso ? ` vec3 ps=texture2D(tPiso,(vUv+${(39 + .325).toFixed(3)})/78.65).rgb; misto=1.-smoothstep(.38,.6,ps.b+borda*.3); vec3 lj=mapTexelToLinear(texture2D(tLaje,vUv*.12)).rgb; te=mix(te,lj*vec3(.6,.575,.55),smoothstep(.36,.62,ps.r+borda*.3)); te=mix(te,vec3(.62,.27,.035)*(.35+tc.g*1.1),smoothstep(.2,.55,ps.g+borda*.4)*.8);` : ''}
-        vec3 gm=g1*${vec(d.grama || [1.02, 1.3, .72])}*(.72+onda*3.6);${d.folhas ? ` gm=mix(gm,vec3(.2,.105,.04)*(.3+g1.g*5.),smoothstep(.045,.13,onda+borda*.05)*${d.folhas.toFixed(2)});` : ''} gm=mix(gm,vec3(.23,.17,.06)*(.5+g1.g*4.),smoothstep(.12,.5,mk.r+borda*.2)*.55);
+        vec3 gm=g1*${vec(d.grama || [1.02, 1.3, .72])}*(.72+onda*3.6);${d.folhas ? ` gm=mix(gm,vec3(.2,.105,.04)*(.3+g1.g*5.),smoothstep(.045,.13,onda+borda*.05)*${d.folhas.toFixed(2)});` : ''} gm=mix(gm,${vec(d.orla || [.23, .17, .06])}*(.5+g1.g*4.),smoothstep(.12,.5,mk.r+borda*.2)*.55);
         float duro=smoothstep(.3,.62,vColor.r+borda*.3); vec2 pe=vec2((vUv.x+vUv.y)*.7,vColor.b*30.); float veio=texture2D(map,pe*vec2(.035,.11)).g, fina=texture2D(map,pe*vec2(.16,.3)).g; vec3 ro=mix(vec3(.065,.06,.06),vec3(.2,.17,.14),smoothstep(.24,.36,veio+.12*sin(vColor.b*42.+vUv.x*.35)))*(.2+fina*2.6)*(.7+onda*1.2); gm=mix(gm,ro,duro); gm=mix(gm,vec3(.86,.9,.96),smoothstep(.35,.65,vColor.g+borda*.25));
         ${d.piso ? 'misto*=1.-duro;' : ''}
         diffuseColor.rgb*=mix(gm,te*${d.terra ? vec(d.terra) + '*' : ''}(.95+onda*.7),misto)*(1.-.5*mk.g)*(.5+.5*smoothstep(0.,.3,grama));${d.piso ? ' misto*=1.-.9*smoothstep(.36,.62,ps.r+borda*.3);' : ''}`);

@@ -333,6 +333,9 @@ class MapaScene extends Phaser.Scene {
         if (this.regiaoAtual === 'mina_ferro_3') {
             this.load.image('tiles_mina_ferro_3_base', '/static/images/tilesets/mina_ferro_3_base.png?v=1');
         }
+        if (this.regiaoAtual === 'pantano_maldito') {
+            this.load.image('tiles_pantano_maldito_base', '/static/images/tilesets/pantano_maldito_base.jpg?v=1');
+        }
 
         if (this.regiaoAtual === 'capital_eldora') {
             this.load.image(
@@ -750,8 +753,8 @@ class MapaScene extends Phaser.Scene {
             );
         }
 
-        // Andares 2 e 3 da Mina: uma imagem por andar, como o andar 1.
-        if ((this.regiaoAtual === 'mina_ferro_2' || this.regiaoAtual === 'mina_ferro_3') && map.tilesets.some(t => t.name === 'chao')) {
+        // Andares 2 e 3 da Mina e Pântano: uma imagem por mapa, como o andar 1.
+        if (['mina_ferro_2', 'mina_ferro_3', 'pantano_maldito'].includes(this.regiaoAtual) && map.tilesets.some(t => t.name === 'chao')) {
             todosTilesets.push(
                 map.addTilesetImage('chao', 'tiles_' + this.regiaoAtual + '_base')
             );
@@ -895,6 +898,7 @@ class MapaScene extends Phaser.Scene {
             'tiles_mina_ferro_base',
             'tiles_mina_ferro_2_base',
             'tiles_mina_ferro_3_base',
+            'tiles_pantano_maldito_base',
             'tiles_campos_linho_linho',
             'tiles_campos_linho_agua',
             'tiles_campos_linho_construcao',
@@ -922,7 +926,7 @@ class MapaScene extends Phaser.Scene {
             ]
             : this.regiaoAtual === 'pico_grifo'
             ? ['Chao', 'Chao2', 'Arvores', 'Arvores2', 'Decoracao']
-            : (this.regiaoAtual === 'mina_ferro' || this.regiaoAtual === 'mina_ferro_2' || this.regiaoAtual === 'mina_ferro_3')
+            : ['mina_ferro', 'mina_ferro_2', 'mina_ferro_3', 'pantano_maldito'].includes(this.regiaoAtual)
             ? ['Chao']
             : this.regiaoAtual === 'campos_linho'
             ? [
@@ -3260,6 +3264,7 @@ class MapaScene extends Phaser.Scene {
             if (skinRecurso === 'item_pena') {
                 recurso.setDisplaySize(48, 48); // Esmaga a imagem gigante para caber num bloquinho de 32x32!
             }
+            if (skinRecurso === 'item_sangue') recurso.setScale(88 / recurso.width);
             recurso.tipo = tipoRecurso;
             recurso.id = idUnico;
             recurso.estoque = 50; // Quantidade máxima
@@ -3596,6 +3601,11 @@ class MapaScene extends Phaser.Scene {
             // Veios nos poços de minério das Galerias Fundas.
             spawnRecurso('ferro_g1', 'minerio_de_ferro', '⛏️ Veio de Ferro', 'item_ferro', 48, 40);
             spawnRecurso('ferro_g2', 'minerio_de_ferro', '⛏️ Veio de Ferro', 'item_ferro', 52, 40);
+        }
+        else if (this.regiaoAtual === 'pantano_maldito') {
+            // Nas poças da ilha das sanguessugas.
+            spawnRecurso('sangue_1', 'sangue', '🩸 Poça de Sangue', 'item_sangue', 7, 29);
+            spawnRecurso('sangue_2', 'sangue', '🩸 Poça de Sangue', 'item_sangue', 12, 26);
         }
         else if (this.regiaoAtual === 'campos_linho') {
             // Os quatro nós ficam sobre os canteiros desenhados no TMJ dos Campos de Linho.

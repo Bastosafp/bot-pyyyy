@@ -7,7 +7,7 @@ from unittest.mock import patch
 from modules import map_movement
 
 ABERTA, FECHADA = "0", "1"
-REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho", "pico_grifo", "mina_ferro", "mina_ferro_2", "mina_ferro_3", "dungeon_01")
+REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho", "pico_grifo", "mina_ferro", "mina_ferro_2", "mina_ferro_3", "dungeon_01", "pantano_maldito")
 
 
 class Mapas3DTests(unittest.TestCase):
@@ -54,7 +54,7 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertTrue(map_movement._collides(regiao + "_3d", *self.centro(FECHADA, regiao)))
 
     def test_limite_de_velocidade_continua(self):
-        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088), ("pico_grifo", 992, 1408), ("mina_ferro", 960, 1408), ("mina_ferro_2", 960, 1088), ("mina_ferro_3", 960, 1088), ("dungeon_01", 256, 260)):
+        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088), ("pico_grifo", 992, 1408), ("mina_ferro", 960, 1408), ("mina_ferro_2", 960, 1088), ("mina_ferro_3", 960, 1088), ("dungeon_01", 256, 260), ("pantano_maldito", 960, 1072)):
             with self.subTest(regiao):
                 _, novo_y, corrigido = map_movement.authorize_move(self.estado(x, y, regiao), x, y + 1000, now=1.0)
                 self.assertTrue(corrigido)
@@ -102,6 +102,33 @@ class Mapas3DTests(unittest.TestCase):
     def test_quem_entra_nas_catacumbas_chega_na_sala_do_guardiao(self):
         self.assertEqual(map_movement.safe_position("dungeon_01_3d", 256, 224)[:2], (256, 224))
 
+    def test_a_floresta_e_o_pantano_levam_um_ao_outro(self):
+        for origem, destino in (("floresta_sombria", "pantano_maldito"), ("pantano_maldito", "floresta_sombria")):
+            with self.subTest(origem):
+                mapas = [json.loads((map_movement.REGIONS_DIR / f"{r}.tmj").read_text(encoding="utf-8")) for r in (origem, destino)]
+                zonas, volta = [next(c for c in mapa["layers"] if c["name"] == "Transicoes")["objects"] for mapa in mapas]
+                ponto = next(p for p in ({q["name"]: q["value"] for q in z["properties"]} for z in zonas) if p["destino"] == destino)
+                x, y = ponto["nasce_x"] * 32, ponto["nasce_y"] * 32
+                self.assertEqual(map_movement.safe_position(destino + "_3d", x, y)[:2], (x, y))
+                self.assertFalse(map_movement._collides(destino, x, y))
+                self.assertFalse(any(z["x"] <= x <= z["x"] + z["width"] and z["y"] <= y <= z["y"] + z["height"] for z in volta))
+
+    def test_o_mapa_2d_do_pantano_tem_as_mesmas_paredes_do_3d(self):
+        cell, rows = map_movement._grid_3d("pantano_maldito")
+        mapa = json.loads((map_movement.REGIONS_DIR / "pantano_maldito.tmj").read_text(encoding="utf-8"))
+        paredes = next(c for c in mapa["layers"] if c["name"] == "colisao")["objects"]
+        casas = {(x, y) for p in paredes for x in range(int(p["x"] // cell), int((p["x"] + p["width"]) // cell)) for y in range(int(p["y"] // cell), int((p["y"] + p["height"]) // cell))}
+        self.assertEqual(casas, {(x, y) for y, linha in enumerate(rows) for x, casa in enumerate(linha) if casa == FECHADA})
+
+    def test_da_para_chegar_em_cada_monstro_e_poca_do_pantano(self):
+        from modules.game_data.map_spawns import MAP_SPAWNS
+        vistas = self.alcancadas("pantano_maldito", 960, 1792)
+        pontos = [(s["x"], s["y"]) for s in MAP_SPAWNS["pantano_maldito"]] + [(7 * 32, 29 * 32), (12 * 32, 26 * 32)]
+        self.assertEqual(len(pontos), 32)
+        for x, y in pontos:
+            with self.subTest((x, y)):
+                self.assertLess(min(math.hypot(a - x, b - y) for a, b in vistas), 24)
+
     def test_da_para_chegar_perto_de_cada_runa_e_bau_das_catacumbas(self):
         """O jogo só deixa mexer a menos de 80 px do meio da peça."""
         mapa = json.loads((map_movement.REGIONS_DIR / "dungeon_01.tmj").read_text(encoding="utf-8"))
@@ -121,7 +148,7 @@ class Mapas3DTests(unittest.TestCase):
                 "linho": (2, 565, 37, 92), "catacumbas": (465, 237, 56, 35), "portal": (1435, 450, 106, 60)},
             ("floresta_sombria", 928, 1824): {
                 "pradaria": (896, 1868, 126, 50), "bruxa": (980, 300, 100, 60), "portal": (732, 1790, 104, 50),
-                "ruina": (1280, 1120, 160, 40), "ninho": (1600, 1230, 160, 50), "sylas": (1080, 450, 110, 40)},
+                "ruina": (1280, 1120, 160, 40), "pântano": (0, 1000, 54, 128), "ninho": (1600, 1230, 160, 50), "sylas": (1080, 450, 110, 40)},
             ("pedreira_granito", 896, 128): {
                 "pradaria": (874, 0, 163, 86), "borin": (140, 590, 60, 60), "portal": (510, 235, 100, 50),
                 "rocha": (1440, 430, 70, 60), "patamar do oeste": (300, 400, 100, 60), "fundo da cava": (900, 1050, 100, 80),
@@ -146,6 +173,9 @@ class Mapas3DTests(unittest.TestCase):
             ("dungeon_01", 256, 224): {
                 "saída": (901, 1868, 53, 43), "altar": (440, 600, 60, 40), "salão do rei": (880, 790, 40, 40), "salão do sul": (880, 1370, 60, 40),
                 "sala redonda": (1380, 1580, 40, 40), "caverna": (190, 1600, 40, 40)},
+            ("pantano_maldito", 960, 1792): {
+                "floresta": (896, 1868, 128, 52), "portal": (1068, 1790, 104, 60), "runas": (930, 1040, 60, 60), "cemitério": (930, 250, 60, 60),
+                "caminho da forja": (1720, 860, 60, 60), "caminho do deserto": (120, 330, 60, 60)},
         }
         for (regiao, x, y), zonas in casos.items():
             vistas = self.alcancadas(regiao, x, y)

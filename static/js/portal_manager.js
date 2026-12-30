@@ -83,6 +83,14 @@ class PortalManager {
                 descricao: 'Túneis de ferro abandonados',
                 niveis: [45, 55],
                 imagem: 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/portal/mina_ferro.jpg'
+            },
+
+            pantano_maldito: {
+                nome: 'Pântano Maldito',
+                icone: '🐸',
+                descricao: 'Ilhas de lama, ossadas e runas antigas',
+                niveis: [75, 85],
+                imagem: '/static/images/portal/pantano_maldito.jpg'
             }
 
         };

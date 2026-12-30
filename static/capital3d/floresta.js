@@ -2,13 +2,13 @@
 // nos lugares de static/regions/floresta_sombria.tmj. A chuva e os trovões continuam sendo os do jogo (static/js/mapa.js).
 (function () {
   'use strict';
-  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, mundo, caixa, cilindro, bola, por, malha, folhagem, suave, ruido, MAT } = O, { pinheiro, arvore, arredar, flor, cogumelo, noChao, galho } = window.Natureza;
+  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, mundo, caixa, cilindro, bola, por, malha, folhagem, suave, ruido, MAT } = O, { pinheiro, arvore, arredar, flor, cogumelo, noChao, galho, placa } = window.Natureza;
   const CASCA = 0x7a5638, RAIZ = 0x6a3d2c, MUSGO = [0x5f8a35, 0x4a7430, 0x7ba043], COPA = [0x4f8a34, 0x3b7030, 0x67a03c, 0x2f5e2c], LUME = [0x1f7a5c, 0x176650, 0x2c9068, 0x0f4f45], ESCURO = [0x3d8a52, 0x337a4a, 0x4a9a58];
   const S = Math.sin, K = Math.cos, m = b => (b - 30) * 1.3;
 
   // ---------- traçados, em blocos ----------
   const G = window.criarTerreno({
-    estradas: [[1.25, [[30, 15.6], [29.9, 22], [30.1, 30], [29.9, 38], [30.1, 46], [30, 54], [30, 92]]]], // sul: Pradaria Inicial
+    estradas: [[1.25, [[30, 15.6], [29.9, 22], [30.1, 30], [29.9, 38], [30.1, 46], [30, 54], [30, 92]]], [.85, [[29, 33.6], [22, 34.4], [14, 32.8], [7, 33.4], [-24, 33.2]]]], // sul: Pradaria Inicial; oeste: Pântano Maldito
     terreiros: [[m(30.5), m(9.7), 4.6, 2.3], [m(24.5), m(55.9), 2.4, 1.6], [m(28.3), m(55.9), 3.6, .7], [m(42.5), m(35.4), 3, .9]],
     morros: [[9, 15, 6.5, 2], [22, 17, 5, 1.6], [37.5, 9, 4, 1.2], [47, 23.5, 7, 2.2], [9, 34, 6, 1.7], [22, 31, 5, 1.6], [36.5, 34.5, 4.5, 1.3], [44, 48.5, 5.5, 1.5], [21, 49.5, 5.5, 1.9], [54, 27, 4, 1.2], [36, 20.5, 4, 1.1], [51, 49, 4.5, 1.4], [20, 3.5, 5, 1.6], [48, 2.5, 5, 1.5], [3.5, 20, 3.8, 1.4], [35.5, 49.5, 3.8, 1.2]],
     planos: [[30.5, 9.5, 8, 5.5], [24.5, 55.5, 3.4, 3], [42.5, 34.8, 5, 3], [52.8, 37.6, 4, 2.6], [30, 15.7, 4, 2]],
@@ -173,7 +173,7 @@
     // fileiras e blocos do mapa: [de, até, linha]
     for (const [a, b, z] of [[23.5, 26.5, 5.9], [34.5, 37.5, 6], [40.5, 51.3, 6.6], [39.7, 50.8, 7.8], [24.5, 27.5, 11.7], [32.6, 35.6, 11.7], [28.6, 31.6, 12.8], [40.6, 43.8, 19.4], [38.6, 45.6, 20.7], [2.6, 17.4, 46.7], [4.4, 16, 47.9], [3.5, 14.4, 54.8]]) fila(a, b, z, 1.15, 3.7, 4.9);
     for (const [x, z0, z1] of [[15.5, 1.5, 6.4], [15.5, 15.4, 21.2], [17.5, 23.4, 29.2], [54.5, 12.4, 21.2], [43.5, 42.4, 46.4], [5.5, 51, 53.4]]) { C.SOLIDOS.push([m(x - .8), m(z0 - .2), m(x + .8), m(z1 + .4)]); for (let z = z0; z <= z1; z += 1.55) for (const s of [-.62, .62]) pinheiro(m(x + s + rnd(-.1, .1)), m(z + (s > 0 ? .6 : 0)), rnd(5.6, 7.4), true, ESCURO); }
-    for (let k = 1.2; k < 59; k += 1.75) { for (const x of [.35, 59.65]) pinheiro(m(x + rnd(-.15, .15)), m(k), rnd(4.6, 7), true, ESCURO); pinheiro(m(k), m(rnd(.2, .6)), rnd(4.6, 7), true, ESCURO); if (k < 27.4 || k > 32.4) pinheiro(m(k), m(rnd(59.2, 59.6)), rnd(3.2, 4), true, ESCURO); }
+    for (let k = 1.2; k < 59; k += 1.75) { for (const x of [.35, 59.65]) if (x > 1 || k < 31 || k > 35.6) pinheiro(m(x + rnd(-.15, .15)), m(k), rnd(4.6, 7), true, ESCURO); pinheiro(m(k), m(rnd(.2, .6)), rnd(4.6, 7), true, ESCURO); if (k < 27.4 || k > 32.4) pinheiro(m(k), m(rnd(59.2, 59.6)), rnd(3.2, 4), true, ESCURO); }
     for (const [x, z, s] of [[27.5, 13.8, 1.05], [32.5, 13.8, 1.05], [31.6, 26.6, 1], [28.5, 51.7, 1], [28.5, 55.7, 1]]) arvore(...arredar(m(x), m(z)), s, COPA);
     for (const [x, z] of [[5.7, 6.3], [9.7, 40.3], [49.7, 42.2], [54.8, 42.2]]) salgueiro(m(x), m(z)); salgueiro(m(52.4), m(44.3), .92);
     for (const [x, z, s] of [[2.4, 27, 1.05], [51.4, 30.9, 1.05], [23.6, 38.3, 1.1], [37.6, 42.2, 1.1], [25.1, 37.4, .62], [38.1, 40, .62], [53.6, 54.6, .5]]) luminosa(m(x), m(z), s);
@@ -202,7 +202,7 @@
       noite: { fs: .85, ceu: 0x41598f, chao: 0x222a33, fc: 1.15, nevoa: 0x0b1424 }
     },
     longe: 52, // névoa de mata fechada
-    montar(cidade, brilho) { const b = brilho(0x2f9bff, 4.5); b.position.set(NINHO.x, 1.2, NINHO.z + .3); b.material.opacity = .32; cidade.add(b); const v = brilho(0x4dff7a, 2.2); v.position.set(m(42.5), 1.6, m(34.3) + .6); v.material.opacity = .4; cidade.add(v); },
+    montar(cidade, brilho) { placa(cidade, m(3.4), m(31.2), 'Pântano Maldito'); const b = brilho(0x2f9bff, 4.5); b.position.set(NINHO.x, 1.2, NINHO.z + .3); b.material.opacity = .32; cidade.add(b); const v = brilho(0x4dff7a, 2.2); v.position.set(m(42.5), 1.6, m(34.3) + .6); v.material.opacity = .4; cidade.add(v); },
     flores: (x, z, i) => { const k = Math.floor(i) % 7; if (k < 3) samambaia(x, z, rnd(.6, 1)); else if (k < 5) for (let j = 0; j < 3; j++) cogumelo(x + rnd(-.4, .4), z + rnd(-.4, .4), rnd(.45, .8), [0xc8a06a, 0x9a6a4a, 0xb03038][j]); else for (let j = 0; j < 3; j++) flor(x + rnd(-.5, .5), z + rnd(-.5, .5), k === 5 ? 0x9fd0ff : 0xe6e0ff); },
     acoes: [{ x: BRUXA[0], z: BRUXA[1], r: 2.6, ac: { tipo: 'npc', id: 'bruxa', texto: 'Falar com a Bruxa das Poções' } }],
     gente: [['sylas', m(37), m(14.6), { rota: [[m(37), m(14.6)], [m(33.8), m(14.8)]] }]], // passeio de static/js/mapa.js, sem atravessar as árvores

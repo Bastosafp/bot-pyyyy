@@ -408,6 +408,34 @@
          "name":"Transicoes",
          "objects":[
                 {
+                 "height":128,
+                 "id":186,
+                 "name":"Entrada do Pântano Maldito",
+                 "opacity":1,
+                 "properties":[
+                        {
+                         "name":"destino",
+                         "type":"string",
+                         "value":"pantano_maldito"
+                        }, 
+                        {
+                         "name":"nasce_x",
+                         "type":"int",
+                         "value":30
+                        }, 
+                        {
+                         "name":"nasce_y",
+                         "type":"int",
+                         "value":56
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":54,
+                 "x":0,
+                 "y":1000
+                }, 
+                {
                  "height":50,
                  "id":1,
                  "name":"",
@@ -2628,7 +2656,7 @@
          "y":0
         }],
  "nextlayerid":11,
- "nextobjectid":186,
+ "nextobjectid":187,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.12.2",

@@ -473,6 +473,20 @@ MAP_SPAWNS = {
     ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
 
     # Mina de Ferro, andar 3 (Coração da Mina): posições conferidas na máscara de chão do mapa.
+    "pantano_maldito": gerar_spawns("pantano", [
+        # Lodaçal
+        ("abom_lodo", 9, 46), ("abom_lodo", 12, 50), ("abom_lodo", 13, 46), ("abom_lodo", 17, 47), ("abom_lodo", 7, 47),
+        # Ilha dos Crocodilos
+        ("crocodilo_mutante", 45, 46), ("crocodilo_mutante", 49, 45), ("crocodilo_mutante", 53, 46), ("crocodilo_mutante", 46, 50), ("crocodilo_mutante", 51, 50),
+        # Poças das Sanguessugas
+        ("sanguessuga_gigante", 9, 28), ("sanguessuga_gigante", 5, 27), ("sanguessuga_gigante", 13, 28), ("sanguessuga_gigante", 9, 24), ("sanguessuga_gigante", 10, 32),
+        # Ossada dos Vermes
+        ("verme_carcaca", 47, 27), ("verme_carcaca", 51, 26), ("verme_carcaca", 50, 30), ("verme_carcaca", 54, 30), ("verme_carcaca", 47, 31),
+        # Cemitério dos Fundadores. O Círculo das Runas, no meio do mapa, fica sem monstros.
+        ("carnic_faminto", 20, 12), ("carnic_faminto", 25, 12), ("carnic_faminto", 35, 12), ("carnic_faminto", 40, 12), ("carnic_faminto", 30, 16),
+        ("espectro_pantano", 27, 11), ("espectro_pantano", 33, 11), ("espectro_pantano", 23, 15), ("espectro_pantano", 37, 15), ("espectro_pantano", 30, 22),
+    ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
+
     "mina_ferro_3": gerar_spawns("mina3", [
         ("fantasma_de_mineiro", 7, 28),
         ("fantasma_de_mineiro", 14, 29),
