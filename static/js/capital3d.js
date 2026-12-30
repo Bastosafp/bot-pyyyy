@@ -90,6 +90,7 @@
     const ESPERAS = [1500, 4000];    // ms antes de cada nova tentativa; depois delas, só pelo botão
     const LENTO = 45000, DESISTE = 150000; // ms: avisa que a internet está lenta; dá a tentativa por perdida
     let falhas = 0;                  // seguidas; a partir da primeira, abre no modo leve
+    let vigia = 0;                   // mantém a tela de carregamento aberta enquanto há aviso
     let C = null;                    // tudo o que vale enquanto a cidade está aberta
 
     // ---------- abrir e fechar ----------
@@ -104,11 +105,12 @@
         quadro.id = 'capital3d'; quadro.title = R.titulo; quadro.tabIndex = -1; quadro.setAttribute('aria-hidden', 'true');
         quadro.style.cssText = 'position:absolute;inset:0;z-index:-1;width:100%;height:100%;border:0;pointer-events:none;visibility:hidden';
         const q = falhas || navigator.deviceMemory <= 2 ? 'leve' : localStorage.getItem(QUALIDADE);
+        cena.game.canvas.style.visibility = falhas ? 'hidden' : '';
         quadro.src = '/static/capital3d/' + R.pagina + '?v=' + VERSAO + (q ? '&qualidade=' + q : '');
-        const c = C = { cena, quadro, M: null, pronta: false, desistiu: false, figuras: new Map(), telaDe: new Map(), salvos: [], ouvintes: [] };
+        const c = C = { cena, quadro, M: null, pronta: false, figuras: new Map(), telaDe: new Map(), salvos: [], ouvintes: [] };
         el('game-container').prepend(quadro);
-        let lento = false; const contar = t => window.atualizarCarregamento?.(92, t + (lento ? ' (internet lenta, aguarde)' : '...'));
-        c.prazo = setTimeout(() => { lento = true; contar('Montando o mapa'); c.prazo = setTimeout(() => falhar(c, 'demorou demais'), DESISTE - LENTO); }, LENTO);
+        const contar = t => window.atualizarCarregamento?.(92, t + '...');
+        c.prazo = setTimeout(() => { avisar('A internet está lenta. O mapa ainda está carregando, aguarde...'); c.prazo = setTimeout(() => falhar(c, 'demorou demais'), DESISTE - LENTO); }, LENTO);
         quadro.onload = () => {
             const j = quadro.contentWindow;
             if (C !== c) return;
@@ -123,29 +125,36 @@
         if (C !== c || c.caiu) return;
         console.warn('[Mapa 3D] falhou:', motivo);
         if (c.pronta && performance.now() - c.desde > 60000) falhas = 0;
-        const aberto = c.cena.carregamentoMapaFinalizado; // a tela de carregamento já saiu: quem cobre o mapa é o aviso
         fechar(c); C = c; c.caiu = true; c.pronta = false; // segue valendo como região aberta até a próxima tentativa
+        c.cena.game.canvas.style.visibility = 'hidden';
         if (c.cena.player?.body) c.cena.player.body.enable = false; // ninguém anda sem ver o mapa
-        const espera = ESPERAS[falhas++], denovo = () => { if (C !== c) return; fechar(c); abrir(c.cena); if (aberto || !espera) avisar('Recuperando o mapa...'); };
+        const espera = ESPERAS[falhas++], denovo = () => { if (C !== c) return; fechar(c); abrir(c.cena); avisar('Carregando o mapa de novo...'); };
+        window.atualizarCarregamento?.(92);
         if (espera) {
-            if (aberto) avisar('Recuperando o mapa...'); else window.atualizarCarregamento?.(92, 'Tentando carregar o mapa de novo...');
+            avisar('Carregando o mapa de novo...');
             c.prazo = setTimeout(() => { if (!document.hidden) denovo(); else ouvir(c, document, 'visibilitychange', () => { if (!document.hidden) denovo(); }); }, espera);
-        } else { avisar('Não deu para carregar o mapa. Confira a internet e feche outros aplicativos.', () => { falhas = 1; denovo(); }); c.desistiu = true; c.cena.tentarFinalizarCarregamentoMapa?.(); }
+        } else avisar('Não deu para carregar o mapa. Confira a internet e feche outros aplicativos.', () => { falhas = 1; denovo(); });
     }
-    function avisar(texto, tentar) { // cobre só o mapa: menus, conversa e combate continuam por cima
-        estilo(); el('c3d-aviso')?.remove();
-        const a = document.createElement('div'), p = document.createElement('p'); a.id = 'c3d-aviso'; a.setAttribute('role', 'status'); p.textContent = texto; a.append(p);
+    // aviso na tela de carregamento, no lugar das dicas; no meio de uma luta, a tela só volta quando ela acaba
+    function avisar(texto, tentar) {
+        const tela = el('tela-carregamento'), barra = tela?.querySelector('.loading-barra-container'); if (!barra) return;
+        calarAviso(); estilo();
+        const a = document.createElement('div'), h = document.createElement('div'), p = document.createElement('div');
+        a.id = 'c3d-aviso'; a.className = 'eldora-dica'; a.setAttribute('role', 'status'); h.className = 'eldora-dica-titulo'; h.textContent = 'AVISO'; p.className = 'eldora-dica-texto'; p.textContent = texto; a.append(h, p);
         if (tentar) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Tentar de novo'; b.onclick = tentar; a.append(b); }
-        el('game-container').append(a);
+        barra.append(a);
+        const abrirTela = () => { if (!document.body.classList.contains('combate-aberto') && (tela.style.display === 'none' || tela.style.opacity === '0')) { tela.style.display = 'flex'; tela.style.opacity = '1'; } };
+        abrirTela(); vigia = setInterval(abrirTela, 250);
     }
+    function calarAviso() { clearInterval(vigia); el('c3d-aviso')?.remove(); }
     function fechar(c) {
         if (!c || C !== c) return;
         C = null; clearTimeout(c.prazo);
         c.ouvintes.forEach(f => f()); c.ouvintes.length = 0; c.quadro.remove();
-        el('c3d-acao')?.remove(); el('c3d-fala')?.remove(); el('c3d-aviso')?.remove();
+        el('c3d-acao')?.remove(); el('c3d-fala')?.remove(); calarAviso();
     }
 
-    const segurar = cena => !!C && C.cena === cena && !C.pronta && !C.desistiu;
+    const segurar = cena => !!C && C.cena === cena && !C.pronta;
     const ativa = () => !!C && C.pronta;
 
     function ouvir(c, alvo, nome, fn, op) {
@@ -155,7 +164,8 @@
 
     function ativar(c) {
         const { cena, M } = c, cam = cena.cameras.main;
-        c.pronta = true; c.desde = performance.now(); clearTimeout(c.prazo); el('c3d-aviso')?.remove();
+        c.pronta = true; c.desde = performance.now(); clearTimeout(c.prazo); calarAviso(); cena.game.canvas.style.visibility = '';
+        if (falhas && cena.carregamentoMapaFinalizado) window.finalizarCarregamento?.(); // voltou no meio do jogo
         for (const o of cena.children.list) if (/Tilemap/.test(o.type) || (o.type === 'Image' && /^tiles_/.test(o.texture.key))) o.setVisible(false); // o chão 2D, em blocos ou em imagem inteira
         // com a câmera do Phaser parada em 0,0, posição no mundo e posição na tela são a mesma coisa
         cam.stopFollow(); cam.removeBounds(); cam.setScroll(0, 0); cam.transparent = true;
@@ -444,8 +454,7 @@
 @media (max-width:700px),(max-height:500px){#c3d-acao{left:auto;right:16px;transform:none;max-width:calc(100vw - 216px)}} /* o analógico fica à esquerda */
 #c3d-acao:focus-visible,#c3d-fala button:focus-visible,#c3d-aviso button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #c3d-fala{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);z-index:60;box-sizing:border-box;width:min(640px,calc(100vw - 24px));display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:end;padding:16px 18px;border-radius:12px;background:rgba(24,19,17,.96);color:#f7eedb;box-shadow:inset 0 0 0 2px #b98a3c,0 12px 34px rgba(0,0,0,.55)}
-#c3d-aviso{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;background:#101827;color:#f7eedb}
-#c3d-aviso p{margin:0;max-width:30ch;font:600 18px/1.45 system-ui,sans-serif}
+#c3d-aviso{pointer-events:auto;z-index:4}#c3d-aviso button{margin-top:10px}.eldora-dica:not(:last-child){visibility:hidden} /* o aviso fica no lugar da dica */
 #c3d-fala[hidden],#c3d-acao[hidden]{display:none}
 #c3d-fala img{width:clamp(84px,22vw,136px);height:clamp(84px,22vw,136px);object-fit:contain;object-position:bottom;margin:-44px 0 -16px -4px}
 #c3d-fala h2{margin:0;font:700 20px/1.2 Cinzel,Georgia,serif;color:#f3d38a}#c3d-fala p{margin:6px 0 12px;font:500 16px/1.45 system-ui,sans-serif}
