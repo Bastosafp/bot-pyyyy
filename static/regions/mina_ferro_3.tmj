@@ -4632,6 +4632,35 @@
        "value": 10
       }
      ]
+    },
+    {
+     "id": 82,
+     "name": "Porta da Forja Abandonada",
+     "opacity": 1,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "x": 896,
+     "y": 192,
+     "width": 128,
+     "height": 26,
+     "properties": [
+      {
+       "name": "destino",
+       "type": "string",
+       "value": "forja_abandonada"
+      },
+      {
+       "name": "nasce_x",
+       "type": "int",
+       "value": 30
+      },
+      {
+       "name": "nasce_y",
+       "type": "int",
+       "value": 55
+      }
+     ]
     }
    ],
    "opacity": 1,
@@ -4642,7 +4671,7 @@
   }
  ],
  "nextlayerid": 5,
- "nextobjectid": 82,
+ "nextobjectid": 83,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.12.2",

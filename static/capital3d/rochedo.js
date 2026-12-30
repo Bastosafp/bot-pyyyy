@@ -43,8 +43,8 @@ window.criarRochedo = function (D) {
   }
 
   // ---------- rios: uma fita que desce em degraus; onde cai, vira cachoeira ----------
-  // cursos: [x, z, altura, meia largura] em blocos. Devolve o pé de cada cachoeira: [x, y, z, meia largura]
-  function rios(grupo, cursos, { corre = 1, tom = [1, 1, 1] } = {}) {
+  // cursos: [x, z, altura, meia largura] em blocos. lava: em vez de água, corre pedra derretida. Devolve o pé de cada cachoeira: [x, y, z, meia largura]
+  function rios(grupo, cursos, { corre = 1, tom = [1, 1, 1], lava = false } = {}) {
     const QUEDAS = [], p = [], n = [], u = [], c = [], ix = [], L = 8;
     for (const curso of cursos) {
       const eixo = new T.CatmullRomCurve3(curso.map(([x, z]) => new T.Vector3(m(x), 0, m(z))), false, 'centripetal'), nos = curso.length - 1, q = nos * 8; let anda = 0, antes = null, caindo = 0;
@@ -56,16 +56,20 @@ window.criarRochedo = function (D) {
       }
       p.base = p.length / 3;
     }
-    const mat = new T.MeshLambertMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, vertexColors: true }), tA = texAgua();
+    const mat = new T[lava ? 'MeshBasicMaterial' : 'MeshLambertMaterial']({ transparent: true, depthWrite: false, side: T.DoubleSide, vertexColors: true }), tA = texAgua();
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uTempo: O.U.tempo, tAgua: { value: tA } }); s.vertexShader = 'varying vec2 vRio;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vRio=uv;');
       s.fragmentShader = 'uniform float uTempo; uniform sampler2D tAgua; varying vec2 vRio;\n' + s.fragmentShader.replace('#include <color_fragment>', `
         float t=uTempo*${((calmo ? .15 : 1) * corre).toFixed(2)}, cai=vColor.r, borda=vColor.g*20.; vec2 q=vec2(vRio.x,vRio.y-t*1.1);
         float a=texture2D(tAgua,q*vec2(.2,.15)).r, b=texture2D(tAgua,q.yx*vec2(.21,.17)+vec2(.3,t*.02)).r, fio=texture2D(tAgua,vec2(vRio.x*.42,(vRio.y-t*4.2)*.045)).r, fino=texture2D(tAgua,vec2(vRio.x*.9+.3,(vRio.y-t*5.5)*.07)).r;
+${lava ? `
+        float f1=texture2D(tAgua,q*vec2(.13,.1)).r, f2=texture2D(tAgua,q.yx*vec2(.31,.27)+.4).r, veia=smoothstep(.3,.62,f1*.75+f2*.45), meio=smoothstep(.1,1.1,borda);
+        vec3 cor=mix(vec3(.16,.012,.004),vec3(.95,.13,.008),smoothstep(0.,.55,veia*(.35+meio))); cor=mix(cor,vec3(1.05,.34,.03),smoothstep(.62,1.05,veia*(.4+.6*meio))); cor=mix(cor,mix(vec3(.95,.16,.01),vec3(1.05,.42,.04),smoothstep(.25,.7,fio)),smoothstep(.15,.7,cai));
+        diffuseColor=vec4(cor,smoothstep(0.,.06,borda));` : `
         float rede=min(a,b)*1.7+a*.2, beira=1.-smoothstep(.06,.6,borda-(a-.4)*.45);
         vec3 cor=mix(vec3(.004,.2,.42),vec3(.03,.36,.52),rede)+vec3(.05,.2,.22)*rede; cor=mix(cor,vec3(.75,.85,.88),beira*.75);
         vec3 queda=mix(vec3(.12,.42,.62),vec3(.92,.97,1.),smoothstep(.12,.62,fio*.8+fino*.7)); cor=mix(cor,queda,smoothstep(.15,.7,cai));
-        diffuseColor.rgb=cor*mix(.42,.7,cai)*vec3(${tom.map(v => v.toFixed(2))}); diffuseColor.a=mix(.93,.96,cai)*smoothstep(0.,.1,borda);`);
+        diffuseColor.rgb=cor*mix(.42,.7,cai)*vec3(${tom.map(v => v.toFixed(2))}); diffuseColor.a=mix(.93,.96,cai)*smoothstep(0.,.1,borda);`}`);
     };
     const o = new T.Mesh(malha(p, n, u, c, ix), mat); o.name = 'agua'; o.receiveShadow = true; o.renderOrder = 1; grupo.add(o); return QUEDAS;
   }

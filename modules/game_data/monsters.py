@@ -1317,7 +1317,7 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 545, "attack": 44, "defense": 55, "initiative": 58, "luck": 60,
             "xp_reward": 26, "gold_drop": 10,
-            "loot_table": [{"item_id": "", "drop_chance": 10 }],
+            "loot_table": [{"item_id": "ectoplasma", "drop_chance": 10 }],
             "media_key": "espectro_pantano_media"
         },
         {

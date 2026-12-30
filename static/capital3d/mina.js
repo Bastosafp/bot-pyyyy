@@ -104,11 +104,12 @@ window.criarMina = function (d) {
   // ---------- obra dos anões ----------
   function losango(y, s, z, mat = 'luzAzul', x = 0) { for (const r of [1, .45]) { const q = [[0, s * r * 1.35], [s * r, 0], [0, -s * r * 1.35], [-s * r, 0]]; q.forEach((a, i) => { const b = q[(i + 1) % 4]; pau([x + a[0], y + a[1], z], [x + b[0], y + b[1], z], .07 * Math.max(1, s), 0xd0f8ff, mat); }); } }
   function pilar(x, z, h = 4, w = 1.5) { em(x, z, 0, () => { caixa('pedra', 0, .35, 0, w * 1.35, .7, w * 1.35, PEDRA, { ao: .6 }); caixa('pedra', 0, .85, 0, w * 1.12, .35, w * 1.12, PEDRA); caixa('pedra', 0, h * .52, 0, w, h - 1, w, PEDRA); caixa('pedra', 0, h - .1, 0, w * 1.18, .4, w * 1.18, PEDRA); caixa('pedra', 0, h + .28, 0, w * 1.38, .38, w * 1.38, PEDRA); caixa('liso', 0, h * .56, w / 2 + .02, w * .62, h * .42, .03, 0x2b2f48); losango(h * .56, w * .17, w / 2 + .06); }); }
-  function portaAna(x, z, w = 4) { // arco selado, com runas acesas
+  function portaAna(x, z, w = 4, aberta = false) { // arco com runas acesas: selado, ou com as duas folhas abertas para um corredor em brasa
     em(x, z, 0, () => {
       const h = w * 1.15; caixa('pedra', 0, .12, .9, w + 3, .24, 1.8, PEDRA); caixa('pedra', 0, .34, .6, w + 1.6, .24, 1, PEDRA);
       for (const s of [1, -1]) { caixa('pedra', s * (w / 2 + .5), h / 2, 0, 1, h, 1.1, PEDRA); caixa('pedra', s * (w / 2 + .5), h + .2, 0, 1.3, .4, 1.4, PEDRA); for (let i = 0; i < 4; i++) { const y = h * .28 + i * h * .17; pau([s * (w / 2 + .5) - .16, y, .58], [s * (w / 2 + .5) + .16, y + .2, .58], .06, 0xd0f8ff, 'luzAzul'); pau([s * (w / 2 + .5) + .16, y + .2, .58], [s * (w / 2 + .5) - .1, y + .34, .58], .06, 0xd0f8ff, 'luzAzul'); } caixa('pedra', s * (w / 2 + 1.75), .6, .4, .75, 1.2, .75, PEDRA); cilindro('pedra', s * (w / 2 + 1.75), 1.35, .4, .5, .3, .3, PEDRA, 12); tocha(s * (w / 2 + 1.75), 1.5, .4, 'azul'); }
       const r = w / 2; for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i + .5) * Math.PI / 9; dentro(TR(S(a) * (r + .1), h - r + K(a) * (r + .1), .1, 0, 0, -a), () => caixa('pedra', 0, 0, 0, r * .4, .62, 1.1, PEDRA)); }
+      if (aberta) { caixa('liso', 0, h * .46, -.35, w, h * .92, .1, 0x1a0a06); for (let i = 0; i < 4; i++) caixa('brasaViva', 0, h * (.1 + i * .04), -.28 + i * .01, w * (.8 - i * .17), h * .1, .02, [0x7a2408, 0xa8380c, 0xd85a14, 0xffa040][i]); for (const s of [1, -1]) dentro(TR(s * w / 2, 0, .2, s * 1.05), () => { caixa('metal', -s * w * .24, h * .38, 0, w * .48, h * .76, .16, 0x454a58); for (const y of [.12, .4, .66]) caixa('metal', -s * w * .24, h * y, .1, w * .48, .16, .06, 0x6c7284); losango(h * .4, .3, .14, 'luzAzul', -s * w * .24); }); clarao(0, h * .3, 1.6, 'quente', 6); return; }
       caixa('liso', 0, (h - r) / 2, -.15, w, h - r, .3, 0x16405e); por('liso', new T.CylinderGeometry(r, r, .3, 20).rotateX(Math.PI / 2), TR(0, h - r, -.15), 0x16405e); losango(h * .5, w * .24, .06); for (const s of [1, -1]) for (const y of [.18, .82]) losango(h * y * .92, .14, .06, 'luzAzul', s * w * .33); clarao(0, h * .45, 1.4, 'azul', 5);
     });
   }
@@ -154,7 +155,7 @@ window.criarMina = function (d) {
   const luz = { dir: [-.25, 1, .42], sol: 0xe2d8ec, fs: 1.35, ceu: 0x8f8aa6, chao: 0x5a4636, fc: 1, nevoa: 0x0b0914, exp: 1.12, noite: 1, ator: 0xd8cfd8, ...d.luz };
   window.Mundo = {
     limites: [m(.6), m(d.norte || .6), m(59.4), m(59.6)], inicio: d.inicio.map(m), passo: 5.4, casa: .65, tufos: 0, campo: [-40, -40, 40, 42], aves: null, avesAlto: 10, longe: 46, horas: { dia: luz, tarde: luz, noite: luz }, inclina: d.inclina, muroPerto: d.muroPerto, chao: d.chao || (g => G.criarChao(g)),
-    montar(cidade) { if (D.agua.length) R.rios(cidade, D.agua, { corre: d.corre ?? 1, tom: d.tom || [.62, .72, .95] }); clareiras(cidade); }, gente: [], nomes: {}
+    montar(cidade) { if (D.agua.length) R.rios(cidade, D.agua, { corre: d.corre ?? 1, tom: d.tom || [.62, .72, .95], lava: d.lava }); clareiras(cidade); d.aoMontar?.(cidade); }, gente: [], nomes: {}
   };
   return { D, R, m, alto, em, bola: (...a) => O.bola(...a), pau, corda, poca, clarao, lampiao, poste, barril, caixote, pedra, trilho, vagonete, escora, cerca, escombros, telheiro, tenda, toldo, jaula, elevador, fogueira, tocha, cristais, costelas, cranio, losango, pilar, portaAna, anao, estandarte, lapide, corrente, PEDRA, PAU, ESCURO, FERRO, sorte };
 };

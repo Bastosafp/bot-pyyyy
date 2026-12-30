@@ -91,6 +91,14 @@ class PortalManager {
                 descricao: 'Ilhas de lama, ossadas e runas antigas',
                 niveis: [75, 85],
                 imagem: '/static/images/portal/pantano_maldito.jpg'
+            },
+
+            forja_abandonada: {
+                nome: 'Forja Abandonada',
+                icone: '⚒️',
+                descricao: 'Rios de lava e ferreiros que nunca pararam',
+                niveis: [55, 65],
+                imagem: '/static/images/portal/forja_abandonada.jpg'
             }
 
         };

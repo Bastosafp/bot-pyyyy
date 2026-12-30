@@ -473,6 +473,21 @@ MAP_SPAWNS = {
     ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
 
     # Mina de Ferro, andar 3 (Coração da Mina): posições conferidas na máscara de chão do mapa.
+    "forja_abandonada": gerar_spawns("forja", [
+        # Pátio dos Golens
+        ("golem_de_ferro_incompleto", 7, 47), ("golem_de_ferro_incompleto", 11.5, 48), ("golem_de_ferro_incompleto", 16, 47.5), ("golem_de_ferro_incompleto", 9, 53), ("golem_de_ferro_incompleto", 14.5, 53.5), ("golem_de_ferro_incompleto", 18, 50.5),
+        # Oficina dos Autômatos
+        ("automato_com_defeito", 43, 48), ("automato_com_defeito", 48, 47.5), ("automato_com_defeito", 53, 48), ("automato_com_defeito", 46, 53.5), ("automato_com_defeito", 51.5, 53),
+        # Salão da Bigorna
+        ("anao_ferreiro_fantasma", 22.5, 33), ("anao_ferreiro_fantasma", 37.5, 33), ("anao_ferreiro_fantasma", 24, 39), ("anao_ferreiro_fantasma", 36, 39), ("anao_ferreiro_fantasma", 30, 38.8),
+        # Fornalhas acesas
+        ("salamandra_de_fogo", 10, 24.5), ("salamandra_de_fogo", 10, 29), ("salamandra_de_fogo", 10, 34), ("salamandra_de_fogo", 14.5, 24), ("salamandra_de_fogo", 8.5, 35.8),
+        # Canil de Metal
+        ("cao_de_caca_de_metal", 48, 27), ("cao_de_caca_de_metal", 53, 27.5), ("cao_de_caca_de_metal", 50, 32), ("cao_de_caca_de_metal", 55, 34), ("cao_de_caca_de_metal", 46, 34), ("cao_de_caca_de_metal", 47, 10.7),
+        # Grande Fornalha, em volta do cofre
+        ("elemental_de_fogo", 24.6, 12.5), ("elemental_de_fogo", 35.4, 12.5), ("elemental_de_fogo", 24, 15.5), ("elemental_de_fogo", 36, 15.5), ("elemental_de_fogo", 30, 15.7), ("elemental_de_fogo", 30, 20.7),
+    ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
+
     "pantano_maldito": gerar_spawns("pantano", [
         # Lodaçal
         ("abom_lodo", 9, 46), ("abom_lodo", 12, 50), ("abom_lodo", 13, 46), ("abom_lodo", 17, 47), ("abom_lodo", 7, 47),

@@ -5,7 +5,7 @@
   const { caixa, cilindro, por, rnd, T, TR, dentro } = window.Oficina, S = Math.sin, K = Math.cos;
   const M = window.criarMina({
     cinzas: [0x676780, 0x56566c, 0x76758e, 0x49495c], pedra: 0x72748c, terra: [.7, .62, .56], inicio: [30, 43], norte: 6.2,
-    luz: { sol: 0xcfd2f4, ceu: 0x868aac }, pecas: [[14, 0, 47, 9], [23, 8, 38, 15.4], [13, 15, 47, 31], [20, 28, 45, 40], [22, 45, 38, 58], [45, 22, 60, 36], [1, 21, 21, 40], [16, 9, 21, 14]], montar
+    luz: { sol: 0xcfd2f4, ceu: 0x868aac }, aoMontar: c => window.Natureza.placa(c, (34.6 - 30) * 1.3, (6.5 - 30) * 1.3, 'Forja Abandonada'), pecas: [[14, 0, 47, 9], [23, 8, 38, 15.4], [13, 15, 47, 31], [20, 28, 45, 40], [22, 45, 38, 58], [45, 22, 60, 36], [1, 21, 21, 40], [16, 9, 21, 14]], montar
   });
   const { m, alto, em, pau, lampiao, poste, pedra, escora, cerca, escombros, elevador, cristais, costelas, cranio, losango, pilar, portaAna, anao, estandarte, lapide, corrente, PEDRA, sorte } = M, CLARA = 0x82849c, TONS = [PEDRA, CLARA, 0x666880];
   const bloco = (x, z, w, h, p, giro = 0) => em(x, z, giro, () => { caixa('pedra', 0, h / 2, 0, w, h, p, PEDRA, { ao: .6 }); caixa('pedra', 0, h + .12, 0, w * 1.14, .24, p * 1.14, CLARA); });
@@ -22,7 +22,7 @@
   }
   function escadaria() { const z0 = m(17.6), z1 = m(21.6), n = 10; for (let i = 0; i < n; i++) { const z = z0 + (i + .5) * (z1 - z0) / n, y = Math.max(...[27.2, 28.4, 29.4, 30.4, 31.4, 32.4, 33.6].flatMap(x => [alto(m(x), z), alto(m(x), z - .28)])); caixa('pedra', m(30.4), y - .27, z, m(33.8) - m(27), .6, (z1 - z0) / n * 1.03, sorte([PEDRA, CLARA])); } for (const x of [26.6, 34.2]) { bloco(x, 18.6, 1.3, 1.1, 1.5); bloco(x, 21.4, 1.4, 1, 1.4); em(x, 20, 0, () => caixa('pedra', 0, .4, 0, .9, 1.4, 3.6, PEDRA)); } }
   function montar() {
-    portaAna(30, 4.6, 4.4); for (const x of [17, 43]) pilar(x, 6.4, 6, 2.4); for (const x of [23.4, 36.6]) em(x, 4.4, 0, () => { caixa('pedra', 0, .4, 0, 2.4, .8, 1.6, PEDRA); caixa('pedra', 0, 2.6, -.1, 1.5, 4, 1.1, PEDRA); caixa('pedra', 0, 4.8, 0, 2.2, .5, 1.5, CLARA); });
+    portaAna(30, 4.6, 4.4, true); for (const x of [17, 43]) pilar(x, 6.4, 6, 2.4); for (const x of [23.4, 36.6]) em(x, 4.4, 0, () => { caixa('pedra', 0, .4, 0, 2.4, .8, 1.6, PEDRA); caixa('pedra', 0, 2.6, -.1, 1.5, 4, 1.1, PEDRA); caixa('pedra', 0, 4.8, 0, 2.2, .5, 1.5, CLARA); });
     poco(); escadaria(); cristais(21.4, 8.9, 'azul', 1.1, 5); cristais(39.2, 6.8, 'azul', 1.9, 7); for (const [x, z] of [[13.2, 9.6], [12, 12.6], [46, 12.6]]) bloco(x, z, 1.6, .6, 1.2, rnd(-.3, .3)); pedra(26, 15.4, .7); pedra(33.6, 15.4, .7);
     // terraço: murada, pilares com runa e guardiões
     for (const s of [1, -1]) { const x = q => 30 + s * (q - 30); murada([x(34.6), 17.6], [x(37.4), 17.6], 1); murada([x(37.4), 17.6], [x(40), 16.4], 1.1); murada([x(40), 16.4], [x(46.6), 15.4], .9); bloco(x(37.4), 18, 2.2, 1.6, 1.8, s * .3); pilar(x(42), 18.6, 5.2, 1.9); pilar(x(35.1), 25.4, 4.6, 1.2); anao(x(37.8), 26.4, 4.4); estandarte(x(37.5), 35.2); em(x(34), 34.6, 0, () => { caixa('pedra', 0, .5, 0, 1.7, 1, 1.5, PEDRA); caixa('pedra', 0, 1.4, 0, 1.3, .8, 1.2, CLARA); caixa('pedra', 0, 2, -.1, 1.6, .4, 1.4, PEDRA); lampiao(-s * .95, 1, .5, 'quente'); }); bloco(x(34.2), 38.4, 1.6, .7, 1.3); em(x(40.2), 32.6, 0, () => { pau([0, 0, 0], [0, 3.4, 0], .3, 0x5a5d70, 'metal'); caixa('pedra', 0, .4, 0, 1, .8, 1, PEDRA); }); }

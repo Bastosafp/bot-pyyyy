@@ -336,6 +336,9 @@ class MapaScene extends Phaser.Scene {
         if (this.regiaoAtual === 'pantano_maldito') {
             this.load.image('tiles_pantano_maldito_base', '/static/images/tilesets/pantano_maldito_base.jpg?v=1');
         }
+        if (this.regiaoAtual === 'forja_abandonada') {
+            this.load.image('tiles_forja_abandonada_base', '/static/images/tilesets/forja_abandonada_base.jpg?v=1');
+        }
 
         if (this.regiaoAtual === 'capital_eldora') {
             this.load.image(
@@ -753,8 +756,8 @@ class MapaScene extends Phaser.Scene {
             );
         }
 
-        // Andares 2 e 3 da Mina e Pântano: uma imagem por mapa, como o andar 1.
-        if (['mina_ferro_2', 'mina_ferro_3', 'pantano_maldito'].includes(this.regiaoAtual) && map.tilesets.some(t => t.name === 'chao')) {
+        // Andares 2 e 3 da Mina, Pântano e Forja: uma imagem por mapa, como o andar 1.
+        if (['mina_ferro_2', 'mina_ferro_3', 'pantano_maldito', 'forja_abandonada'].includes(this.regiaoAtual) && map.tilesets.some(t => t.name === 'chao')) {
             todosTilesets.push(
                 map.addTilesetImage('chao', 'tiles_' + this.regiaoAtual + '_base')
             );
@@ -899,6 +902,7 @@ class MapaScene extends Phaser.Scene {
             'tiles_mina_ferro_2_base',
             'tiles_mina_ferro_3_base',
             'tiles_pantano_maldito_base',
+            'tiles_forja_abandonada_base',
             'tiles_campos_linho_linho',
             'tiles_campos_linho_agua',
             'tiles_campos_linho_construcao',
@@ -926,7 +930,7 @@ class MapaScene extends Phaser.Scene {
             ]
             : this.regiaoAtual === 'pico_grifo'
             ? ['Chao', 'Chao2', 'Arvores', 'Arvores2', 'Decoracao']
-            : ['mina_ferro', 'mina_ferro_2', 'mina_ferro_3', 'pantano_maldito'].includes(this.regiaoAtual)
+            : ['mina_ferro', 'mina_ferro_2', 'mina_ferro_3', 'pantano_maldito', 'forja_abandonada'].includes(this.regiaoAtual)
             ? ['Chao']
             : this.regiaoAtual === 'campos_linho'
             ? [
