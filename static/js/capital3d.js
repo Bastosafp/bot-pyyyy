@@ -1,4 +1,4 @@
-// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito, Campos de Linho, Pico do Grifo e os três andares da Mina de Ferro). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
+// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito, Campos de Linho, Pico do Grifo, os três andares da Mina de Ferro e as Catacumbas). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
 // pixels do mapa 2D); aqui a posição é convertida para o mundo 3D, que cuida da imagem, da câmera e de por onde se anda.
 // A cidade roda num iframe atrás do Phaser, para não misturar nomes, teclas e estilos com os do jogo.
 (function () {
@@ -55,14 +55,15 @@
             toques: [{ x: 5.98, z: 16.38, w: 1.6, h: 3.6, r: 3, z1: 18.22, ac: { tipo: 'portal' } }]
         },
         mina_ferro_2: { pagina: 'mina2.html', titulo: 'Mina de Ferro, segundo andar, em 3D', chao: [30, 43], lado: 120, ...RETA, toques: [] },
-        mina_ferro_3: { pagina: 'mina3.html', titulo: 'Mina de Ferro, terceiro andar, em 3D', chao: [30, 43], lado: 120, ...RETA, toques: [] }
+        mina_ferro_3: { pagina: 'mina3.html', titulo: 'Mina de Ferro, terceiro andar, em 3D', chao: [30, 43], lado: 120, ...RETA, toques: [] },
+        dungeon_01: { pagina: 'dungeon.html', titulo: 'Catacumbas do Rei Caído em 3D', chao: [8, 7], lado: 120, ...RETA, toques: [], pontos: { guardiao: { p2: [384, 89], x: -23.4, y: 2.6, z: -34.4 } } }
     };
     let R = REGIOES.capital_eldora; // região aberta; só há uma por vez
     const para3d = (x, y) => R.para3d(x, y), para2d = (x, z) => R.para2d(x, z);
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 7, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 8, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -212,6 +213,14 @@
 
     // ---------- desenhos do Phaser que viram gente em pé na cidade ----------
     const DECORACAO = /^(estatua_pedroca|portal_regiao|npc_merlin|npc_atendente|npc_varek|npc_selene|npc_thorek|npc_paracelso|item_forja|item_fornalha|icone_loja_skins|icone_guilda|__DEFAULT|amb_)/;
+    const FIXO = /^dungeon_(pedra|bau)_/; // pedras rúnicas e baús das Catacumbas: ficam onde o mapa manda, mesmo em chão fechado
+    const desvio = o => FIXO.test(o.texture.key) ? (.5 - o.originX) * o.displayWidth : 0; // eles são presos pelo canto esquerdo
+    function areaDoEvento(c, o) { // o toque deles é numa área invisível do Phaser
+        const m = c.cena.dungeonEventManager; if (!m || !FIXO.test(o.texture.key)) return null;
+        for (const [id, v] of m.visuais) if (v.sprite === o) return m.logicos.get(id)?.hitbox;
+        for (const [id, v] of m.chestVisuals) if (v.sprite === o) return m.chests.get(id)?.hitbox;
+        return null;
+    }
     const ehDesenho = o => o.type === 'Sprite' || o.type === 'Image';
     const noMundo = o => o.depth < 20 || /^(npc|quest)_/.test(o.texture.key); // a viajante da caravana usa a altura do mapa como profundidade
     const ehFigura = o => ehDesenho(o) && o.scrollFactorX !== 0 && noMundo(o) && !DECORACAO.test(o.texture.key);
@@ -242,7 +251,7 @@
             c.cena.cameras.main.ignore(o);
             const eu = o === cena.player, img = o.frame?.source?.image;
             if (!o.visible || !o.active || o.alpha <= .02 || !img) continue;
-            const [x, z] = eu ? [h.x, h.z] : lugarDe(c, o), alt = Math.abs(o.displayHeight) * METRO, larg = Math.abs(o.displayWidth) * METRO;
+            const [x, z] = eu ? [h.x, h.z] : FIXO.test(o.texture.key) ? para3d(o.x + desvio(o), o.y) : lugarDe(c, o), alt = Math.abs(o.displayHeight) * METRO, larg = Math.abs(o.displayWidth) * METRO;
             c.gente.push({ o, x, z, alt, eu });
             if (eu && h.corpo) continue;
             vivos.add(o); let f = c.figuras.get(o); if (!f) c.figuras.set(o, f = M.figura(o.texture.key));
@@ -259,7 +268,7 @@
     function donoDe(c, o) {
         const { cena } = c;
         if (o === cena.playerNameText) return c.gente.find(g => g.eu);
-        const direto = c.gente.find(g => g.o && (g.o.nomeTexto === o || g.o.indicadorAlvo === o)); if (direto) return direto;
+        const direto = c.gente.find(g => g.o && (g.o.nomeTexto === o || g.o.indicadorAlvo === o || (FIXO.test(g.o.texture?.key) && o.text && !/Nv/.test(o.text) && Math.abs(o.x - g.o.x - desvio(g.o)) < 14 && g.o.y > o.y && g.o.y - o.y < 110))); if (direto) return direto;
         let melhor = null, menor = 1e9;
         for (const g of c.gente) { if (!g.o) continue; const dx = Math.abs(o.x - g.o.x), dy = g.o.y - o.y; if (dx > 60 || dy < 8 || dy > 130) continue; const d = dx + Math.abs(dy - 40) * .5; if (d < menor) { menor = d; melhor = g; } }
         return melhor;
@@ -280,7 +289,7 @@
             return t.ve && t.frente < 34 ? { x: t.x, y: t.y - sobe } : null;
         }
         const g = donoDe(c, o);
-        if (g) { if (!rua && !g.eu) return null; const t = M.paraTela(g.x, g.alt, g.z); return t.ve && t.frente < 44 ? { x: t.x + o.x - g.o.x, y: t.y + o.y - g.o.y + Math.abs(g.o.displayHeight) / 2 + 4 } : null; }
+        if (g) { if (!rua && !g.eu) return null; const t = M.paraTela(g.x, g.alt, g.z); return t.ve && t.frente < 44 ? { x: t.x + o.x - g.o.x - desvio(g.o), y: t.y + o.y - g.o.y + Math.abs(g.o.displayHeight) * g.o.originY + 4 } : null; }
         if (!rua) return null;
         if (!o.x && !o.y) { const t = M.paraTela(M.heroi.x, 1, M.heroi.z); return { x: t.x - cena.player.x, y: t.y - cena.player.y }; } // desenho feito em pontos do mundo
         const [x, z] = para3d(o.x, o.y), t = M.paraTela(x, .6, z); return t.ve && t.frente < 34 ? t : null;
@@ -343,10 +352,10 @@
             chegar(c, pt ? pt.x : x, pt ? pt.z : z, pt && pt === R.pontos.estatua ? 4.8 : 3.2, () => acionar(c, o, true)); return;
         }
         // pessoas e criaturas, da mais perto da câmera para a mais longe
-        const alvos = c.gente.filter(g => !g.eu && (g.npc || (g.o.input?.enabled && rua))).map(g => ({ g, a: M.paraTela(g.x, 0, g.z), b: M.paraTela(g.x, g.alt, g.z) })).filter(q => q.a.ve).sort((p, q) => p.a.frente - q.a.frente);
+        const alvos = c.gente.filter(g => !g.eu && (g.npc || (rua && (g.o.input?.enabled || areaDoEvento(c, g.o))))).map(g => ({ g, a: M.paraTela(g.x, 0, g.z), b: M.paraTela(g.x, g.alt, g.z) })).filter(q => q.a.ve).sort((p, q) => p.a.frente - q.a.frente);
         for (const { g, a, b } of alvos) {
             const h = Math.max(44, a.y - b.y), cy = (a.y + b.y) / 2; if (Math.abs(px - a.x) > Math.max(22, h * .4) || Math.abs(py - cy) > h / 2 + 4) continue;
-            if (g.npc) chegar(c, g.x, g.z, 2.6, () => falar(c, g.npc)); else if (g.o.playerId !== undefined) acionar(c, g.o); else chegar(c, g.x, g.z, 2.4, () => acionar(c, g.o, true));
+            if (g.npc) chegar(c, g.x, g.z, 2.6, () => falar(c, g.npc)); else if (g.o.playerId !== undefined) acionar(c, g.o); else { const area = areaDoEvento(c, g.o); chegar(c, g.x, g.z, area ? 3 : 2.4, () => acionar(c, area || g.o, true)); }
             return;
         }
         if (rua) {

@@ -1,4 +1,5 @@
 import json
+import math
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -6,7 +7,7 @@ from unittest.mock import patch
 from modules import map_movement
 
 ABERTA, FECHADA = "0", "1"
-REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho", "pico_grifo", "mina_ferro", "mina_ferro_2", "mina_ferro_3")
+REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho", "pico_grifo", "mina_ferro", "mina_ferro_2", "mina_ferro_3", "dungeon_01")
 
 
 class Mapas3DTests(unittest.TestCase):
@@ -39,10 +40,10 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao)), regiao + "_3d")
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao, cidade3d=False)), regiao)
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao, cidade3d="sim")), regiao)
-        self.assertEqual(map_movement.movement_region(self.estado(0, 0, "dungeon_01")), "dungeon_01")
+        self.assertEqual(map_movement.movement_region(self.estado(0, 0, "forja_abandonada")), "forja_abandonada")
 
     def test_nome_de_regiao_inventado_nao_derruba_o_servidor(self):
-        for nome in ("dungeon_01_3d", "_3d", "../x_3d"):
+        for nome in ("forja_abandonada_3d", "_3d", "../x_3d"):
             with self.subTest(nome):
                 estado = self.estado(50, 50, nome)
                 self.assertEqual(map_movement.region_geometry(map_movement.movement_region(estado)), (0.0, 0.0, ()))
@@ -53,7 +54,7 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertTrue(map_movement._collides(regiao + "_3d", *self.centro(FECHADA, regiao)))
 
     def test_limite_de_velocidade_continua(self):
-        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088), ("pico_grifo", 992, 1408), ("mina_ferro", 960, 1408), ("mina_ferro_2", 960, 1088), ("mina_ferro_3", 960, 1088)):
+        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088), ("pico_grifo", 992, 1408), ("mina_ferro", 960, 1408), ("mina_ferro_2", 960, 1088), ("mina_ferro_3", 960, 1088), ("dungeon_01", 256, 260)):
             with self.subTest(regiao):
                 _, novo_y, corrigido = map_movement.authorize_move(self.estado(x, y, regiao), x, y + 1000, now=1.0)
                 self.assertTrue(corrigido)
@@ -98,6 +99,20 @@ class Mapas3DTests(unittest.TestCase):
             with self.subTest((regiao, x, y)):
                 self.assertEqual(map_movement.safe_position(regiao + "_3d", x, y)[:2], (x, y))
 
+    def test_quem_entra_nas_catacumbas_chega_na_sala_do_guardiao(self):
+        self.assertEqual(map_movement.safe_position("dungeon_01_3d", 256, 224)[:2], (256, 224))
+
+    def test_da_para_chegar_perto_de_cada_runa_e_bau_das_catacumbas(self):
+        """O jogo só deixa mexer a menos de 80 px do meio da peça."""
+        mapa = json.loads((map_movement.REGIONS_DIR / "dungeon_01.tmj").read_text(encoding="utf-8"))
+        vistas = self.alcancadas("dungeon_01", 256, 224)
+        pecas = [o for c in mapa["layers"] if c["name"] == "objetos_mapa" for o in c["objects"] if o["type"] in ("dungeon_light", "dungeon_chest", "dungeon_chest_common")]
+        self.assertEqual(len(pecas), 11)
+        for peca in pecas:
+            with self.subTest(peca["name"]):
+                x, y = peca["x"] + peca["width"] / 2, peca["y"] + peca["height"] / 2
+                self.assertLess(min(math.hypot(a - x, b - y) for a, b in vistas), 70)
+
     def test_saidas_e_lugares_sao_alcancaveis(self):
         """Do ponto de chegada dá para ir andando até cada zona [x, y, largura, altura] do mapa."""
         casos = {
@@ -128,6 +143,9 @@ class Mapas3DTests(unittest.TestCase):
                 "acampamento": (360, 1260, 60, 50), "carga do nordeste": (1510, 370, 80, 50)},
             ("mina_ferro_3", 960, 1376): {
                 "andar 2": (864, 1440, 224, 32), "templo": (930, 740, 60, 50), "cemitério": (430, 910, 60, 60), "covil": (1450, 1010, 60, 60)},
+            ("dungeon_01", 256, 224): {
+                "saída": (901, 1868, 53, 43), "altar": (440, 600, 60, 40), "salão do rei": (880, 790, 40, 40), "salão do sul": (880, 1370, 60, 40),
+                "sala redonda": (1380, 1580, 40, 40), "caverna": (190, 1600, 40, 40)},
         }
         for (regiao, x, y), zonas in casos.items():
             vistas = self.alcancadas(regiao, x, y)

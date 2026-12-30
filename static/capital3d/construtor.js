@@ -115,20 +115,22 @@
   });
 
   // ---------- materiais ----------
-  const U = { tempo: { value: 0 }, vento: { value: 1 }, heroi: { value: new T.Vector3(0, 0, 0) }, raio: { value: 90 } };
+  const U = { tempo: { value: 0 }, vento: { value: 1 }, heroi: { value: new T.Vector3(0, 0, 0) }, raio: { value: 90 }, frente: { value: new T.Vector4() } };
   // recorte: o que ficar entre a câmera e o herói some num círculo pontilhado, para ele nunca se perder atrás de um telhado.
+  // uFrente (herói e lado da câmera): só onde o Mundo pede muroPerto, some também o muro colado nele.
   function ajustar(m, { recorte = true, vento = 0, semVirar = false } = {}) {
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uTempo: U.tempo, uVento: U.vento, uHeroi: U.heroi, uRaio: U.raio });
+      Object.assign(s.uniforms, { uTempo: U.tempo, uVento: U.vento, uHeroi: U.heroi, uRaio: U.raio, uFrente: U.frente });
+      if (recorte) s.vertexShader = 'varying vec2 vPlano;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n        vPlano=(modelMatrix*vec4(transformed,1.)).xz;');
       if (vento) s.vertexShader = 'uniform float uTempo,uVento;\n' + s.vertexShader.replace('#include <begin_vertex>',
         `#include <begin_vertex>
         float fz=position.x*.7+position.z*.5; transformed.x+=(sin(uTempo*1.6+fz)+.5*sin(uTempo*3.7+fz*2.3))*uVento*${vento.toFixed(3)}*${semVirar ? 'uv.y' : '1.0'};`);
       let f = s.fragmentShader;
       if (semVirar) f = f.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
       if (semVirar) f = f.replace(/\( gl_FrontFacing \) \? (\w+) : \w+/g, '$1');
-      if (recorte) f = 'uniform vec3 uHeroi; uniform float uRaio;\n' + f.replace('#include <clipping_planes_fragment>',
+      if (recorte) f = 'uniform vec3 uHeroi; uniform float uRaio; uniform vec4 uFrente; varying vec2 vPlano;\n' + f.replace('#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-        if(1./gl_FragCoord.w<uHeroi.z-1.6){float dh=distance(gl_FragCoord.xy,uHeroi.xy);
+        if(1./gl_FragCoord.w<uHeroi.z-1.6 || dot(vPlano-uFrente.xy,uFrente.zw)>.3){float dh=distance(gl_FragCoord.xy,uHeroi.xy);
           float pt=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
           if(dh<uRaio && smoothstep(uRaio*.55,uRaio,dh)<=pt) discard;}`);
       s.fragmentShader = f;

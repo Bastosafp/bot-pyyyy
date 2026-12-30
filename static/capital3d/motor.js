@@ -325,7 +325,7 @@
   }
 
   // ---------- câmera ----------
-  let giro = 0, inclina = .56, zoom = 1.12, giroAlvo = 0;
+  let giro = 0, inclina = W.inclina || .56, zoom = 1.12, giroAlvo = 0;
   const girar = (dx, dy) => { giroAlvo -= dx * .006; inclina = Math.min(1.05, Math.max(.3, inclina + dy * .004)); };
   const aproximar = k => { zoom = Math.min(1.7, Math.max(.45, zoom * k)); };
 
@@ -443,7 +443,7 @@
     cam.position.set(alvo.x + Math.sin(giro) * Math.cos(ang) * dist, alvo.y + Math.sin(ang) * dist, alvo.z + Math.cos(giro) * Math.cos(ang) * dist); if (!la && window.Rio.chaoEm) cam.position.y = Math.max(cam.position.y, window.Rio.chaoEm(cam.position.x, cam.position.z) + 2.5); cam.lookAt(alvo); cam.updateMatrixWorld();
     cena.fog.near = dist + (leve ? 6 : 12); cena.fog.far = dist + (leve ? 32 : W.longe || 78); if (cam.far !== cena.fog.far + 6) { cam.far = cena.fog.far + 6; cam.updateProjectionMatrix(); }
     v3.set(heroi.x, 1.2 + (la ? 0 : window.Rio.altura(heroi.x, heroi.z)), heroi.z).applyMatrix4(cam.matrixWorldInverse); const prof = -v3.z; v3.applyMatrix4(cam.projectionMatrix); const pr = render.getPixelRatio();
-    U.heroi.value.set((v3.x * .5 + .5) * innerWidth * pr, (v3.y * .5 + .5) * innerHeight * pr, prof); U.raio.value = innerHeight * pr * 3.4 / (prof * .65);
+    U.heroi.value.set((v3.x * .5 + .5) * innerWidth * pr, (v3.y * .5 + .5) * innerHeight * pr, prof); if (W.muroPerto) U.frente.value.set(heroi.x, heroi.z, Math.sin(giro), Math.cos(giro)); U.raio.value = innerHeight * pr * 3.4 / (prof * .65);
 
     if (la) perto = sala.luzes; else perto = C.LAMPADAS.map(l => [l, (l.x - heroi.x) ** 2 + (l.z - heroi.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(a => a[0]);
     pontos.slice(0, 3).forEach((p, i) => { const l = perto[i]; if (!l) { p.intensity = 0; return; } p.position.copy(l); p.color.setHex(l.cor || 0xffa050).convertSRGBToLinear(); p.distance = la ? 14 : 11; p.intensity = (la ? (i ? .75 : 1.7) : luz.noite * 1.7 * Math.max(0, 1 - Math.hypot(l.x - heroi.x, l.z - heroi.z) / 13)) * (calmo ? 1 : .94 + .06 * Math.sin(t * 9 + i * 2)); });

@@ -1,4 +1,4 @@
-// Mina de Ferro: o que os três andares têm em comum (caverna, luz e peças de mineração).
+// Lugares debaixo da terra: o que os três andares da Mina de Ferro e as Catacumbas (dungeon.js) têm em comum (caverna, luz e peças).
 // Cada andar (mina1.js, mina2.js, mina3.js) só diz onde fica cada coisa, em blocos do mapa 2D. Relevo em mina*_dados.js.
 window.criarMina = function (d) {
   'use strict';
@@ -8,7 +8,7 @@ window.criarMina = function (d) {
   const COR = { quente: 0xff9a3c, verde: 0x2effa8, azul: 0x3fc4ff }, POCAS = [];
 
   const G = window.criarTerreno({
-    estradas: [], terreiros: [], morros: [], planos: [], serra: [6, 5], malha: 192, neve: 99, piso, terra: d.terra || [.8, .68, .56], grama: [.5, .5, .5], semMato: () => true,
+    estradas: [], terreiros: [], morros: [], planos: [], serra: [6, 5], malha: 192, neve: 99, piso, terra: d.terra || [.8, .68, .56], grama: [.5, .5, .5], semMato: () => true, // d.chao: piso próprio, no lugar do terreno
     nivel(x, z) { const f = Math.max(Math.abs(x), -z) - 39; return alto(x, z) - suave(4.5, 9, f) * 40; } // fora da rocha só há escuro
   });
 
@@ -144,7 +144,7 @@ window.criarMina = function (d) {
   function brasas() { for (const [x, z, r = 3] of d.brasas || []) em(x, z, 0, () => clarao(0, .9, .6, 'quente', r)); }
 
   C.construir = () => {
-    materiais(); G.calcular(); R.basalto({ cinzas: d.cinzas, margem: 6 }); d.montar(); brasas(); entulho();
+    materiais(); d.materiais?.(); G.calcular(); R.basalto({ cinzas: d.cinzas, margem: d.margem ?? 6 }); d.montar(); brasas(); entulho();
     // só vale a parede do mapa: as peças já estão em chão fechado
     C.SOLIDOS.length = C.REDONDOS.length = 0; for (let i = 0; i < D.caixas.length; i += 4) { const [x, z, a, b] = D.caixas.slice(i, i + 4); C.SOLIDOS.push([-39 + x * CASA, -39 + z * CASA, -39 + (x + a) * CASA, -39 + (z + b) * CASA]); }
     if (d.portal) { const [x, z] = d.portal.map(m); window.Natureza.noChao(x, z, () => window.Marcos.portal(x, z)); C.PORTAL.y = alto(x, z); }
@@ -153,8 +153,8 @@ window.criarMina = function (d) {
   // debaixo da terra não tem dia nem noite
   const luz = { dir: [-.25, 1, .42], sol: 0xe2d8ec, fs: 1.35, ceu: 0x8f8aa6, chao: 0x5a4636, fc: 1, nevoa: 0x0b0914, exp: 1.12, noite: 1, ator: 0xd8cfd8, ...d.luz };
   window.Mundo = {
-    limites: [m(.6), m(d.norte || .6), m(59.4), m(59.6)], inicio: d.inicio.map(m), passo: 5.4, casa: .65, tufos: 0, campo: [-40, -40, 40, 42], aves: null, avesAlto: 10, longe: 46, horas: { dia: luz, tarde: luz, noite: luz }, chao: g => G.criarChao(g),
-    montar(cidade) { if (D.agua.length) R.rios(cidade, D.agua, { corre: d.corre ?? 1, tom: [.62, .72, .95] }); clareiras(cidade); }, gente: [], nomes: {}
+    limites: [m(.6), m(d.norte || .6), m(59.4), m(59.6)], inicio: d.inicio.map(m), passo: 5.4, casa: .65, tufos: 0, campo: [-40, -40, 40, 42], aves: null, avesAlto: 10, longe: 46, horas: { dia: luz, tarde: luz, noite: luz }, inclina: d.inclina, muroPerto: d.muroPerto, chao: d.chao || (g => G.criarChao(g)),
+    montar(cidade) { if (D.agua.length) R.rios(cidade, D.agua, { corre: d.corre ?? 1, tom: d.tom || [.62, .72, .95] }); clareiras(cidade); }, gente: [], nomes: {}
   };
-  return { m, alto, em, pau, corda, poca, clarao, lampiao, poste, barril, caixote, pedra, trilho, vagonete, escora, cerca, escombros, telheiro, tenda, toldo, jaula, elevador, fogueira, tocha, cristais, costelas, cranio, losango, pilar, portaAna, anao, estandarte, lapide, corrente, PEDRA, PAU, ESCURO, FERRO, sorte };
+  return { D, R, m, alto, em, bola: (...a) => O.bola(...a), pau, corda, poca, clarao, lampiao, poste, barril, caixote, pedra, trilho, vagonete, escora, cerca, escombros, telheiro, tenda, toldo, jaula, elevador, fogueira, tocha, cristais, costelas, cranio, losango, pilar, portaAna, anao, estandarte, lapide, corrente, PEDRA, PAU, ESCURO, FERRO, sorte };
 };
