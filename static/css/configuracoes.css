@@ -20,6 +20,7 @@
 #config-eldora input[type="range"]{grid-column:1/-1;width:100%;height:44px;margin:0;accent-color:#c9a45c;cursor:pointer;touch-action:pan-y}
 #config-eldora select{min-height:46px;padding:0 12px;border:1px solid rgba(211,190,132,.35);border-radius:10px;background:#12252b;color:#f4ead2;font:inherit}
 #config-eldora .config-botao{width:100%;min-height:50px;margin-top:20px;border:1px solid rgba(211,190,132,.4);border-radius:12px;background:#183139;color:#f4ead2;font:600 16px/1 "Segoe UI",Arial,sans-serif;cursor:pointer}
+#config-eldora .config-versao{margin:28px 0 0;color:#b8c4c2;font-size:14px;text-align:center;user-select:text!important;-webkit-user-select:text!important}
 #config-eldora .switch{width:52px;height:30px}
 #config-eldora .slider-round:before{width:24px;height:24px}
 #config-eldora :focus-visible,#config-eldora .switch input:focus-visible+.slider-round{outline:2px solid #ebc975;outline-offset:2px}

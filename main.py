@@ -28,6 +28,7 @@ from pvp.coliseum_rewards import (
     season_is_expired,
 )
 from pvp.entry_quota import DAILY_FREE_ENTRIES, consume_daily_entries, get_daily_entry_quota
+from modules.versao_jogo import calcular_versao
 from modules.webapp_api import webapp_bp
 from modules.game_data.skills import SKILL_DATA
 from modules.game_data.monsters import MONSTERS_DATA
@@ -291,9 +292,11 @@ app.config['SISTEMA_CACADA'] = sistema_cacada
 # 2. ROTAS PRINCIPAIS (TELA INICIAL E QUESTS)
 # ==============================================================================
 
+VERSAO_JOGO = calcular_versao(app.root_path)
+
 @app.route('/')
 def home():
-    return render_template('index.html')
+    return render_template('index.html', versao_jogo=VERSAO_JOGO)
 
 @app.route('/login')
 def pagina_login():

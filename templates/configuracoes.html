@@ -68,6 +68,7 @@
                 <select id="config-idioma"><option value="pt">Português</option><option value="es">Espanhol</option><option value="en">Inglês</option></select>
             </label>
             <button type="button" class="config-botao" onclick="window.location.href='/login'">Trocar de herói</button>
+            {% if versao_jogo %}<p class="config-versao">Mundo de Eldora, versão {{ versao_jogo }}</p>{% endif %}
         </div>
     </div>
 </section>
