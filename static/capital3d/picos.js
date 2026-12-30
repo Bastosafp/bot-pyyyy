@@ -18,7 +18,7 @@
   // altura que uma encosta pode ter sem tapar quem anda logo ao norte dela
   function folga(X, Z) { for (let k = 1; k < 13; k++) for (const e of [-1.2, 0, 1.2]) if (vale(X + e, Z - k) > 0) return base(Z - k) - base(Z) + .1 + (k - 1) * .82; return 99; }
 
-  const G = window.criarTerreno({
+  const G = window.criarTerreno({ pedrinhas: [0x7d8ba6, 0x5f6d8a, 0xdfe8f4],
     estradas: TRILHAS.map(l => [.62, l]), terreiros: [], morros: [], planos: [], malha: 224, nevasca: true, terra: [.92, 1.85, 4.9], orla: [.5, .56, .68],
     semMato: (x, z) => { const d = vales(bl(x), bl(z)); return d < -2 || d > .7 || dTrilha(bl(x), bl(z)) < 1.4; },
     nivel(x, z) {

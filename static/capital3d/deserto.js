@@ -20,7 +20,7 @@
 
   const LAGO = Array.from({ length: 30 }, (_, i) => { const a = i / 30 * 2 * PI, r = 1 + .08 * S(3 * a + 1) + .06 * S(5 * a); return [30 + S(a) * 4.6 * r, 41.6 + K(a) * 2.5 * r]; }), PALMAS = [[24.2, 42.4, 5.4], [25.6, 45.8, 4.6], [35.8, 41.2, 5.6], [34.8, 45.6, 4.4], [26.4, 38.6, 5], [33.6, 38.2, 4.6], [23.2, 40.6, 4], [37, 43.6, 4.2], [22.8, 44.4, 3.6]];
   const GIROS = [[50, 20.4, 3], [45.8, 16.4, 1.6], [54.6, 24, 1.7]]; // redemoinhos de areia
-  const G = window.criarTerreno({
+  const G = window.criarTerreno({ pedrinhas: [0xa9764a, 0xc08c58, 0x8f6440],
     estradas: TRILHAS.map(l => [.55, l]), terreiros: [], morros: [], planos: [], malha: 224, areia: true, neve: 99, terra: [.98, .98, .92], lago: LAGO, aguaDe: -80, corre: [200, 210], beira: [23, 37, 37, 46.5], peixes: { x: 30, z: 41.6, a: 3.6, b: 1.8, regias: [[27, 41], [27.6, 42.2], [32.6, 42.8], [33, 41], [28.8, 40.2]] },
     semMato: (x, z) => { const q = G.molhada(x, z); return q < -4.4 || q > -.9; }, // capim só na beira do oásis
     nivel(x, z) {

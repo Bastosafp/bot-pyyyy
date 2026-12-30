@@ -7,7 +7,7 @@ window.criarMina = function (d) {
   const PAU = [0x86643c, 0x745432, 0x967248, 0x64482c], ESCURO = 0x52391f, FERRO = 0x5a5f6e, PEDRA = d.pedra || 0x76748a, OSSO = 0xcfc0a4, sorte = l => l[Math.floor(rnd(0, l.length))];
   const COR = { quente: 0xff9a3c, verde: 0x2effa8, azul: 0x3fc4ff }, POCAS = [];
 
-  const G = window.criarTerreno({
+  const G = window.criarTerreno({ coberto: true,
     estradas: [], terreiros: [], morros: [], planos: [], serra: [6, 5], malha: 192, neve: 99, piso, terra: d.terra || [.8, .68, .56], grama: [.5, .5, .5], semMato: () => true, // d.chao: piso próprio, no lugar do terreno
     nivel(x, z) { const f = Math.max(Math.abs(x), -z) - 39; return alto(x, z) - suave(4.5, 9, f) * 40; } // fora da rocha só há escuro
   });

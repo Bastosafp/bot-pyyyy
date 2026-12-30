@@ -71,26 +71,26 @@
     // manchas largas da grama guardadas no azul da máscara: o chão leve lê tudo de uma vez
     const im = g.getImageData(0, 0, n, n), tg = gr.map.image, lin = v => { v = ((v % tg.width) + tg.width) % tg.width; return v | 0; }; for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const c = v => (v / e - TAM / 2) * .043 * tg.width; im.data[(z * n + x) * 4 + 2] = Math.min(255, 510 * Math.pow(tg.data[(lin(c(z)) * tg.width + lin(c(x))) * 4 + 1] / 255, 2.2)); } g.putImageData(im, 0, 0);
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { tCal: { value: ca.map }, tMas: { value: mask } });
-      s.fragmentShader = 'uniform sampler2D tCal,tMas; float misto;\n' + window.Rio.GLSL + s.fragmentShader.replace('#include <map_fragment>', `
+      Object.assign(s.uniforms, { uTempo: U.tempo, tCal: { value: ca.map }, tMas: { value: mask } });
+      s.fragmentShader = 'uniform sampler2D tCal,tMas; float misto;\n' + O.NUVEM + window.Rio.GLSL + s.fragmentShader.replace('#include <map_fragment>', `
         float grama=gramaRio(vUv); if(grama<0.) discard;
         vec4 g1=mapTexelToLinear(texture2D(map,vUv*.21)), g2=mapTexelToLinear(texture2D(map,vUv*.043)), ca=mapTexelToLinear(texture2D(tCal,vUv*.36));
         vec2 mu=(vUv+${(TAM / 2).toFixed(1)})/${TAM.toFixed(1)}; mu+=vec2(sin(vUv.y*1.9)+sin(vUv.y*4.3),sin(vUv.x*1.7)+sin(vUv.x*4.9))*.0011; float borda=texture2D(tCal,vUv*.36).g-.42;
         vec3 mk=texture2D(tMas,mu).rgb; misto=smoothstep(.44,.56,mk.r+borda*1.1);
         vec3 gm=g1.rgb*(.5+g2.g*3.4); gm=mix(gm,vec3(.16,.11,.065)*(.6+g1.g*3.),smoothstep(.02,.5,mk.r+borda*.4)*.75);
-        diffuseColor.rgb*=mix(gm,ca.rgb*(.75+g2.g*1.8),misto)*(1.-.62*mk.g)*(.45+.55*smoothstep(0.,.3,grama));`)
+        diffuseColor.rgb*=mix(gm,ca.rgb*vec3(.84,.82,.8)*(.75+g2.g*1.8),misto)*(1.-.62*mk.g)*(.45+.55*smoothstep(0.,.3,grama))*nuvem(vUv);`)
         .replace('#include <normal_fragment_maps>', T.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vUv \)/g, 'texture2D( normalMap, vUv*.36 )').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*misto;'));
     };
     m.customProgramCacheKey = () => 'chao';
     // no leve o chão ocupa quase a tela toda: menos leituras de pintura, e a conta da margem só perto do rio
     const l = O.barato(m); l.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { tCal: { value: ca.map }, tMas: { value: mask } });
-      s.fragmentShader = 'uniform sampler2D tCal,tMas;\n' + window.Rio.GLSL + s.fragmentShader.replace('#include <map_fragment>', `
+      Object.assign(s.uniforms, { uTempo: U.tempo, tCal: { value: ca.map }, tMas: { value: mask } });
+      s.fragmentShader = 'uniform sampler2D tCal,tMas;\n' + O.NUVEM + window.Rio.GLSL + s.fragmentShader.replace('#include <map_fragment>', `
         float grama=vUv.y>50.?gramaRio(vUv):1.; if(grama<0.) discard;
         vec4 g1=mapTexelToLinear(texture2D(map,vUv*.21)), tc=texture2D(tCal,vUv*.36), ca=mapTexelToLinear(tc);
         vec3 mk=texture2D(tMas,(vUv+${(TAM / 2).toFixed(1)})/${TAM.toFixed(1)}).rgb; float borda=tc.g-.42, onda=mk.b*.5;
         vec3 gm=g1.rgb*(.5+onda*3.4); gm=mix(gm,vec3(.16,.11,.065)*(.6+g1.g*3.),smoothstep(.02,.5,mk.r+borda*.4)*.75);
-        diffuseColor.rgb*=mix(gm,ca.rgb*(.75+onda*1.8),smoothstep(.44,.56,mk.r+borda*1.1))*(1.-.62*mk.g)*(.45+.55*smoothstep(0.,.3,grama));`);
+        diffuseColor.rgb*=mix(gm,ca.rgb*vec3(.84,.82,.8)*(.75+onda*1.8),smoothstep(.44,.56,mk.r+borda*1.1))*(1.-.62*mk.g)*(.45+.55*smoothstep(0.,.3,grama))*nuvem(vUv);`);
     }; l.customProgramCacheKey = () => 'chaoLeve';
     const p = new T.PlaneGeometry(TAM * 1.7, TAM * 1.7).rotateX(-Math.PI / 2), uv = p.attributes.uv, po = p.attributes.position; for (let i = 0; i < 4; i++) uv.setXY(i, po.getX(i), po.getZ(i));
     mask.wrapS = mask.wrapT = T.ClampToEdgeWrapping;
@@ -110,11 +110,11 @@
       const w = (.35 + .65 * b) * (.6 + .2 * id) * (.82 + .26 * g), c = estrela ? [.62, .72, .86] : faixa ? [1.12, .86, .5] : [1, .93, .82];
       return [w * c[0], w * c[1], w * c[2], b + g * .2];
     }, 4);
-    const m = O.ajustar(new T.MeshStandardMaterial(Object.assign({ roughness: .85 }, t)), { recorte: false }); MAT.praca = m;
+    const m = O.ajustar(new T.MeshStandardMaterial(Object.assign({ roughness: .85, color: new T.Color(.8, .78, .75) }, t)), { recorte: false }); MAT.praca = m;
     const p = new T.Mesh(new T.CircleGeometry(7, 64).rotateX(-Math.PI / 2), m); p.position.y = .035; p.receiveShadow = true; cidade.add(p);
     // pedestal de oito lados da arte original
-    const P = 0xcfc4ae, oito = (y, a, b, h, cor = P) => O.cilindro('liso', 0, y, 0, a, b, h, cor, 8, { ry: Math.PI / 8, ao: .8 });
-    oito(.12, 3, 3.1, .24, 0xb9ad97); oito(.5, 2.1, 2.3, .55); oito(1.1, 1.75, 1.8, .75, 0xb3a791); oito(1.58, 2.15, 1.8, .24); oito(1.8, 1.8, 2.1, .2); oito(1.93, 1.5, 1.55, .08, 0xdcd2bd);
+    const P = 0xb3a78f, oito = (y, a, b, h, cor = P) => O.cilindro('ponte', 0, y, 0, a, b, h, cor, 8, { ry: Math.PI / 8, ao: .8 });
+    oito(.12, 3, 3.1, .24, 0x9c907a); oito(.5, 2.1, 2.3, .55); oito(1.1, 1.75, 1.8, .75, 0x998d78); oito(1.58, 2.15, 1.8, .24); oito(1.8, 1.8, 2.1, .2); oito(1.93, 1.5, 1.55, .08, 0xc4b99f);
     const mc = new T.MeshStandardMaterial({ color: 0x1565d0, emissive: 0x0336a0, emissiveIntensity: .8, roughness: .12, metalness: .15, flatShading: true });
     mc.color.convertSRGBToLinear();
     const cr = (r, h, x, y, z) => { const g = new T.OctahedronGeometry(r), o = new T.Mesh(g, mc); o.scale.set(1, h, 1); o.position.set(x, y, z); o.castShadow = r > .4; cidade.add(o); return o; };
@@ -285,7 +285,7 @@
 
   // ---------- montagem ----------
   const NOMES = { varek: 'Capitão Varek', selene: 'Arquimaga Selene', thorek: 'Mestre-Artesão Thorek', paracelso: 'Alquimista Paracelso', merlin: 'Merlin', flora: 'Lojista Flora', lyria: 'Lyria', barda: 'Barda', refinador: 'Atendente do Refino', mercadora: 'Atendente do Mercado', intendente: 'Atendente da Sede', costureira: 'Atendente da Loja', ...W.nomes };
-  let viajando = false, sombraNova = true, perto = [], heroi = { x: W.inicio[0], z: W.inicio[1], olha: Math.PI, giro: Math.PI, anda: false }, fumaca, ar, portas = [], aves = [];
+  let viajando = false, sombraNova = true, perto = [], heroi = { x: W.inicio[0], z: W.inicio[1], olha: Math.PI, giro: Math.PI, anda: false }, fumaca, ar, portas = [], aves = [], borboletas = [];
   const carregar = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error('imagem não abriu')); i.src = src; });
   const respiro = t => { window.Motor.passo(t); return new Promise(r => setTimeout(r, 30)); };
   async function montar() {
@@ -293,12 +293,13 @@
     await respiro('Erguendo as casas'); C.construir(); window.Marcos.construir(); if (CAPITAL) criarPraca(); window.Rio.criar(cidade); criarPortal(); W.montar?.(cidade, brilho);
     await respiro('Plantando o gramado'); const ocupado = W.chao ? W.chao(cidade) : criarChao();
     const v = W.tufos, [cx0, cz0, cx1, cz1] = W.campo, cap = W.capim || [0x7da23f, 0x6b8f36, 0x93b04e, 0x587d2d];
+    let mx = 0, mz = 0; // o capim nasce em moitas de seis
     for (let i = 0; i < v; i++) {
-      const x = rnd(cx0, cx1), z = rnd(cz0, cz1); if (ocupado(x, z)) continue; const s = rnd(.3, .62), r = rnd(0, 3.14);
-      O.por('capim', O.malha([-s, 0, 0, s, 0, 0, s, s * 1.3, 0, -s, s * 1.3, 0], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [.45, .45, .45, .45, .45, .45, 1, 1, 1, 1, 1, 1], [0, 1, 2, 0, 2, 3]), O.TR(x, CAPITAL ? 0 : window.Rio.altura(x, z), z, r), cap[i % 4]);
+      let x = rnd(cx0, cx1), z = rnd(cz0, cz1); if (i % 6) { const a = x * 9, f = .25 + 1.1 * O.hash(i, 3, 5); x = mx + Math.sin(a) * f; z = mz + Math.cos(a) * f; } else { mx = x; mz = z; } if (ocupado(x, z) || (CAPITAL && Math.hypot(x, z) < 7.4)) continue; const s = rnd(.3, .62), r = rnd(0, 3.14);
+      O.por('capim', O.malha([-s, 0, 0, s, 0, 0, s, s * 1.3, 0, -s, s * 1.3, 0], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [.6, .6, .6, .6, .6, .6, 1.12, 1.12, 1.12, 1.12, 1.12, 1.12], [0, 1, 2, 0, 2, 3]), O.TR(x, CAPITAL ? 0 : window.Rio.altura(x, z), z, r), cap[i % 4]);
       if (i % 14 === 0 && W.flores) W.flores(x, z, i / 14); else if (i % 14 === 0) for (let k = 0; k < 4; k++) O.caixa('liso', x + rnd(-.5, .5), rnd(.22, .4), z + rnd(-.5, .5), .1, .06, .1, [0xf4f0e8, 0xf6c945, 0xd96bd0][i % 3], { ry: k, encostada: true });
     }
-    O.fechar(cidade);
+    window.Terreno?.beiras(); O.fechar(cidade);
     // a porta de cada sala é a mais perto do ponto marcado em salas.js
     for (const d of Object.values(SALAS)) { const p = C.PORTAS.reduce((m, q) => Math.hypot(q.centro.x - d.perto[0], q.centro.z - d.perto[1]) < Math.hypot(m.centro.x - d.perto[0], m.centro.z - d.perto[1]) ? q : m); d.porta = { x: p.centro.x, z: p.centro.z }; plaquinha(d); }
     for (const p of C.PORTAS) {
@@ -311,6 +312,8 @@
     fumaca = particulas(C.FUMACA, 7, 0, 0xb9b4ae); const soltos = []; for (let i = 0; i < 120; i++) soltos.push(new T.Vector3(rnd(cx0 + 8, cx1 - 8), rnd(.4, 2), rnd(cz0 + 5, cz1 - 1))); if (W.avesAlto) for (const p of soltos) p.y += window.Rio.altura(p.x, p.z); ar = particulas(soltos, 1, 1, 0xffd98a);
     const ga = new T.BufferGeometry(); ga.setAttribute('position', new T.Float32BufferAttribute([0, 0, -.18, 0, 0, .18, .75, 0, -.05], 3)); const ma = new T.MeshBasicMaterial({ color: 0x2a2a33, side: T.DoubleSide });
     for (let i = 0; W.aves !== null && i < 6; i++) { const g = new T.Group(), a = new T.Mesh(ga, ma), b = new T.Mesh(ga, ma); b.scale.x = -1; g.add(a, b); cidade.add(g); aves.push({ g, a, b, f: rnd(0, 6), r: rnd(9, 17), h: rnd(10, 12.5) + (W.avesAlto || 0), v: rnd(.16, .26) }); }
+    const gb = new T.PlaneGeometry(.17, .22).rotateX(-Math.PI / 2).translate(.085, 0, 0); // borboletas: ficam sempre por perto do herói, no gramado
+    for (let i = 0; !calmo && W.borboletas && i < 7; i++) { const g = new T.Group(), mb = new T.MeshBasicMaterial({ color: W.borboletas[i % W.borboletas.length], side: T.DoubleSide }), a = new T.Mesh(gb, mb), b = new T.Mesh(gb, mb); b.scale.x = -1; g.add(a, b); cidade.add(g); borboletas.push({ g, a, b, f: i * 1.7, x: 1e9, z: 0, ocupado }); }
 
     await respiro('Chamando os moradores'); const S = window.SPRITES, im = {};
     if (CAPITAL) await moradoresDaCapital(S, im); else for (const [id, x, z, o] of W.gente) ator(await carregar(S[id]), x, z, { id, ...o });
@@ -453,6 +456,11 @@
     if (espiral) espiral.rotation.z = -t * .9; moverEstatua(dt, giro); if (!la) { window.Rio.mover(dt, t, heroi); window.Marcos.mover?.(dt, t); }
     for (const p of portas) { const d = Math.hypot(heroi.x - p.c.x, heroi.z - p.c.z) < 2.9 ? -1.75 : 0; p.a += (d - p.a) * Math.min(1, dt * 5); p.m.rotation.y = p.a; }
     for (const a of aves) { const k = a.f + t * a.v; a.g.position.set(Math.cos(k) * a.r, a.h + Math.sin(t + a.f), W.aves + Math.sin(k) * a.r); a.g.rotation.y = -k; const b = Math.sin(t * 9 + a.f * 5) * .6; a.a.rotation.z = b; a.b.rotation.z = -b; a.g.visible = luz.noite < .8; }
+    for (const a of borboletas) {
+      a.g.visible = !la && luz.noite < .6; if (!a.g.visible) continue;
+      if (Math.hypot(a.x - heroi.x, a.z - heroi.z) > 12) { const q = t * 3 + a.f * 5, r = 4 + a.f * .6, x = heroi.x + Math.sin(q) * r, z = heroi.z + Math.cos(q) * r; if (a.ocupado(x, z)) { a.g.visible = false; continue; } a.x = x; a.z = z; }
+      const k = t * .5 + a.f, x = a.x + Math.sin(k) * 1.3 + Math.sin(k * 2.7) * .4, z = a.z + Math.cos(k * 1.2) * 1.1, bate = Math.sin(t * 13 + a.f * 4) * 1.05; a.g.position.set(x, window.Rio.altura(x, z) + .75 + .3 * Math.sin(k * 2.1), z); a.g.rotation.y = k * 1.4; a.a.rotation.z = bate; a.b.rotation.z = -bate;
+    }
     fumaca.uniforms.forca.value = .34 - .16 * luz.noite; ar.uniforms.forca.value = .35 + .6 * luz.noite;
     if (Math.max(Math.abs(heroi.x - ancora.x), Math.abs(heroi.z - ancora.y)) > (leve ? 6 : 3)) { ancora.set(heroi.x, heroi.z); sombraNova = true; }
     if (sombraNova) { if (!la) esconderMiudezas(); sol.target.position.set(ancora.x, W.avesAlto && !la ? window.Rio.altura(ancora.x, ancora.y) : 0, ancora.y); sol.position.copy(sol.target.position).addScaledVector(luz.dir, 65); render.shadowMap.needsUpdate = true; sombraNova = false; }

@@ -116,6 +116,8 @@
 
   // ---------- materiais ----------
   const U = { tempo: { value: 0 }, vento: { value: 1 }, heroi: { value: new T.Vector3(0, 0, 0) }, raio: { value: 90 }, frente: { value: new T.Vector4(0, 0, 0, 0) } };
+  // sombra de nuvem que passa pelo chão, só com contas: vale também no modo leve
+  const NUVEM = `uniform float uTempo; float nuvem(vec2 p){ p+=vec2(.6,.25)*uTempo; float n=sin(p.x*.1+sin(p.y*.07)*1.6)+sin(p.y*.12+sin(p.x*.06+1.3)*1.7)+.4*sin((p.x+p.y)*.31+2.); return 1.-.3*smoothstep(.35,1.35,n); }\n`;
   // recorte: o que ficar entre a câmera e o herói some num círculo pontilhado, para ele nunca se perder atrás de um telhado.
   // uFrente (herói e lado da câmera): só onde o Mundo pede muroPerto, some também o muro colado nele.
   function ajustar(m, { recorte = true, vento = 0, semVirar = false } = {}) {
@@ -251,5 +253,5 @@
     por(mat, malha(p, no, u, c, ix));
   }
 
-  window.Oficina = { T, rnd, hash, ruido, textura, TEX, tela, texBrilho, U, ajustar, barato, MAT, criarMateriais, por, fechar, TR, dentro, mundo, caixa, cilindro, bola, viga, malha, folhagem, corLin, suave };
+  window.Oficina = { T, rnd, hash, ruido, textura, TEX, tela, texBrilho, U, ajustar, barato, NUVEM, MAT, criarMateriais, por, fechar, TR, dentro, mundo, caixa, cilindro, bola, viga, malha, folhagem, corLin, suave };
 })();

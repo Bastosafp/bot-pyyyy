@@ -199,7 +199,7 @@
   window.Marcos.mover = (dt, t) => { if (pas) pas.rotation.z = -t * (calmo ? .08 : .55); };
   window.Mundo = {
     limites: [m(.35), m(.1), m(59.65), m(59.4)], inicio: [m(57), m(29.7)], passo: 5.4, casa: .65, tufos: 7500, capim: [0x8fd04a, 0x79bd3e, 0xa9dc5a, 0x69ab36],
-    campo: [-45, -44, 45, 43], aves: null, chao: g => G.criarChao(g),
+    campo: [-45, -44, 45, 43], aves: null, borboletas: [0xb9c8ff, 0xffffff, 0xffd257], chao: g => G.criarChao(g),
     montar(cidade, brilho) { cidade.add(pas); for (const [x, y, z, r] of [[ARCO[0], 1.8, ARCO[1] + .2, 2], [URSO[0], .7, URSO[1] + 1, 2.2]]) { const b = brilho(0x2f9bff, r); b.position.set(x, y, z); b.material.opacity = .35; cidade.add(b); } },
     flores: (x, z, i) => { for (let k = 0; k < 3; k++) flor(x + rnd(-.6, .6), z + rnd(-.6, .6), [0xfafafa, 0xf6c945, 0x7f9cf0, 0xfafafa, 0xf6c945][i % 5]); },
     gente: [], nomes: {}

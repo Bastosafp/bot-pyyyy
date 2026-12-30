@@ -138,7 +138,7 @@
   window.Marcos.mover = (dt, t) => { if (pas) pas.rotation.z = -t * (calmo ? .08 : .55); };
   window.Mundo = {
     limites: [m(.35), m(.1), m(59.65), m(59.4)], inicio: [m(25), m(19)], passo: 5.4, tufos: 7500, capim: [0xa6cf4a, 0x8fbf3e, 0xbcdc5a, 0x7dae36],
-    campo: [-45, -44, 45, 43], aves: 0, chao: g => G.criarChao(g),
+    campo: [-45, -44, 45, 43], aves: 0, borboletas: [0xfff1b8, 0xffa34d, 0xb9d4ff], chao: g => G.criarChao(g),
     montar(cidade, brilho) { placa(cidade, m(40.6), m(3), 'Picos Gelados · nível 85'); cidade.add(pas); for (const p of OLHOS) { const b = brilho(0x8a2cff, 1.5); b.position.copy(p); b.material.opacity = .38; cidade.add(b); } },
     flores: (x, z, i) => { for (let k = 0; k < 3; k++) flor(x + rnd(-.6, .6), z + rnd(-.6, .6), [0xfafafa, 0xf6c945, 0xfafafa, 0xd96bd0, 0xe85d75][i % 5]); },
     // posições de static/js/mapa.js; o passeio de Grom fica entre o portal e o rio

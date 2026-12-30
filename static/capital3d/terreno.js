@@ -3,7 +3,7 @@
 // d: { estradas: [[meia largura em metros, pontos]], terreiros: [[x, z em metros, a, b]], morros: [[x, z, raio, altura]], planos: [[x, z, a, b]],
 //      serra: [alto, quinas], monte(x, z), rio: [[x, z, largura]], lago: [pontos], ponte: { x0, x1, z, l }, corre: [z do lago, z do rio], beira: [x0, x1, z0, z1], aguaDe: x em metros onde a água começa (8),
 //      peixes: { x, z, a, b, regias }, grama: [r, g, b], terra: [r, g, b], orla: [r, g, b] do mato ralo em volta da terra, folhas: 0 a 1,
-//      nivel(x, z, fora, serra): altura própria da região, malha: divisões do chão, nevasca: chão de neve, areia: chão de areia com mato só na beira da água, piso: textura de granito, ocre e mato, neve: altura da neve, semMato(x, z) }
+//      nivel(x, z, fora, serra): altura própria da região, malha: divisões do chão, nevasca: chão de neve, areia: chão de areia com mato só na beira da água, piso: textura de granito, ocre e mato, neve: altura da neve, semMato(x, z), coberto: sem céu (sem nuvem e sem pedrinhas na estrada), pedrinhas: cor }
 window.criarTerreno = function (d) {
   'use strict';
   const O = window.Oficina, C = window.Cidade, { T, rnd, TR, caixa, cilindro, por, malha, corLin, suave, ruido } = O;
@@ -101,16 +101,17 @@ window.criarTerreno = function (d) {
     const te = texTerra(), laje = d.piso && texLaje(), margem = Rio.margem, M = O.ajustar(new T.MeshStandardMaterial({ roughness: .95, map: gr.map, normalMap: te.normalMap, vertexColors: true }), { recorte: false });
     // cor do vértice: vermelho = quanto é pedra, verde = quanto é neve, azul = altura (para a pedra não esticar na encosta)
     const pintura = perto => s => {
-      Object.assign(s.uniforms, { tTer: { value: te.map }, tMas: { value: mascara }, tMargem: { value: margem } }); if (d.piso) Object.assign(s.uniforms, { tPiso: { value: d.piso }, tLaje: { value: laje.map } });
-      s.fragmentShader = 'uniform sampler2D tTer,tMas,tPiso,tLaje; float misto;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
+      Object.assign(s.uniforms, { uTempo: O.U.tempo, tTer: { value: te.map }, tMas: { value: mascara }, tMargem: { value: margem } }); if (d.piso) Object.assign(s.uniforms, { tPiso: { value: d.piso }, tLaje: { value: laje.map } });
+      s.fragmentShader = 'uniform sampler2D tTer,tMas,tPiso,tLaje; float misto;\n' + O.NUVEM + GLSL + s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
         float grama=gramaRio(vUv); if(grama<0.) discard;
         vec3 g1=mapTexelToLinear(texture2D(map,vUv*.21)).rgb; vec4 tc=texture2D(tTer,vUv*.27); vec3 te=mapTexelToLinear(tc).rgb;
         vec3 mk=texture2D(tMas,vUv/${LADO.toFixed(1)}+.5).rgb; float onda=mk.b*.5, borda=g1.g*3.2-.42;
         misto=smoothstep(.4,.62,mk.r+borda*.34);${d.piso ? ` vec3 ps=texture2D(tPiso,(vUv+${(39 + .325).toFixed(3)})/78.65).rgb; misto=1.-smoothstep(.38,.6,ps.b+borda*.3); vec3 lj=mapTexelToLinear(texture2D(tLaje,vUv*.12)).rgb; te=mix(te,lj*vec3(.6,.575,.55),smoothstep(.36,.62,ps.r+borda*.3)); te=mix(te,vec3(.62,.27,.035)*(.35+tc.g*1.1),smoothstep(.2,.55,ps.g+borda*.4)*.8);` : ''}
         vec3 gm=g1*${vec(d.grama || [1.02, 1.3, .72])}*(.72+onda*3.6);${d.folhas ? ` gm=mix(gm,vec3(.2,.105,.04)*(.3+g1.g*5.),smoothstep(.045,.13,onda+borda*.05)*${d.folhas.toFixed(2)});` : ''} gm=mix(gm,${vec(d.orla || [.23, .17, .06])}*(.5+g1.g*4.),smoothstep(.12,.5,mk.r+borda*.2)*.55);
-        ${d.nevasca ? 'gm=vec3(.86,.9,.96)*(.5+onda*1.5);' : ''}${d.areia ? 'float rug=sin(vUv.y*5.2+vUv.x*1.4+sin(vUv.x*.55+vUv.y*.2)*1.7+sin(vUv.x*1.7)*.5); gm=mix(vec3(.7,.43,.18)*(.72+onda*.9)*(1.+.1*rug),gm,smoothstep(2.3,1.,grama+borda*.6)*.9);' : ''} float duro=smoothstep(.3,.62,vColor.r+borda*.3); vec2 pe=vec2((vUv.x+vUv.y)*.7,vColor.b*30.); float veio=texture2D(map,pe*vec2(.035,.11)).g, fina=texture2D(map,pe*vec2(.16,.3)).g; vec3 ro=mix(vec3(.065,.06,.06),vec3(.2,.17,.14),smoothstep(.24,.36,veio+.12*sin(vColor.b*42.+vUv.x*.35)))*(.2+fina*2.6)*(.7+onda*1.2);${d.nevasca ? ' ro*=vec3(.8,1.05,1.75);' : ''}${d.areia ? ' ro*=vec3(3.1,2.,1.15);' : ''} gm=mix(gm,ro,duro); gm=mix(gm,vec3(.86,.9,.96)${d.nevasca ? '*(.5+onda*1.5)' : ''},smoothstep(.35,.65,vColor.g+borda*.25));
+        float largo=sin(vUv.x*.13+sin(vUv.y*.09)*2.)*sin(vUv.y*.11+sin(vUv.x*.08+1.)*2.); gm*=mix(vec3(.84,.94,.9),vec3(1.2,1.08,.84),largo*.5+.5); te*=1.+.16*largo+(onda-.2)*.35;
+        ${d.nevasca ? 'gm=vec3(.86,.9,.96)*(.5+onda*1.5);' : ''}${d.areia ? 'float rug=sin(vUv.y*5.2+vUv.x*1.4+sin(vUv.x*.55+vUv.y*.2)*1.7+sin(vUv.x*1.7)*.5); gm=mix(vec3(.7,.43,.18)*(.72+onda*.9)*(1.+.1*rug),gm,smoothstep(2.3,1.,grama+borda*.6)*.9);' : ''} float duro=smoothstep(.3,.62,vColor.r+borda*.3); vec2 pe=vec2((vUv.x+vUv.y)*.7,vColor.b*30.); float veio=texture2D(map,pe*vec2(.035,.11)).g, fina=texture2D(map,pe*vec2(.16,.3)).g; vec3 ro=mix(vec3(.065,.06,.06),vec3(.2,.17,.14),smoothstep(.24,.36,veio+.12*sin(vColor.b*42.+vUv.x*.35)))*(.2+fina*2.6)*(.7+onda*1.2);${d.coberto ? ' ro*=vec3(.8,.74,1.2);' : ''}${d.nevasca ? ' ro*=vec3(.8,1.05,1.75);' : ''}${d.areia ? ' ro*=vec3(3.1,2.,1.15);' : ''} gm=mix(gm,ro,duro); gm=mix(gm,vec3(.86,.9,.96)${d.nevasca ? '*(.5+onda*1.5)' : ''},smoothstep(.35,.65,vColor.g+borda*.25));
         ${d.piso ? 'misto*=1.-duro;' : ''}
-        diffuseColor.rgb*=mix(gm,te*${d.terra ? vec(d.terra) + '*' : ''}(.95+onda*.7),misto)*(1.-.5*mk.g)*(.5+.5*smoothstep(0.,.3,grama));${d.piso ? ' misto*=1.-.9*smoothstep(.36,.62,ps.r+borda*.3);' : ''}`);
+        diffuseColor.rgb*=mix(gm,te*${d.terra ? vec(d.terra) + '*' : ''}(.95+onda*.7),misto)*(1.-.5*mk.g)*(.5+.5*smoothstep(0.,.3,grama))${d.coberto ? '' : '*nuvem(vUv)'};${d.piso ? ' misto*=1.-.9*smoothstep(.36,.62,ps.r+borda*.3);' : ''}`);
       if (perto) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', T.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vUv \)/g, 'texture2D( normalMap, vUv*.27 )').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*max(misto,duro);'));
     };
     M.onBeforeCompile = pintura(true); M.customProgramCacheKey = () => 'chaoRegiao'; const leve = O.barato(M); leve.onBeforeCompile = pintura(false); leve.customProgramCacheKey = () => 'chaoRegiaoLeve';
@@ -120,13 +121,26 @@ window.criarTerreno = function (d) {
       const p = [], q = [], u = [], cor = [], ix = [];
       for (let j = 0; j <= P; j++) for (let i = 0; i <= P; i++) {
         const I = a * P + i, J = b * P + j, x = I * CEL - LADO / 2, z = J * CEL - LADO / 2, y = h(I, J); no.set(h(I - 1, J) - h(I + 1, J), 2 * CEL, h(I, J - 1) - h(I, J + 1)).normalize();
-        p.push(x, y, z); q.push(no.x, no.y, no.z); u.push(x, z); cor.push(suave(.8, .62, no.y) * suave(2, 4.5, y), d.nevasca ? suave(.56, .74, no.y) : suave(d.neve || 15.5, (d.neve || 15.5) + 3.5, y + 2 * no.y), y / 30);
+        p.push(x, y, z); q.push(no.x, no.y, no.z); u.push(x, z); cor.push(suave(.8, .62, no.y) * Math.max(suave(d.coberto ? .6 : 2, d.coberto ? 2 : 4.5, y), suave(.6, 2, -y)), d.nevasca ? suave(.56, .74, no.y) : suave(d.neve || 15.5, (d.neve || 15.5) + 3.5, y + 2 * no.y), y / 30);
         if (i < P && j < P) { const k = j * (P + 1) + i; ix.push(k, k + P + 1, k + 1, k + 1, k + P + 1, k + P + 2); }
       }
       const o = new T.Mesh(malha(p, q, u, cor, ix), M); o.receiveShadow = true; o.renderOrder = 1; o.name = 'chao'; grupo.add(o);
     }
     O.MAT.chao = M; const cor = im.data;
     return (x, z) => { const i = (Math.floor(px(z)) * n + Math.floor(px(x))) * 4; return cor[i] > 70 || cor[i + 1] > 120 || molhada(x, z) > -1.6 || !!(d.semMato && d.semMato(x, z)); };
+  }
+
+  // pedrinhas soltas na beira das estradas: só enfeite, não param ninguém
+  function beiras() {
+    if (d.coberto) return; let k = 0; const h = s => O.hash(k, s, 31), cor = d.pedrinhas || [0x9b958a, 0x857f78, 0xaea697];
+    for (const [l, p] of ESTRADAS) for (let i = 1; i < p.length; i++) {
+      const [a, b] = [p[i - 1], p[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
+      for (let q = 0; q < L; q += 1.1) for (const s of [1, -1]) {
+        k++; if (h(1) < .45) continue; const f = l + .05 + h(2) * .5, x = a[0] + (b[0] - a[0]) * q / L + nx * s * f, z = a[1] + (b[1] - a[1]) * q / L + nz * s * f;
+        if (dEstrada(x, z) < 0 || molhada(x, z) > -1.2 || sobre(x, z, 1) || C.SOLIDOS.some(c => x > c[0] && x < c[2] && z > c[1] && z < c[3])) continue;
+        const r = .06 + .13 * h(3) * h(4); por('ponte', new T.IcosahedronGeometry(r), TR(x, altura(x, z) + r * .3, z, h(5) * 6, h(6) - .5).multiply(new T.Matrix4().makeScale(1.3, .75, 1)), cor[k % 3]);
+      }
+    }
   }
 
   // ---------- leito, areia e água ----------
@@ -196,5 +210,5 @@ window.criarTerreno = function (d) {
     altura, chaoEm, molhado: (x, z, folga = 0) => molhada(x, z) > -folga && !sobre(x, z), mover,
     criar(grupo) { if (!temAgua) return; leito(grupo); grupo.add(criarAgua(Rio.margem, texAgua())); if (d.peixes) criarVida(grupo, geoPeixe()); }
   };
-  return window.Terreno = { BLOCO, LADO, m, molhada, dEstrada, altura, criarChao, ponte, calcular() { calcularAgua(); calcularRelevo(); Rio.margem = texMargem(); } };
+  return window.Terreno = { BLOCO, LADO, m, molhada, dEstrada, altura, criarChao, beiras, ponte, calcular() { calcularAgua(); calcularRelevo(); Rio.margem = texMargem(); } };
 };
