@@ -8,7 +8,7 @@
 
   // ---------- desenho: ilhas [x, z, a, b] e passarelas ----------
   const ILHAS = [[30, 53.5, 8.8, 5.4], [12, 47, 9.2, 7], [48.5, 47, 9.2, 7], [30, 33.5, 9.5, 7.8], [9.5, 27.5, 7.6, 7.6], [50.5, 27.5, 7.8, 7.6], [30, 11.5, 16, 8.8], [6.5, 11, 4.8, 4.2]];
-  const PONTES = [[[30, 56], [30, 64]], [[30, 50.5], [30, 38.8]], [[24.6, 53], [17.6, 50]], [[35.4, 53], [43, 50]], [[11, 43], [10, 32.8]], [[49, 43], [50, 32.8]], [[14.8, 28.4], [23, 31.7]], [[45.2, 28.4], [37, 31.7]], [[30, 28], [30, 17.6]], [[11, 23], [18, 15.2]], [[49.5, 23], [43, 15.2]], [[8.8, 11], [17, 11.5]], [[55.5, 27.5], [58, 27.5]], [[4, 11], [1.9, 11]]];
+  const PONTES = [[[30, 56], [30, 64]], [[30, 50.5], [30, 38.8]], [[24.6, 53], [17.6, 50]], [[35.4, 53], [43, 50]], [[11, 43], [10, 32.8]], [[49, 43], [50, 32.8]], [[14.8, 28.4], [23, 31.7]], [[45.2, 28.4], [37, 31.7]], [[30, 28], [30, 17.6]], [[11, 23], [18, 15.2]], [[49.5, 23], [43, 15.2]], [[8.8, 11], [17, 11.5]], [[55.5, 27.5], [58, 27.5]], [[4, 11], [-6, 11]]];
   const MEIA = 1.62, linhas = PONTES.map(([a, b]) => [m(a[0]), m(a[1]), m(b[0]), m(b[1])]);
   function praia(x, z) { // metros até a beira: positivo em terra
     let d = -30; for (const [a, b, p, q] of ILHAS) { const X = (x - m(a)) / (p * 1.3), Z = (z - m(b)) / (q * 1.3); d = Math.max(d, (1 - Math.hypot(X, Z)) * (p + q) * .65); }
@@ -142,7 +142,7 @@
 
   // ---------- tudo no lugar ----------
   C.construir = () => {
-    pinturas(); G.calcular(); linhas.forEach((l, i) => passarela(l, i > 11)); fechada(m(57.5), m(27.5), 1.5708); fechada(m(2.4), m(11), 1.5708);
+    pinturas(); G.calcular(); linhas.forEach((l, i) => passarela(l, i === 12)); fechada(m(57.5), m(27.5), 1.5708);
     arco(m(30), m(5.2)); fogareu(m(25.6), m(6.6)); fogareu(m(34.4), m(6.6)); [18.4, 21.2, 24, 36, 38.8, 41.6].forEach((x, i) => { lapide(m(x), m(9 + (i % 3 === 1 ? .3 : 0)), i % 3); lapide(m(x + (i < 3 ? -.2 : .2)), m(14 + (i % 2) * .4), (i + 1) % 3); }); grade(m(18.6), m(26.4), m(17)); grade(m(33.6), m(41.2), m(17));
     ossada(m(54.2), m(24)); for (const [x, z, r] of LODO) charco(m(x), m(z), r, 0x5a3b1c); for (const [x, z, r] of SANGUE) charco(m(x), m(z), r, 0x6a0f18);
     for (const [x, z, s, o] of [[22.6, 55.6, 1.15, { lampiao: true }], [37.6, 58.6, 1], [5, 41.6, 1.2], [19, 43.6, 1, { lampiao: true }], [4.8, 50.6, 1], [55.4, 42.8, 1.2, { lampiao: true }], [42, 44, 1], [54.6, 51.6, 1.1], [22.4, 28.6, 1.2], [38, 38.2, 1.15, { lampiao: true }], [3.8, 22.4, 1.1], [15.2, 31.8, 1, { lampiao: true }], [45, 23.4, 1.1, { lampiao: true }], [55.6, 32.2, 1], [16.2, 6.6, 1.3], [43.6, 7, 1.35, { lampiao: true }], [45, 12.4, .95], [4.2, 8.6, .95, { lampiao: true }],
@@ -159,7 +159,7 @@
   const vivas = [];
   window.Marcos.mover = (dt, t) => { const w = calmo ? .1 : 1; if (anel) anel.rotation.y = t * .06 * w; for (const n of nevoas) { n.o.position.x = n.x + 5 * S(t * .05 * w + n.f); n.o.position.z = n.z + 3 * K(t * .04 * w + n.f); } for (const b of vivas) { const c = (t * .45 * w + b.f) % 1.6; b.o.scale.setScalar(c < 1 ? b.r * c : .001); } };
   function montar(cidade) {
-    placa(cidade, m(56.1), m(29.6), 'Forja · em breve'); placa(cidade, m(5.6), m(9.4), 'Deserto · em breve'); placa(cidade, m(26.4), m(57), 'Floresta Sombria');
+    placa(cidade, m(56.1), m(29.6), 'Forja · em breve'); placa(cidade, m(5.6), m(9.4), 'Deserto · nível 95'); placa(cidade, m(26.4), m(57), 'Floresta Sombria');
     runas(cidade); for (const [x, y, z, cor, f, r] of bolhas) { const o = new T.Mesh(new T.SphereGeometry(1, 9, 6, 0, 6.3, 0, 1.6), new T.MeshStandardMaterial({ color: new T.Color(cor).convertSRGBToLinear(), roughness: .2 })); o.position.set(x, y, z); vivas.push({ o, f, r }); cidade.add(o); }
     const q = document.createElement('canvas'); q.width = q.height = 128; const g = q.getContext('2d'); for (let i = 0; i < 26; i++) { const x = rnd(34, 94), y = rnd(46, 82), r = rnd(14, 32), d = g.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, 'rgba(255,255,255,.16)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 128, 128); }
     const tN = new T.CanvasTexture(q); for (let i = 0; i < 22; i++) { const x = rnd(-40, 40), z = rnd(-40, 40), o = new T.Mesh(new T.PlaneGeometry(rnd(14, 22), rnd(10, 15)).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tN, color: new T.Color(0x9fd8c0).convertSRGBToLinear(), transparent: true, opacity: .34, depthWrite: false })); o.position.set(x, rnd(.55, 1.3), z); o.rotation.y = rnd(0, 6); o.renderOrder = 3; nevoas.push({ o, x, z, f: rnd(0, 6) }); cidade.add(o); }

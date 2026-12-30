@@ -8,7 +8,7 @@
 
   // ---------- planta: vales [x, z, a, b] e trilhas; fora deles é montanha ----------
   const VALES = [[30, 53, 8, 5.8], [11.5, 49, 8, 6.6], [48.5, 48.5, 8, 7], [30, 35, 10.5, 8], [10, 29.5, 7, 7.6], [50, 28.5, 7, 7.4], [30, 19.5, 8.6, 4.8], [30, 7.6, 9.6, 5]], LAGO = [30, 35, 8.2, 5.9];
-  const TRILHAS = [[[30, 50], [30, 72]], [[30, 53], [30, 36]], [[28, 53], [23, 52], [12, 49]], [[32, 53], [37, 52], [48, 49]], [[12, 47], [12, 43], [10.5, 36], [10, 30]], [[48, 47], [48, 42], [50, 35], [50, 29]], [[10, 29], [16, 31], [21, 33], [26, 34]], [[34, 34], [39, 33], [44, 30], [50, 29]], [[30, 34], [30, 20]], [[30, 20], [30, 8]], [[9, 27], [8.4, 22], [6, 16], [3.6, 9.6]]];
+  const TRILHAS = [[[30, 50], [30, 72]], [[30, 53], [30, 36]], [[28, 53], [23, 52], [12, 49]], [[32, 53], [37, 52], [48, 49]], [[12, 47], [12, 43], [10.5, 36], [10, 30]], [[48, 47], [48, 42], [50, 35], [50, 29]], [[10, 29], [16, 31], [21, 33], [26, 34]], [[34, 34], [39, 33], [44, 30], [50, 29]], [[30, 34], [30, 20]], [[30, 20], [30, 8]], [[9, 27], [8.4, 22], [6, 16], [4.2, 9.6], [4, -10]]];
   const dLinha = (X, Z, l) => { let d = 99; for (let i = 1; i < l.length; i++) { const [a, b] = l[i - 1], u = l[i][0] - a, v = l[i][1] - b, t = Math.max(0, Math.min(1, ((X - a) * u + (Z - b) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(X - a - u * t, Z - b - v * t)); } return d; };
   const dTrilha = (X, Z) => Math.min(...TRILHAS.map(l => dLinha(X, Z, l))), elipse = ([x, z, a, b], X, Z) => (1 - Math.hypot((X - x) / a, (Z - z) / b)) * Math.min(a, b);
   function vale(X, Z) { let d = 1.9 - dTrilha(X, Z); for (const v of VALES) d = Math.max(d, elipse(v, X, Z)); return d; } // blocos até a encosta; negativo na montanha
@@ -113,13 +113,12 @@
   }
   let runas = [];
 
-  // ---------- mata, pedras e a passagem fechada do Deserto ----------
+  // ---------- mata, pedras e a passagem do Deserto ----------
   function arredores() {
     const PINHOS = [[5.6, 45.6], [8.2, 43.9], [16.2, 44.6], [4.9, 52.4], [7.6, 54.4], [17.8, 53.6], [54.8, 44.6], [55.6, 52], [42.2, 53], [42.4, 44.8], [23.2, 49.4], [36.6, 49.4], [36.9, 56.6]]; for (const [x, z] of PINHOS) pinheiro(m(x), m(z), rnd(3.6, 5), true, NEVADO);
-    for (let i = 0, k = 0; i < 4000 && k < 125; i++) { const X = rnd(-8, 68), Z = rnd(-6, 66), d = -vales(X, Z); if (d < 1 || d > 7.5 || Math.hypot(X - 8, Z - 12.6) < 3) continue; const x = m(X), z = m(Z), cabe = folga(X, Z) - (altura(x, z) - base(Z)) + .6, h = Math.min(rnd(3, 6.4), cabe); if (h < 1.5 || Math.abs(altura(x + .8, z) - altura(x - .8, z)) + Math.abs(altura(x, z + .8) - altura(x, z - .8)) > 2.6) continue; k++; pinheiro(x, z, h, false, NEVADO); }
+    for (let i = 0, k = 0; i < 4000 && k < 125; i++) { const X = rnd(-8, 68), Z = rnd(-6, 66), d = -vales(X, Z); if (d < 1 || d > 7.5 || Math.hypot(X - 7.6, Z - 5.6) < 3) continue; const x = m(X), z = m(Z), cabe = folga(X, Z) - (altura(x, z) - base(Z)) + .6, h = Math.min(rnd(3, 6.4), cabe); if (h < 1.5 || Math.abs(altura(x + .8, z) - altura(x - .8, z)) + Math.abs(altura(x, z + .8) - altura(x, z - .8)) > 2.6) continue; k++; pinheiro(x, z, h, false, NEVADO); }
     for (let i = 0, k = 0; i < 6000 && k < 150; i++) { const X = rnd(1, 59), Z = rnd(1, 59), d = vales(X, Z); if (d > .55 || d < -.9 || dTrilha(X, Z) < 1.3) continue; k++; pedra(X, Z, d > .1 ? rnd(.12, .3) : rnd(.35, .8)); }
     for (let i = 0, k = 0; i < 5000 && k < 90; i++) { const X = rnd(-6, 66), Z = rnd(-6, 60), d = -vales(X, Z), x = m(X), z = m(Z), y = altura(x, z), r = rnd(.8, 2.1); if (d < 1.6 || d > 9 || Math.abs(altura(x + .8, z) - altura(x - .8, z)) + Math.abs(altura(x, z + .8) - altura(x, z - .8)) < 2.2 || y - base(Z) + r > folga(X, Z) + 1) continue; k++; em(X, Z, 0, () => { rocha(0, 0, 0, r); rocha(r * .9, -.4, .5, r * .65); }); } // afloramentos nas encostas
-    em(3.6, 9.6, .3, () => { for (const s of [1, -1]) { cilindro('madeira', s * 1.9, .8, 0, .15, .18, 2.2, 0x5b4530, 8); caixa('madeira', 0, .9, s * .06, 4.2, .22, .1, 0x6a4e38, { rz: s * .32 }); neve(s * 1.9, 1.9, 0, .22, .5); } for (const [x, r] of [[-1.4, .7], [0, .9], [1.3, .75]]) rocha(x, r * .3, -1.2, r); }); C.SOLIDOS.push([m(.4), m(8), m(7.6), m(10)]);
   }
 
   C.construir = () => {
@@ -130,7 +129,7 @@
   window.Marcos.construir = () => {}; window.Marcos.LUGARES = []; window.Salas = {};
   window.Marcos.mover = (dt, t) => { if (runas.length) { const w = calmo ? .1 : 1; runas[0].rotation.y = t * .05 * w; runas[1].rotation.y = -t * .04 * w; runas[1].material.opacity = .8 + .2 * S(t * 1.1 * w); } };
   function montar(cidade, brilho) {
-    placa(cidade, m(27), m(57.2), 'Pradaria Inicial'); placa(cidade, m(6.9), m(12), 'Deserto · em breve'); gelo(cidade);
+    placa(cidade, m(27), m(57.2), 'Pradaria Inicial'); placa(cidade, m(5.6), m(6.6), 'Deserto · nível 95'); gelo(cidade);
     for (const [l, cor] of LUMES) { const b = brilho(cor, 3); b.position.copy(l); b.material.opacity = .17; cidade.add(b); }
   }
   window.Mundo = {

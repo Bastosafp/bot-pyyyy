@@ -11,7 +11,10 @@ const ANIMACOES_PARADAS_ESPECIAIS = {
 window.ANIMACOES_PARADAS_ESPECIAIS = ANIMACOES_PARADAS_ESPECIAIS;
 
 // Regiões que pedem nível para entrar. Aqui é só o aviso: quem barra é o servidor (NIVEL_MINIMO em modules/map_movement.py).
-window.ZONAS_DE_RISCO = { picos_gelados: { nome: 'Picos Gelados', niveis: [85, 95] } };
+window.ZONAS_DE_RISCO = {
+    picos_gelados: { nome: 'Picos Gelados', niveis: [85, 95] },
+    deserto_ancestral: { nome: 'Deserto Ancestral', niveis: [95, 105] }
+};
 
 const PERFIS_SPRITE_PERSONAGEM = {
     guerreiro_guardiao_eldora_m: {
@@ -347,6 +350,9 @@ class MapaScene extends Phaser.Scene {
         }
         if (this.regiaoAtual === 'picos_gelados') {
             this.load.image('tiles_picos_gelados_base', '/static/images/tilesets/picos_gelados_base.jpg?v=1');
+        }
+        if (this.regiaoAtual === 'deserto_ancestral') {
+            this.load.image('tiles_deserto_ancestral_base', '/static/images/tilesets/deserto_ancestral_base.jpg?v=1');
         }
 
         if (this.regiaoAtual === 'capital_eldora') {
@@ -765,8 +771,8 @@ class MapaScene extends Phaser.Scene {
             );
         }
 
-        // Andares 2 e 3 da Mina, Pântano, Forja, Valdhar e Picos Gelados: uma imagem por mapa, como o andar 1.
-        if (['mina_ferro_2', 'mina_ferro_3', 'pantano_maldito', 'forja_abandonada', 'ruinas_valdhar', 'picos_gelados'].includes(this.regiaoAtual) && map.tilesets.some(t => t.name === 'chao')) {
+        // Andares 2 e 3 da Mina, Pântano, Forja, Valdhar, Picos Gelados e Deserto: uma imagem por mapa, como o andar 1.
+        if (['mina_ferro_2', 'mina_ferro_3', 'pantano_maldito', 'forja_abandonada', 'ruinas_valdhar', 'picos_gelados', 'deserto_ancestral'].includes(this.regiaoAtual) && map.tilesets.some(t => t.name === 'chao')) {
             todosTilesets.push(
                 map.addTilesetImage('chao', 'tiles_' + this.regiaoAtual + '_base')
             );
@@ -914,6 +920,7 @@ class MapaScene extends Phaser.Scene {
             'tiles_forja_abandonada_base',
             'tiles_ruinas_valdhar_base',
             'tiles_picos_gelados_base',
+            'tiles_deserto_ancestral_base',
             'tiles_campos_linho_linho',
             'tiles_campos_linho_agua',
             'tiles_campos_linho_construcao',
@@ -941,7 +948,7 @@ class MapaScene extends Phaser.Scene {
             ]
             : this.regiaoAtual === 'pico_grifo'
             ? ['Chao', 'Chao2', 'Arvores', 'Arvores2', 'Decoracao']
-            : ['mina_ferro', 'mina_ferro_2', 'mina_ferro_3', 'pantano_maldito', 'forja_abandonada', 'ruinas_valdhar', 'picos_gelados'].includes(this.regiaoAtual)
+            : ['mina_ferro', 'mina_ferro_2', 'mina_ferro_3', 'pantano_maldito', 'forja_abandonada', 'ruinas_valdhar', 'picos_gelados', 'deserto_ancestral'].includes(this.regiaoAtual)
             ? ['Chao']
             : this.regiaoAtual === 'campos_linho'
             ? [

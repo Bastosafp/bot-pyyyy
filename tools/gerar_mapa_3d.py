@@ -1,4 +1,4 @@
-"""Escreve o .tmj das regiões em que o 3D é o original (Pântano, Forja, Valdhar e Picos Gelados), a partir das paredes do 3D.
+"""Escreve o .tmj das regiões em que o 3D é o original (Pântano, Forja, Valdhar, Picos Gelados e Deserto), a partir das paredes do 3D.
 
 Mudou a região? Gere de novo o colisoes_*.json dela (docs/capital-3d.md) e rode este script.
 Uso: python tools/gerar_mapa_3d.py
@@ -12,7 +12,7 @@ FECHADA = "1"
 REGIOES = {
     "pantano_maldito": {
         "tabela": "colisoes_pantano.json", "portal": ("Portal do Pântano", 1068, 1771),
-        "saidas": [("Volta à Floresta Sombria", 896, 1868, 128, 52, "floresta_sombria", 4, 33)],
+        "saidas": [("Volta à Floresta Sombria", 896, 1868, 128, 52, "floresta_sombria", 4, 33), ("Passarela para o Deserto", 3, 300, 48, 104, "deserto_ancestral", 12, 55)],
     },
     "forja_abandonada": {
         "tabela": "colisoes_forja.json", "portal": ("Portal da Forja", 1058, 1749),
@@ -24,7 +24,11 @@ REGIOES = {
     },
     "picos_gelados": {
         "tabela": "colisoes_picos.json", "portal": ("Portal dos Picos", 1074, 1667),
-        "saidas": [("Volta à Pradaria", 896, 1868, 128, 44, "pradaria_inicial", 38, 4)],
+        "saidas": [("Volta à Pradaria", 896, 1868, 128, 44, "pradaria_inicial", 38, 4), ("Descida para o Deserto", 64, 3, 128, 56, "deserto_ancestral", 46, 55)],
+    },
+    "deserto_ancestral": {
+        "tabela": "colisoes_deserto.json", "portal": ("Portal do Deserto", 1599, 1680),
+        "saidas": [("Volta aos Picos Gelados", 1424, 1868, 128, 44, "picos_gelados", 4, 4), ("Volta ao Pântano", 336, 1868, 128, 44, "pantano_maldito", 4, 11)],
     },
 }
 

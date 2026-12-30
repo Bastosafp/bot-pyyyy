@@ -115,7 +115,7 @@
   });
 
   // ---------- materiais ----------
-  const U = { tempo: { value: 0 }, vento: { value: 1 }, heroi: { value: new T.Vector3(0, 0, 0) }, raio: { value: 90 }, frente: { value: new T.Vector4() } };
+  const U = { tempo: { value: 0 }, vento: { value: 1 }, heroi: { value: new T.Vector3(0, 0, 0) }, raio: { value: 90 }, frente: { value: new T.Vector4(0, 0, 0, 0) } };
   // recorte: o que ficar entre a câmera e o herói some num círculo pontilhado, para ele nunca se perder atrás de um telhado.
   // uFrente (herói e lado da câmera): só onde o Mundo pede muroPerto, some também o muro colado nele.
   function ajustar(m, { recorte = true, vento = 0, semVirar = false } = {}) {

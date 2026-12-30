@@ -501,6 +501,20 @@ MAP_SPAWNS = {
         # Passo do Gigante. O Lago Rachado e o Santuário ficam sem monstros.
         ("gigante_congelado", 25.8, 19), ("gigante_congelado", 34.2, 19), ("gigante_congelado", 30, 21),
     ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
+    "deserto_ancestral": gerar_spawns("deserto", [
+        # Dunas dos Escorpiões
+        ("escorp_venenoso", 47, 36.6), ("escorp_venenoso", 53.8, 36.8), ("escorp_venenoso", 50.4, 38.8), ("escorp_venenoso", 47.4, 41.2), ("escorp_venenoso", 53.6, 41.4),
+        # Vale das Cobras
+        ("cobra_hieroglifica", 6.4, 34.6), ("cobra_hieroglifica", 13, 34.2), ("cobra_hieroglifica", 9.6, 36.6), ("cobra_hieroglifica", 7.6, 38.6), ("cobra_hieroglifica", 13, 38.2),
+        # Mar de Areia
+        ("elemental_areia", 46.4, 20.6), ("elemental_areia", 53.8, 19.4), ("elemental_areia", 50, 16.4), ("elemental_areia", 50, 23.8),
+        # Necrópole dos Chacais
+        ("chacal_fantasma", 10, 17), ("chacal_fantasma", 7, 19.2), ("chacal_fantasma", 13.2, 19.4), ("chacal_fantasma", 10.6, 22.4),
+        # Avenida dos Guardiões
+        ("guardiao_mumificado", 28.6, 20.4), ("guardiao_mumificado", 31.6, 22.8), ("guardiao_mumificado", 28.6, 26.2), ("guardiao_mumificado", 31.6, 29),
+        # Pirâmide do Faraó. O Portão das Areias, o Oásis e a Tenda das Runas ficam sem monstros.
+        ("farao_maldito", 26.6, 13), ("farao_maldito", 30, 12.8), ("farao_maldito", 33.4, 13),
+    ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
     "pantano_maldito": gerar_spawns("pantano", [
         # Lodaçal
         ("abom_lodo", 9, 46), ("abom_lodo", 12, 50), ("abom_lodo", 13, 46), ("abom_lodo", 17, 47), ("abom_lodo", 7, 47),

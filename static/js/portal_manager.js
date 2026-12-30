@@ -115,6 +115,14 @@ class PortalManager {
                 descricao: 'Neve, cristais e o santuário no alto da montanha',
                 niveis: [85, 95],
                 imagem: '/static/images/portal/picos_gelados.jpg'
+            },
+
+            deserto_ancestral: {
+                nome: 'Deserto Ancestral',
+                icone: '🏜️',
+                descricao: 'O oásis, a tenda das runas e a pirâmide do Faraó',
+                niveis: [95, 105],
+                imagem: '/static/images/portal/deserto_ancestral.jpg'
             }
 
         };
