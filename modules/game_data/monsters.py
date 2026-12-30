@@ -1,5 +1,5 @@
 # modules/game_data/monsters.py
-from .dungeon_mob_loot import catacumbas_loot
+from .dungeon_mob_loot import catacumbas_loot, deserto_evolucao
 
 MONSTERS_DATA = {
 
@@ -1414,7 +1414,10 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 590, "attack": 58, "defense": 48, "initiative": 65, "luck": 50,
             "xp_reward": 30, "gold_drop": 20,
-            #"loot_table": [{"item_id": , "drop_chance": 32"}],
+            "loot_table": [
+                {"item_id": "poeira_magica", "drop_chance": 25},
+                {"item_id": "essencia_venenosa", "drop_chance": 10},
+            ],
             "media_key": "escorpiao_venenoso_media"
         },
         {
@@ -1424,7 +1427,10 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 595, "attack": 60, "defense": 30, "initiative": 58, "luck": 52,
             "xp_reward": 30, "gold_drop": 25,
-            #"loot_table": [{"item_id": ,"drop_chance": 32"}],
+            "loot_table": [
+                {"item_id": "escama_serpente", "drop_chance": 30},
+                {"item_id": "couro_escamoso", "drop_chance": 20},
+            ],
             "media_key": "cobra_hieroglifica_media"
         },
         {
@@ -1434,7 +1440,11 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 600, "attack": 60, "defense": 50, "initiative": 45, "luck": 48,
             "xp_reward": 30, "gold_drop": 30,
-            #"loot_table": [{"item_id": ,"drop_chance": 32}],
+            "loot_table": [
+                {"item_id": "rolo_de_pano_simples", "drop_chance": 30},
+                {"item_id": "veludo_runico", "drop_chance": 10},
+                deserto_evolucao(80, 10),
+            ],
             "media_key": "guardiao_mumificado_media"
         },
         {
@@ -1444,7 +1454,10 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 610, "attack": 70, "defense": 55, "initiative": 40, "luck": 45,
             "xp_reward": 30, "gold_drop": 35,
-            #"loot_table": [{"item_id": ,"drop_chance": 32}],
+            "loot_table": [
+                {"item_id": "cristal_mana", "drop_chance": 15},
+                deserto_evolucao(80, 10),
+            ],
             "media_key": "elemental_areia_media"
         },
         {
@@ -1454,7 +1467,11 @@ MONSTERS_DATA = {
             "skills": ["terremoto_local", "investida_brutal"],
             "hp": 615, "attack": 75, "defense": 50, "initiative": 44, "luck": 40,
             "xp_reward": 30, "gold_drop": 40,
-            #"loot_table": [{"item_id": ,"drop_chance": 32}],
+            "loot_table": [
+                {"item_id": "ectoplasma", "drop_chance": 30},
+                {"item_id": "dente_afiado_superior", "drop_chance": 15},
+                deserto_evolucao(80, 12),
+            ],
             "media_key": "chacal_fantasma_media"
         },
         {
@@ -1465,8 +1482,10 @@ MONSTERS_DATA = {
             "hp": 620, "attack": 80, "defense": 60, "initiative": 46, "luck": 55,
             "xp_reward": 30, "gold_drop": 50,
             "loot_table": [
-                #{"item_id": ,"drop_chance": 32},
-                #{"item_id": }
+                {"item_id": "gema_polida", "drop_chance": 25},
+                {"item_id": "fragmento_runa_ancestral", "drop_chance": 10},
+                deserto_evolucao(80, 20),
+                deserto_evolucao(100, 15),
             ],
             "media_key": "farao_maldito_media"
         }

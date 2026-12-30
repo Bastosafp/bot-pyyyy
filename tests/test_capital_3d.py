@@ -144,10 +144,11 @@ class Mapas3DTests(unittest.TestCase):
     def test_todo_premio_das_regioes_novas_existe(self):
         from modules.game_data.items import ITEMS_DATA
         from modules.game_data.monsters import MONSTERS_DATA
-        for m in MONSTERS_DATA["pantano_maldito"] + MONSTERS_DATA["forja_abandonada"] + MONSTERS_DATA["picos_gelados"]:
+        for m in MONSTERS_DATA["pantano_maldito"] + MONSTERS_DATA["forja_abandonada"] + MONSTERS_DATA["picos_gelados"] + MONSTERS_DATA["deserto_ancestral"]:
             for premio in m["loot_table"]:
-                with self.subTest(m["id"]):
-                    self.assertIn(premio["item_id"], ITEMS_DATA)
+                for item in premio.get("pool") or [premio["item_id"]]:
+                    with self.subTest(m["id"], item=item):
+                        self.assertIn(item, ITEMS_DATA)
 
     def test_da_para_chegar_em_cada_monstro_e_poca_do_pantano(self):
         from modules.game_data.map_spawns import MAP_SPAWNS

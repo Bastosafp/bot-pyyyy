@@ -50,6 +50,31 @@ class RngFixo:
         return self.valores.pop(0) if self.valores else 0.0
 
 
+class DesertoTests(unittest.TestCase):
+    def test_todo_material_dos_niveis_80_e_100_cai_no_deserto(self):
+        from modules.game_data.class_evolution import EVOLUTIONS
+        from modules.game_data.items import ITEMS_DATA
+        from modules.game_data.monsters import MONSTERS_DATA
+        cai = {i for m in MONSTERS_DATA["deserto_ancestral"] for d in m["loot_table"] for i in d.get("pool", ())}
+        for classe in EVOLUTIONS:
+            precisa = set(drops.necessidades_da_classe(classe, 100)) - set(drops.necessidades_da_classe(classe))
+            self.assertTrue(precisa, classe)
+            self.assertLessEqual(precisa, cai, classe)
+        self.assertLessEqual(cai, set(ITEMS_DATA))
+
+    def test_a_maior_parte_e_da_classe_de_quem_matou(self):
+        lista = drops.materiais_da_evolucao(80)
+        rng = random.Random(7)
+        itens = [drops.resolver_material_da_classe(heroi("assassino"), lista, rng) for _ in range(1000)]
+        da_classe = sum(i in ("energia_karmica", "nevoa_da_morte") for i in itens)
+        self.assertTrue(560 < da_classe < 720, da_classe)
+
+    def test_catacumbas_continuam_sem_material_dos_niveis_finais(self):
+        finais = set(drops.materiais_da_evolucao(80) + drops.materiais_da_evolucao(100))
+        for d in catacumbas_loot(boss=True):
+            self.assertFalse(finais & set(d.get("pool", ())))
+
+
 class EssenciaDaClasseTests(unittest.TestCase):
     def test_guerreiro_recebe_essencia_da_propria_linha(self):
         for _ in range(50):

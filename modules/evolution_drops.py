@@ -18,7 +18,8 @@ CLASS_EVOLUTION_ESSENCE_MARKER = "essencia_evolucao_classe"
 CLASS_EVOLUTION_MATERIAL_MARKER = "material_evolucao_classe"
 OWN_SKILL_TOME_MARKER = "tomo_habilidade_propria"
 
-# Só as evoluções que já têm de onde tirar material no jogo (níveis 25 a 60).
+# As essências sorteadas por classe cobrem só os níveis 25 a 60; os materiais dos
+# níveis 80 e 100 caem no Deserto Ancestral (ver deserto_evolucao).
 NIVEL_MAXIMO_EVOLUCAO_COBERTA = 60
 CHANCE_MATERIAL_DA_CLASSE = 0.6
 
@@ -42,13 +43,26 @@ def classe_base(player: Optional[dict]) -> str:
     return atual if atual in EVOLUTIONS else ""
 
 
-def necessidades_da_classe(base: str) -> Dict[str, int]:
-    """Quantidade de cada material que a linha da classe pede até o nível coberto."""
+def materiais_da_evolucao(nivel: int) -> List[str]:
+    """Tudo o que as evoluções deste nível pedem, somando todas as classes."""
+    from modules.game_data.class_evolution import EVOLUTIONS
+
+    return sorted({
+        item_id
+        for opcoes in EVOLUTIONS.values() for opcao in opcoes or []
+        if int(opcao.get("min_level") or 0) == nivel
+        for no in opcao.get("ascension_path") or []
+        for item_id in (no.get("cost") or {}) if item_id != "gold"
+    })
+
+
+def necessidades_da_classe(base: str, nivel_maximo: int = NIVEL_MAXIMO_EVOLUCAO_COBERTA) -> Dict[str, int]:
+    """Quantidade de cada material que a linha da classe pede até o nível máximo."""
     from modules.game_data.class_evolution import EVOLUTIONS
 
     total: Dict[str, int] = {}
     for opcao in EVOLUTIONS.get(base, []) or []:
-        if int(opcao.get("min_level") or 0) > NIVEL_MAXIMO_EVOLUCAO_COBERTA:
+        if int(opcao.get("min_level") or 0) > nivel_maximo:
             continue
         for no in opcao.get("ascension_path") or []:
             for item_id, qtd in (no.get("cost") or {}).items():
@@ -95,7 +109,8 @@ def resolver_material_da_classe(player: Optional[dict], pool: Iterable[str], rng
     if not lista:
         return None
     if rng.random() < CHANCE_MATERIAL_DA_CLASSE:
-        precisa = necessidades_da_classe(classe_base(player))
+        # A lista do monstro já limita o nível: aqui valem todas as evoluções.
+        precisa = necessidades_da_classe(classe_base(player), nivel_maximo=100)
         da_classe = {k: v for k, v in precisa.items() if k in lista}
         escolhido = _sortear_por_peso(da_classe, rng)
         if escolhido:

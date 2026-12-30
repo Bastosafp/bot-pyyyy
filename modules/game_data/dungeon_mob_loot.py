@@ -5,6 +5,7 @@ from modules.evolution_drops import (
     CLASS_EVOLUTION_ESSENCE_MARKER,
     CLASS_EVOLUTION_MATERIAL_MARKER,
     OWN_SKILL_TOME_MARKER,
+    materiais_da_evolucao,
 )
 from .runes_data import RUNES_DB
 
@@ -15,6 +16,16 @@ def _pool(group, item_ids, chance):
         {"item_id": item_id, "drop_chance": chance / len(ids), "loot_group": group}
         for item_id in ids
     ]
+
+
+def deserto_evolucao(nivel, chance):
+    """Material da evolução de nível 80 ou 100: 60% da classe de quem matou."""
+    return {
+        "item_id": CLASS_EVOLUTION_MATERIAL_MARKER,
+        "drop_chance": chance,
+        "loot_group": f"evolucao_{nivel}",
+        "pool": materiais_da_evolucao(nivel),
+    }
 
 
 def catacumbas_loot(*, elite=False, boss=False):
