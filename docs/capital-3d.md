@@ -23,3 +23,8 @@
 - Deserto Ancestral: nasce no 3D, e a planta são as listas do começo de `deserto.js` (vales, trilhas e a rampa para a pirâmide, em blocos); fora delas são dunas e mesas de rocha. Mudou algo? Gere `colisoes_deserto.json` e rode `tools/gerar_mapa_3d.py`. As entradas são os Picos Gelados e o Pântano, as duas a partir do nível 95. A porta da pirâmide está selada.
 - Lanterna com cor própria: ponha `.cor` no ponto de `Cidade.LAMPADAS`. Região sem portal: não chame `Marcos.portal`.
 - Região nova: crie a página, acrescente em `REGIOES` (`static/js/capital3d.js`) e em `FILES_3D` (`modules/map_movement.py`) e gere a tabela de paredes.
+
+## Mapa geral
+
+O botão do mapa (abaixo do pergaminho) abre `static/js/mapa_geral.js`: regiões, posição do herói e caminho a pé. Só mostra; ninguém viaja por ele.
+A imagem `static/images/mapa_geral.webp` junta as vistas de cima das regiões nas posições pedidas pelas saídas dos `.tmj`. Ao criar uma região ou saída, acrescente-a em `REGIOES` e `ESTRADAS`; o teste `test_mapa_geral_tem_todas_as_estradas_do_jogo_e_nenhuma_a_mais` acusa o que faltar.

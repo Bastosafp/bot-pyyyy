@@ -1,5 +1,6 @@
 import json
 import math
+import re
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -112,6 +113,19 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertEqual(map_movement.safe_position(destino + "_3d", x, y)[:2], (x, y))
                 self.assertFalse(map_movement._collides(destino, x, y))
                 self.assertFalse(any(z["x"] <= x <= z["x"] + z["width"] and z["y"] <= y <= z["y"] + z["height"] for z in volta))
+
+    def test_mapa_geral_tem_todas_as_estradas_do_jogo_e_nenhuma_a_mais(self):
+        fonte = (Path(__file__).parents[1] / "static/js/mapa_geral.js").read_text(encoding="utf-8")
+        desenhadas = {frozenset(par) for par in re.findall(r"'(\w+)>(\w+)':", fonte)}
+        andar = lambda r: re.sub(r"^mina_ferro_\d$", "mina_ferro", r)
+        reais = set()
+        for arquivo in map_movement.REGIONS_DIR.glob("*.tmj"):
+            for camada in json.loads(arquivo.read_text(encoding="utf-8"))["layers"]:
+                for zona in camada.get("objects", []):
+                    destino = {p["name"]: p["value"] for p in zona.get("properties", [])}.get("destino")
+                    if destino and andar(destino) != andar(arquivo.stem):
+                        reais.add(frozenset((andar(arquivo.stem), andar(destino))))
+        self.assertEqual(desenhadas, reais)
 
     def test_o_mapa_2d_que_nasce_no_3d_tem_as_mesmas_paredes(self):
         for regiao in ("pantano_maldito", "forja_abandonada", "ruinas_valdhar", "picos_gelados", "deserto_ancestral"):

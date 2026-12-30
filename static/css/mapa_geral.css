@@ -1,0 +1,37 @@
+/* Mapa geral do continente (static/js/mapa_geral.js) */
+#btn-mapa-geral { top: calc(var(--eldora-atalho-topo) + 5 * var(--eldora-atalho-passo)) !important; background: none; cursor: pointer; }
+
+#mapa-geral { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #082540; color: #f3ead2; font: 500 16px/1.4 system-ui, sans-serif; }
+#mapa-geral .mg-rolagem { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; cursor: grab; scrollbar-width: none; outline: 0; touch-action: pan-x pan-y; }
+#mapa-geral .mg-mapa { position: relative; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+#mapa-geral .mg-mapa img { display: block; width: 100%; aspect-ratio: 1600 / 1820; pointer-events: none; }
+#mapa-geral .mg-mapa svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#mapa-geral polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#mapa-geral .mg-fundo { stroke: #5a1408; stroke-width: 15; }
+#mapa-geral .mg-rota { stroke: #ffcf4a; stroke-width: 8; stroke-dasharray: 1 17; animation: mg-anda 1.2s linear infinite; }
+@keyframes mg-anda { to { stroke-dashoffset: 18; } }
+
+#mapa-geral .mg-mapa button { position: absolute; transform: translate(-50%, -50%); margin: 0; padding: 0; border: 2px solid transparent; border-radius: 22%; background: none; color: inherit; cursor: pointer; }
+#mapa-geral .mg-mapa button:hover, #mapa-geral .mg-mapa button:focus-visible { border-color: #ffe9b0; outline: 0; }
+#mapa-geral .mg-mapa button[aria-pressed="true"] { border-color: #ffd978; box-shadow: 0 0 26px #ffd97899; }
+#mapa-geral .mg-mapa b { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -55%); padding: 3px 9px; white-space: nowrap; font: 700 13px/1.15 Cinzel, serif; color: #ffe9b8; background: #1c1510e8; border: 1px solid #b98f4b; border-radius: 6px; }
+#mapa-geral .mg-mapa small { display: block; font: 700 12px/1.15 system-ui, sans-serif; color: #d9c8a0; }
+#mapa-geral .mg-mapa button:is(:hover, :focus-visible, [aria-pressed="true"]) { z-index: 1; }
+#mapa-geral .mg-perigo b { border-color: #d2583e; }
+#mapa-geral .mg-perigo small, #mapa-geral .mg-risco { color: #ffa58c; }
+#mapa-geral .mg-pino { position: absolute; z-index: 2; width: 26px; height: 26px; margin: -33px 0 0 -13px; box-sizing: border-box; border: 8px solid #e2412c; border-radius: 50% 50% 50% 0; background: #fff; transform: rotate(-45deg); box-shadow: 0 0 0 2px #fff, -3px 3px 6px #000a; pointer-events: none; }
+
+#mapa-geral h2 { position: absolute; left: 14px; top: calc(env(safe-area-inset-top, 0px) + 16px); margin: 0; font: 900 clamp(19px, 3vw, 30px)/1.1 Cinzel, serif; color: #fff3d2; text-shadow: 0 2px 8px #000, 0 0 3px #000; pointer-events: none; }
+#mapa-geral .mg-botoes { position: absolute; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px); display: flex; gap: 8px; }
+#mapa-geral .mg-botoes button { width: 44px; height: 44px; padding: 0; border: 1px solid #b98f4b; border-radius: 50%; background: #1c1510e8; color: #ffe9b8; font: 700 24px/1 system-ui, sans-serif; cursor: pointer; }
+#mapa-geral .mg-ficha { position: absolute; left: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); width: min(360px, calc(100% - 32px)); box-sizing: border-box; padding: 14px 16px; background: #1c1510f2; border: 1px solid #b98f4b; border-radius: 12px; box-shadow: 0 10px 34px #000a; text-align: left; }
+#mapa-geral .mg-ficha h3 { margin: 0; font: 700 21px/1.15 Cinzel, serif; color: #ffe2a0; }
+#mapa-geral .mg-ficha p { margin: 5px 0 0; color: #f3ead2; }
+#mapa-geral .mg-ficha .mg-risco { color: #ffa58c; font-weight: 700; }
+#mapa-geral .mg-ficha .mg-caminho { color: #ffd978; font-weight: 700; }
+
+@media (max-width: 600px) {
+    #mapa-geral .mg-mapa { margin-bottom: 240px; }
+    #mapa-geral .mg-ficha { left: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); width: calc(100% - 20px); padding: 11px 13px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { #mapa-geral .mg-rota { animation: none; } }

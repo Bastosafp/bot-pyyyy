@@ -595,6 +595,7 @@
     <link rel="stylesheet" href="/static/css/menu_equipamentos_v1.css?v=20261021-2">
     <link rel="stylesheet" href="/static/css/perfil_bestiario_button.css?v=20261016-1">
     <link rel="stylesheet" href="/static/css/eventos_dinamicos.css?v=3">
+    <link rel="stylesheet" href="/static/css/mapa_geral.css?v=1">
 </head>
 <body>
 
@@ -1125,6 +1126,10 @@
         <button id="btn-chat-mapa" class="btn-social-mapa" style="transition: transform 0.2s;" onclick="document.getElementById('hub-social').style.display='flex'; document.querySelectorAll('.btn-passe-mapa, .btn-social-mapa').forEach(b => b.style.display='none'); let badge = document.getElementById('badge-chat-mapa'); if(badge) badge.remove(); window.totalNotificacoesMapa = 0; if(window.eldoraSocket?.connected) window.eldoraSocket.emit('marcarChatGlobalLido');">
             <img src="/static/assets/sprites/ui/icone_chat.png" alt="Chat">
         </button>
+
+        <button type="button" id="btn-mapa-geral" class="btn-social-mapa" title="Mapa de Eldora" onclick="abrirMapaGeral()">
+            <img src="/static/assets/sprites/ui/Icon_Map.png" alt="Mapa de Eldora">
+        </button>
         
         <div id="hub-social" class="modal-moderno" style="display: none;">
             <div class="perfil-container-moderno social-container">
@@ -1300,6 +1305,7 @@
     <script src="/static/js/mapa.js?v=10030"></script>
     <script src="/static/js/coliseu_pvp.js?v=17"></script>
     <script src="/static/js/eventos_dinamicos.js?v=3"></script>
+    <script src="/static/js/mapa_geral.js?v=1"></script>
 
     <script>
         if (window.Telegram && window.Telegram.WebApp) {
