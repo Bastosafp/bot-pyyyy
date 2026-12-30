@@ -2,9 +2,9 @@
 // nos lugares de static/regions/pico_grifo.tmj (números em pico_dados.js).
 (function () {
   'use strict';
-  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, por, malha, folhagem, suave, ruido, MAT } = O, { criarPinturas, pinheiro, noChao, flor, galho } = window.Natureza, { texAgua } = window.Rio;
+  const O = window.Oficina, C = window.Cidade, { T, rnd, TR, dentro, por, folhagem, suave, ruido, MAT } = O, { criarPinturas, pinheiro, noChao, flor, galho } = window.Natureza;
   const D = window.PICO, R = window.criarRochedo(D), { casa, dentroMapa, marca, mato, alto, piso, COLUNA } = R, CASA = .65, m = b => (b - 30) * 1.3, S = Math.sin, K = Math.cos;
-  const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, NEVE = 13;
+  const NEVE = 13;
 
   // na beirada o piso não tem trilha: a cor da borda se repete na serra de fora
   const bordas = piso.image.data; for (let i = 0; i < 120; i++) for (const k of [i, 119 * 120 + i, i * 120, i * 120 + 119]) if (k < 119 * 120 || i < 58 || i > 66) { bordas[k * 4] = 40; bordas[k * 4 + 2] = 255; }
@@ -15,34 +15,6 @@
     // fora do mapa a serra continua ao norte e dos lados; ao sul é vale, para não tapar a câmera
     nivel(x, z, fora, serra, estrada) { const f = Math.max(Math.abs(x), -z) - 39, h = alto(x, z) + .14 * (ruido((x + 80) / 160, (z + 80) / 160, 40, 40, 4) - .5); const crista = Math.abs(ruido((x + 80) / 160, (z + 80) / 160, 14, 14, 9) - .5) * 26 + Math.abs(ruido((x + 80) / 160, (z + 80) / 160, 34, 34, 10) - .5) * 9; return f > 0 ? h + (suave(0, 20, f) * serra + suave(1, 9, f) * crista) * (1 - .6 * suave(52, 34, Math.abs(x)) * suave(-34, -40, z)) * suave(34, 6, z) * suave(1.5, 12, estrada) : h; }
   });
-
-  // ---------- rios: uma fita que desce em degraus; onde cai, vira cachoeira ----------
-  const QUEDAS = [];
-  function rios(grupo) {
-    const p = [], n = [], u = [], c = [], ix = [], L = 8;
-    for (const curso of D.agua) {
-      const eixo = new T.CatmullRomCurve3(curso.map(([x, z]) => new T.Vector3(m(x), 0, m(z))), false, 'centripetal'), nos = curso.length - 1, q = nos * 8; let anda = 0, antes = null, caindo = 0;
-      for (let i = 0; i <= q; i++) {
-        const t = i / q, k = Math.min(nos - 1, Math.floor(t * nos)), f = t * nos - k, e = curso[k], g = curso[k + 1], o = eixo.getPoint(t), d = eixo.getTangent(t), y = (e[2] + (g[2] - e[2]) * f) * 1.3, l = (e[3] + (g[3] - e[3]) * f) * 1.3 + .45, passo = antes ? Math.hypot(o.x - antes.x, o.z - antes.z, y - antes.y) : 0;
-        const cai = Math.min(1, Math.max(0, ((e[2] - g[2]) / Math.hypot(g[0] - e[0], g[1] - e[1]) - .22) * 4)); anda += passo;
-        if (caindo > .5 && cai < .5) QUEDAS.push([o.x, y, o.z, l]); caindo = cai; antes = { x: o.x, y, z: o.z };
-        for (let j = 0; j <= L; j++) { const s = j / L * 2 - 1; p.push(o.x - d.z * s * l, y + cai * .12 * (1 - s * s), o.z + d.x * s * l); n.push(0, 1, 0); u.push(s * l, anda); c.push(cai, Math.abs(s), 0); if (i && j) { const b = i * (L + 1) + j + (p.base || 0); ix.push(b - L - 2, b - L - 1, b - 1, b - 1, b - L - 1, b); } }
-      }
-      p.base = p.length / 3;
-    }
-    const mat = new T.MeshLambertMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, vertexColors: true }), tA = texAgua();
-    mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uTempo: O.U.tempo, tAgua: { value: tA } }); s.vertexShader = 'varying vec2 vRio;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vRio=uv;');
-      s.fragmentShader = 'uniform float uTempo; uniform sampler2D tAgua; varying vec2 vRio;\n' + s.fragmentShader.replace('#include <color_fragment>', `
-        float t=uTempo*${calmo ? '.15' : '1.'}, cai=vColor.r, lado=vColor.g; vec2 q=vec2(vRio.x,vRio.y-t*1.1);
-        float a=texture2D(tAgua,q*vec2(.2,.15)).r, b=texture2D(tAgua,q.yx*vec2(.21,.17)+vec2(.3,t*.02)).r, fio=texture2D(tAgua,vec2(vRio.x*.42,(vRio.y-t*4.2)*.045)).r, fino=texture2D(tAgua,vec2(vRio.x*.9+.3,(vRio.y-t*5.5)*.07)).r;
-        float rede=min(a,b)*1.7+a*.2, beira=smoothstep(.62,.96,lado+(a-.4)*.3);
-        vec3 cor=mix(vec3(.004,.2,.42),vec3(.03,.36,.52),rede)+vec3(.05,.2,.22)*rede; cor=mix(cor,vec3(.75,.85,.88),beira*.75);
-        vec3 queda=mix(vec3(.12,.42,.62),vec3(.92,.97,1.),smoothstep(.12,.62,fio*.8+fino*.7)); cor=mix(cor,queda,smoothstep(.15,.7,cai));
-        diffuseColor.rgb=cor*mix(.42,.7,cai); diffuseColor.a=mix(.93,.96,cai)*(1.-smoothstep(.93,1.,lado));`);
-    };
-    const o = new T.Mesh(malha(p, n, u, c, ix), mat); o.name = 'agua'; o.receiveShadow = true; o.renderOrder = 1; grupo.add(o);
-  }
 
   // ---------- pinheiros do mapa, com neve do meio da serra para cima ----------
   const GRANDES = [[6.5, 5], [10.5, 6], [14.5, 6], [16.5, 10], [4.5, 13], [10.5, 13], [3.5, 18], [10.5, 19], [23.5, 5], [27.5, 6], [29.2, 3], [30.4, 1.8], [35, 3], [33.6, 1.8], [37.5, 5], [42.5, 7], [50.5, 2], [55.5, 5], [52.5, 7], [49.5, 14], [46.5, 16]];
@@ -99,7 +71,7 @@
   window.Marcos.construir = () => {}; window.Marcos.LUGARES = []; window.Marcos.mover = null; window.Salas = {};
   window.Mundo = {
     horas: { dia: { exp: .84, fs: 2.35 }, tarde: { exp: .88 } }, limites: [m(.8), m(1), m(59.2), m(59.4)], inicio: [m(31.2), m(55)], passo: 5.4, casa: .65, tufos: 5600, capim: [0x7fb84a, 0x93c258, 0x6aa540, 0xa8c860], campo: [-42, -20, 42, 43], aves: null, avesAlto: 14, chao: g => G.criarChao(g),
-    montar(cidade, brilho) { rios(cidade); for (const [x, y, z, l] of QUEDAS) { const b = brilho(0xdff2ff, l * 2.6); b.position.set(x, y + .5, z); b.material.opacity = .3; cidade.add(b); } const o = brilho(0xffc34a, 3.2); o.position.set(NINHO[0], alto(...NINHO) + 1, NINHO[1] + .4); o.material.opacity = .3; cidade.add(o); },
+    montar(cidade, brilho) { for (const [x, y, z, l] of R.rios(cidade, D.agua)) { const b = brilho(0xdff2ff, l * 2.6); b.position.set(x, y + .5, z); b.material.opacity = .3; cidade.add(b); } const o = brilho(0xffc34a, 3.2); o.position.set(NINHO[0], alto(...NINHO) + 1, NINHO[1] + .4); o.material.opacity = .3; cidade.add(o); },
     flores: (x, z, i) => { for (let j = 0; j < 3; j++) flor(x + rnd(-.5, .5), z + rnd(-.5, .5), [0xfafafa, 0x9ab4f0, 0xf6d86a][Math.floor(i) % 3]); },
     gente: [], nomes: {}
   };

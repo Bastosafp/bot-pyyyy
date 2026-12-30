@@ -6,7 +6,7 @@ from unittest.mock import patch
 from modules import map_movement
 
 ABERTA, FECHADA = "0", "1"
-REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho", "pico_grifo")
+REGIOES = ("capital_eldora", "pradaria_inicial", "floresta_sombria", "pedreira_granito", "campos_linho", "pico_grifo", "mina_ferro", "mina_ferro_2", "mina_ferro_3")
 
 
 class Mapas3DTests(unittest.TestCase):
@@ -39,10 +39,10 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao)), regiao + "_3d")
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao, cidade3d=False)), regiao)
                 self.assertEqual(map_movement.movement_region(self.estado(0, 0, regiao, cidade3d="sim")), regiao)
-        self.assertEqual(map_movement.movement_region(self.estado(0, 0, "mina_ferro")), "mina_ferro")
+        self.assertEqual(map_movement.movement_region(self.estado(0, 0, "dungeon_01")), "dungeon_01")
 
     def test_nome_de_regiao_inventado_nao_derruba_o_servidor(self):
-        for nome in ("mina_ferro_3d", "_3d", "../x_3d"):
+        for nome in ("dungeon_01_3d", "_3d", "../x_3d"):
             with self.subTest(nome):
                 estado = self.estado(50, 50, nome)
                 self.assertEqual(map_movement.region_geometry(map_movement.movement_region(estado)), (0.0, 0.0, ()))
@@ -53,7 +53,7 @@ class Mapas3DTests(unittest.TestCase):
                 self.assertTrue(map_movement._collides(regiao + "_3d", *self.centro(FECHADA, regiao)))
 
     def test_limite_de_velocidade_continua(self):
-        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088), ("pico_grifo", 992, 1408)):
+        for regiao, x, y in (("capital_eldora", 1600, 1536), ("pradaria_inicial", 800, 608), ("floresta_sombria", 928, 700), ("pedreira_granito", 960, 1088), ("campos_linho", 960, 1088), ("pico_grifo", 992, 1408), ("mina_ferro", 960, 1408), ("mina_ferro_2", 960, 1088), ("mina_ferro_3", 960, 1088)):
             with self.subTest(regiao):
                 _, novo_y, corrigido = map_movement.authorize_move(self.estado(x, y, regiao), x, y + 1000, now=1.0)
                 self.assertTrue(corrigido)
@@ -93,6 +93,11 @@ class Mapas3DTests(unittest.TestCase):
             with self.subTest((x, y)):
                 self.assertEqual(map_movement.safe_position("pico_grifo_3d", x, y)[:2], (x, y))
 
+    def test_quem_entra_em_cada_andar_da_mina_chega_no_ponto_do_mapa(self):
+        for regiao, x, y in (("mina_ferro", 960, 1760), ("mina_ferro", 960, 224), ("mina_ferro_2", 960, 1376), ("mina_ferro_2", 960, 320), ("mina_ferro_3", 960, 1376)):
+            with self.subTest((regiao, x, y)):
+                self.assertEqual(map_movement.safe_position(regiao + "_3d", x, y)[:2], (x, y))
+
     def test_saidas_e_lugares_sao_alcancaveis(self):
         """Do ponto de chegada dá para ir andando até cada zona [x, y, largura, altura] do mapa."""
         casos = {
@@ -114,6 +119,15 @@ class Mapas3DTests(unittest.TestCase):
                 "linho": (896, 1856, 128, 64), "mina e ninho": (960, 64, 128, 64), "portal": (1140, 1850, 110, 60),
                 "planalto": (900, 740, 100, 60), "mirante do leste": (1420, 1000, 60, 50), "terreiro do oeste": (500, 960, 60, 50),
                 "margem do rio": (1700, 1390, 60, 60), "bosque do sudoeste": (310, 1780, 60, 50)},
+            ("mina_ferro", 960, 1760): {
+                "pico": (864, 1856, 224, 64), "andar 2": (896, 96, 192, 48), "portal": (1050, 1385, 110, 50),
+                "ponte de corda": (944, 760, 80, 60), "galeria desabada": (260, 380, 60, 50), "cratera": (1520, 560, 60, 50),
+                "ferro do leste": (1460, 1530, 90, 80), "ferro do norte": (1370, 560, 90, 90), "lago": (380, 1310, 80, 60)},
+            ("mina_ferro_2", 960, 1376): {
+                "andar 1": (864, 1472, 224, 32), "andar 3": (864, 256, 224, 32), "ferro 1": (1490, 1240, 90, 80), "ferro 2": (1620, 1240, 90, 80),
+                "acampamento": (360, 1260, 60, 50), "carga do nordeste": (1510, 370, 80, 50)},
+            ("mina_ferro_3", 960, 1376): {
+                "andar 2": (864, 1440, 224, 32), "templo": (930, 740, 60, 50), "cemitério": (430, 910, 60, 60), "covil": (1450, 1010, 60, 60)},
         }
         for (regiao, x, y), zonas in casos.items():
             vistas = self.alcancadas(regiao, x, y)

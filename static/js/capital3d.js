@@ -1,4 +1,4 @@
-// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito, Campos de Linho e Pico do Grifo). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
+// Mapas em 3D (Capital, Pradaria Inicial, Floresta Sombria, Pedreira de Granito, Campos de Linho, Pico do Grifo e os três andares da Mina de Ferro). O Phaser continua mandando no jogo (servidor, chat, jogadores, menus e invasões, tudo em
 // pixels do mapa 2D); aqui a posição é convertida para o mundo 3D, que cuida da imagem, da câmera e de por onde se anda.
 // A cidade roda num iframe atrás do Phaser, para não misturar nomes, teclas e estilos com os do jogo.
 (function () {
@@ -49,14 +49,20 @@
         pico_grifo: {
             pagina: 'pico.html', titulo: 'Pico do Grifo em 3D', chao: [31, 55], lado: 120, ...RETA,
             toques: [{ x: 9.49, z: 35.36, w: 1.6, h: 3.6, r: 3, z1: 37.2, ac: { tipo: 'portal' } }]
-        }
+        },
+        mina_ferro: {
+            pagina: 'mina1.html', titulo: 'Mina de Ferro em 3D', chao: [30, 55], lado: 120, ...RETA,
+            toques: [{ x: 5.98, z: 16.38, w: 1.6, h: 3.6, r: 3, z1: 18.22, ac: { tipo: 'portal' } }]
+        },
+        mina_ferro_2: { pagina: 'mina2.html', titulo: 'Mina de Ferro, segundo andar, em 3D', chao: [30, 43], lado: 120, ...RETA, toques: [] },
+        mina_ferro_3: { pagina: 'mina3.html', titulo: 'Mina de Ferro, terceiro andar, em 3D', chao: [30, 43], lado: 120, ...RETA, toques: [] }
     };
     let R = REGIOES.capital_eldora; // região aberta; só há uma por vez
     const para3d = (x, y) => R.para3d(x, y), para2d = (x, z) => R.para2d(x, z);
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 6, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 7, ESCOLHA = 'eldora_capital3d', QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
