@@ -387,7 +387,7 @@
       viver(x, y, z, tam) { // devolve a altura do pulo, para a sombra encolher
         const t = agora(), dt = Math.min(.1, t - antes), dx = heroi.x - x, dz = heroi.z - z, perto = lugar === 'cidade' && Math.hypot(dx, dz) < 5; antes = t; base = [x, y, z, tam];
         if (t - t0 > ritmo) { t0 = t; ritmo = perto ? rnd(1, 1.5) : rnd(2.4, 4.6); if (!perto) olha = rnd(-.9, .9); }
-        const d = (perto ? Math.atan2(dx, dz) : olha) - giro, r = giro + Math.max(-.75, Math.min(.75, Math.atan2(Math.sin(d), Math.cos(d)))) - gira; // nunca d� as costas para a c�mera: o rosto � a gra�a dele
+        const d = (perto ? Math.atan2(dx, dz) : olha) - giro, r = giro + Math.max(-.75, Math.min(.75, Math.atan2(Math.sin(d), Math.cos(d)))) - gira; // nunca dá as costas para a câmera: o rosto é a graça dele
          gira += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 6);
         if (calmo) { por(0, 1, tam); return 0; }
         const k = (t - t0) / .95, [alto, estica] = k < 1 ? pulo(k) : [0, 1 + .035 * Math.sin(t * 3.4 + ritmo)]; mola.value.set(.07 * Math.sin(t * 2.6 + ritmo), k < 1 ? -.16 * Math.cos(k * 6.28) * alto : 0);
@@ -447,11 +447,12 @@
   }
   const TINTA = new T.Color();
 
-  // corpo 3D do herói: só o aventureiro tem; as outras aparências usam o desenho do jogo
-  let corpo = null, pedido = null;
-  function corpo3d(quer) {
-    if (quer && !pedido) pedido = window.Esqueleto.carregar('aventureiro').then(m => { corpo = ator3d(m, heroi.x, heroi.z, { olha: heroi.olha }); atores.splice(atores.indexOf(corpo), 1); if (leve) baratear(corpo.m, true); }).catch(e => { console.error(e); });
-    if (corpo && !quer) corpo.m.visible = corpo.pe.visible = false; heroi.corpo = quer && corpo || null; return !!heroi.corpo;
+  // corpo 3D do herói: cada classe pronta tem o seu, baixado só quando alguém usa; as outras aparências usam o desenho do jogo
+  const corpos = {};
+  function corpo3d(nome) {
+    if (nome && !(nome in corpos)) { corpos[nome] = null; window.Esqueleto.carregar(nome).then(m => { const c = corpos[nome] = ator3d(m, heroi.x, heroi.z, { olha: heroi.olha }); atores.splice(atores.indexOf(c), 1); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); }); }
+    for (const n in corpos) if (n !== nome && corpos[n]) corpos[n].m.visible = corpos[n].pe.visible = false;
+    heroi.corpo = nome && corpos[nome] || null; return !!heroi.corpo;
   }
 
   // ---------- qualidade ----------

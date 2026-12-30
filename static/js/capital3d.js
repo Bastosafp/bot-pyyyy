@@ -83,7 +83,8 @@
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const VERSAO = 17, QUALIDADE = 'eldora_capital3d_qualidade';
+    const CORPOS = { aventureiro: 'aventureiro', aventureiro_m: 'aventureiro', aventureiro_base: 'aventureiro', necromante_m: 'necromante' }; // aparência do jogo -> corpo 3D
+    const VERSAO = 18, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -220,7 +221,7 @@
             if (c.alvo) { c.alvo = null; M.parar(); }
             x = v.x / VEL_2D; y = v.y / VEL_2D; if (Math.hypot(x, y) > .04) c.depois = null;
         }
-        M.corpo3d(/^aventureiro(_m|_base)?$/.test(cena.skinBaseAtual || cena.skinAtiva || ''));
+        M.corpo3d(CORPOS[cena.skinBaseAtual || cena.skinAtiva]);
         moverNpcs(c);
         const andava = M.heroi.anda;
         M.quadro(tempo, dt / 1000, { x, y, preso: !!preso }, ritmo);
