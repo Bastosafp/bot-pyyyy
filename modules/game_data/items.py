@@ -61,8 +61,8 @@ ITEMS_DATA = {}
 MARKET_ITEMS = {} 
 
 for _item_data in EVOLUTION_ITEMS_DATA.values():
-    # Materiais da árvore de evolução são obtidos no jogo, sem anúncio no mercado.
-    _item_data["tradable"] = False
+    # Caem ao acaso, de qualquer classe: os jogadores trocam entre si no mercado, por Gemas.
+    _item_data["tradable"] = True
     _item_data.setdefault("market_currency", "gems")
     _item_data.setdefault("market_min_price", 30)
 

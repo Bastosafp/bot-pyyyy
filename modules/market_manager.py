@@ -103,13 +103,13 @@ def _payload(listing):
 
 
 def _listing_is_sellable(listing):
-    """Reject stale listings for evolution materials and upgrade-only tomes."""
+    """Reject stale listings for untradable items and upgrade-only tomes."""
     payload = _payload(listing)
     item = payload.get('item') if payload.get('type') == 'unique' else None
     base = (item or {}).get('base_id') or payload.get('base_id') or ''
     base = re.sub(r'_[a-fA-F0-9]{8}$', '', str(base))
     info = ITEMS_DATA.get(base) or {}
-    if not info or info.get('tradable') is False or base in EVOLUTION_ITEMS_DATA:
+    if not info or info.get('tradable') is False:
         return False
     return not (
         info.get('type') == 'skill_book'

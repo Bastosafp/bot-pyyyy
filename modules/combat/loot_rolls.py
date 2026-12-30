@@ -39,7 +39,7 @@ def roll_loot(loot_table, luck_bonus=0, player_data=None):
                 item_id = entry["item_id"]
                 if item_id == CLASS_SKILL_TOME_MARKER:
                     item_id = resolve_class_skill_tome(player_data, f"dungeon:{random.random()}")
-                # Essência, material e tomo da classe de quem recebe.
+                # Essência e material ao acaso; tomo do próprio jogador.
                 item_id = resolver_marcador(item_id, player_data, entry.get("pool") or ())
                 if item_id:
                     items.append(item_id)

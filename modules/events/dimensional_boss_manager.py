@@ -316,8 +316,8 @@ PREMIO_FENDA_DERROTA = {"tomos": 0, "essencias": 1}
 
 
 def _entregar_premios_fenda(evento: Dict[str, Any]) -> None:
-    """Entrega uma única vez o tomo e as essências da classe de cada herói."""
-    from modules.evolution_drops import resolver_essencia_da_classe, resolver_tomo_proprio
+    """Entrega uma única vez o tomo de cada herói e as essências sorteadas."""
+    from modules.evolution_drops import resolver_tomo_proprio, sortear_essencia
     from modules.game_data.items import get_display_name
     from modules.player.core import clear_all_player_cache
     from modules.player.inventory import try_add_item_to_inventory
@@ -344,7 +344,7 @@ def _entregar_premios_fenda(evento: Dict[str, Any]) -> None:
                 if tomo:
                     itens.append(tomo)
             for _ in range(int(premio["essencias"])):
-                essencia = resolver_essencia_da_classe(player_db)
+                essencia = sortear_essencia()
                 if essencia:
                     itens.append(essencia)
             recebidos = [item for item in itens if try_add_item_to_inventory(player_db, item, 1)]

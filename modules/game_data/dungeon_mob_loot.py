@@ -19,7 +19,7 @@ def _pool(group, item_ids, chance):
 
 
 def deserto_evolucao(nivel, chance):
-    """Material da evolução de nível 80 ou 100: 60% da classe de quem matou."""
+    """Material da evolução de nível 80 ou 100, de uma classe ao acaso."""
     return {
         "item_id": CLASS_EVOLUTION_MATERIAL_MARKER,
         "drop_chance": chance,
@@ -34,14 +34,14 @@ def catacumbas_loot(*, elite=False, boss=False):
         item_id for item_id, item in EVOLUTION_ITEMS_DATA.items()
         if item_id.startswith("emblema_") or item.get("type") == "material_especial"
     ]
-    # Um sorteio de material: 60% da classe de quem matou, 40% de qualquer classe.
+    # Um sorteio de material, de uma classe ao acaso.
     loot = [{
         "item_id": CLASS_EVOLUTION_MATERIAL_MARKER,
         "drop_chance": 100 if boss else 20 if elite else 12,
         "loot_group": "evolucao",
         "pool": sorted(evolution),
     }]
-    # Essência da classe de quem matou (o chefe dá duas).
+    # Essência de uma classe ao acaso (o chefe dá duas).
     loot.append({
         "item_id": CLASS_EVOLUTION_ESSENCE_MARKER,
         "drop_chance": 100 if boss else 20 if elite else 10,

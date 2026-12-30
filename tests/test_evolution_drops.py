@@ -1,4 +1,4 @@
-"""Essências, materiais e tomos da classe de quem recebe (Catacumbas e Fenda)."""
+"""Essências e materiais ao acaso, tomos do próprio jogador (Catacumbas, Deserto e Fenda)."""
 import copy
 import os
 import random
@@ -42,14 +42,6 @@ def heroi(classe="guerreiro", nivel_skill=2):
     }
 
 
-class RngFixo:
-    def __init__(self, *valores):
-        self.valores = list(valores)
-
-    def random(self):
-        return self.valores.pop(0) if self.valores else 0.0
-
-
 class DesertoTests(unittest.TestCase):
     def test_todo_material_dos_niveis_80_e_100_cai_no_deserto(self):
         from modules.game_data.class_evolution import EVOLUTIONS
@@ -62,72 +54,51 @@ class DesertoTests(unittest.TestCase):
             self.assertLessEqual(precisa, cai, classe)
         self.assertLessEqual(cai, set(ITEMS_DATA))
 
-    def test_a_maior_parte_e_da_classe_de_quem_matou(self):
-        lista = drops.materiais_da_evolucao(80)
-        rng = random.Random(7)
-        itens = [drops.resolver_material_da_classe(heroi("assassino"), lista, rng) for _ in range(1000)]
-        da_classe = sum(i in ("energia_karmica", "nevoa_da_morte") for i in itens)
-        self.assertTrue(560 < da_classe < 720, da_classe)
-
     def test_catacumbas_continuam_sem_material_dos_niveis_finais(self):
         finais = set(drops.materiais_da_evolucao(80) + drops.materiais_da_evolucao(100))
         for d in catacumbas_loot(boss=True):
             self.assertFalse(finais & set(d.get("pool", ())))
 
 
-class EssenciaDaClasseTests(unittest.TestCase):
-    def test_guerreiro_recebe_essencia_da_propria_linha(self):
-        for _ in range(50):
-            item = drops.resolver_essencia_da_classe(heroi("guerreiro"))
-            self.assertIn(item, {"essencia_guardia", "essencia_luz"})
-
-    def test_classe_evoluida_conta_como_a_de_origem(self):
-        p = heroi("necromante")
-        p["class"] = "ceifador_de_almas"
-        self.assertEqual(drops.classe_base(p), "necromante")
-        self.assertEqual(drops.resolver_essencia_da_classe(p), "essencia_elemental")
-
-    def test_todas_as_classes_recebem_algo_que_a_evolucao_pede(self):
-        from modules.game_data.class_evolution import EVOLUTIONS
-        for classe in EVOLUTIONS:
-            precisa = drops.necessidades_da_classe(classe)
-            for _ in range(20):
-                item = drops.resolver_essencia_da_classe(heroi(classe))
-                self.assertIn(item, precisa, classe)
-                self.assertFalse(item.startswith("emblema_"), classe)
-
-    def test_bardo_e_samurai_sem_essencia_recebem_o_material_que_mais_pedem(self):
-        self.assertEqual(drops.resolver_essencia_da_classe(heroi("bardo")), "corda_encantada")
-        self.assertEqual(drops.resolver_essencia_da_classe(heroi("samurai")), "tomo_bushido")
-
-    def test_sem_classe_nao_entrega_nada(self):
-        self.assertIsNone(drops.resolver_essencia_da_classe({"class": ""}))
-        self.assertIsNone(drops.resolver_essencia_da_classe(None))
-
-    def test_essencias_niveis_80_e_100_nao_caem(self):
-        for _ in range(100):
-            item = drops.resolver_essencia_da_classe(heroi("mago"))
-            self.assertNotIn("pura", item)
-
-
-class MaterialDaClasseTests(unittest.TestCase):
+class SorteioAoAcasoTests(unittest.TestCase):
     def setUp(self):
         self.pool = next(e["pool"] for e in catacumbas_loot() if e["item_id"] == drops.CLASS_EVOLUTION_MATERIAL_MARKER)
 
-    def test_sorteio_baixo_entrega_material_da_classe(self):
-        item = drops.resolver_material_da_classe(heroi("mago"), self.pool, RngFixo(0.1, 0.0))
-        self.assertIn(item, drops.necessidades_da_classe("mago"))
+    def test_a_classe_de_quem_mata_nao_muda_o_sorteio(self):
+        tabela = catacumbas_loot(elite=True)
+        saidas = []
+        for classe in ("guerreiro", "mago", ""):
+            random.seed(5)
+            saidas.append([roll_loot(tabela, player_data=heroi(classe)) for _ in range(500)])
+        self.assertEqual(saidas[0], saidas[1])
+        self.assertEqual(saidas[0], saidas[2])
 
-    def test_sorteio_alto_entrega_qualquer_material(self):
-        item = drops.resolver_material_da_classe(heroi("mago"), self.pool, RngFixo(0.9, 0.0))
-        self.assertEqual(item, sorted(self.pool)[0])
+    def test_essencia_atende_todas_as_classes_por_igual(self):
+        from modules.game_data.class_evolution import EVOLUTIONS
+        rng = random.Random(7)
+        itens = [drops.sortear_essencia(rng) for _ in range(5000)]
+        self.assertFalse([i for i in itens if "pura" in i or i.startswith("emblema_")])
+        for classe in EVOLUTIONS:
+            parte = sum(i in drops.necessidades_da_classe(classe) for i in itens) / 5000
+            self.assertGreater(parte, 0.08, classe)
 
-    def test_proporcao_aproximada_da_classe(self):
-        random.seed(7)
-        da_classe = drops.necessidades_da_classe("monge")
-        n = sum(drops.resolver_material_da_classe(heroi("monge"), self.pool) in da_classe for _ in range(4000))
-        self.assertGreater(n / 4000, 0.6)
-        self.assertLess(n / 4000, 0.75)
+    def test_material_fica_na_lista_e_atende_todas_as_classes(self):
+        from modules.game_data.class_evolution import EVOLUTIONS
+        for pool in (self.pool, drops.materiais_da_evolucao(80), drops.materiais_da_evolucao(100)):
+            rng = random.Random(7)
+            itens = [drops.sortear_material(pool, rng) for _ in range(5000)]
+            self.assertLessEqual(set(itens), set(pool))
+            for classe in EVOLUTIONS:
+                parte = sum(i in drops.necessidades_da_classe(classe, 100) for i in itens) / 5000
+                self.assertGreater(parte, 0.08, classe)
+
+    def test_todo_item_de_evolucao_pode_ser_anunciado(self):
+        from modules import market_manager
+        from modules.game_data.items import ITEMS_DATA
+        for item_id in EVOLUTION_ITEMS_DATA:
+            self.assertIs(ITEMS_DATA[item_id]["tradable"], True, item_id)
+            self.assertEqual(ITEMS_DATA[item_id]["market_currency"], "gems", item_id)
+            self.assertTrue(market_manager._listing_is_sellable({"item": {"type": "stack", "base_id": item_id, "qty": 1}}))
 
 
 class TomoProprioTests(unittest.TestCase):
@@ -155,9 +126,8 @@ class CatacumbasTests(unittest.TestCase):
         p = heroi("guerreiro", nivel_skill=10)
         for _ in range(30):
             itens = roll_loot(catacumbas_loot(boss=True), player_data=p)
-            essencias = [i for i in itens if (EVOLUTION_ITEMS_DATA.get(i) or {}).get("type") == "essencia"]
-            self.assertEqual(len(essencias), 2)
-            self.assertTrue(all(i in {"essencia_guardia", "essencia_luz"} for i in essencias))
+            evolucao = [i for i in itens if i in EVOLUTION_ITEMS_DATA]
+            self.assertEqual(len(evolucao), 3)
             self.assertNotIn(drops.CLASS_EVOLUTION_ESSENCE_MARKER, itens)
             self.assertNotIn(drops.CLASS_EVOLUTION_MATERIAL_MARKER, itens)
             self.assertNotIn(drops.OWN_SKILL_TOME_MARKER, itens)
@@ -172,7 +142,8 @@ class CatacumbasTests(unittest.TestCase):
     def test_monstro_comum_taxa_de_essencia(self):
         p = heroi("guerreiro")
         random.seed(11)
-        n = sum(any(i in {"essencia_guardia", "essencia_luz"} for i in roll_loot(catacumbas_loot(), player_data=p))
+        so_essencia = [e for e in catacumbas_loot() if e["item_id"] == drops.CLASS_EVOLUTION_ESSENCE_MARKER]
+        n = sum(bool(roll_loot(so_essencia, player_data=p))
                 for _ in range(5000))
         self.assertGreater(n / 5000, 0.08)
         self.assertLess(n / 5000, 0.12)
@@ -244,12 +215,12 @@ class PremioFendaTests(unittest.TestCase):
         self.assertIn(f"tomo_{SKILL_ID}", inv_a)
         essencias_a = sum(
             int((v or {}).get("quantity", v) if isinstance(v, dict) else v)
-            for k, v in inv_a.items() if k in {"essencia_guardia", "essencia_luz"}
+            for k, v in inv_a.items() if k in EVOLUTION_ITEMS_DATA
         )
         self.assertEqual(essencias_a, 3)
         # O mago agiu, mas não tem habilidade aprimorável: só as essências.
         self.assertEqual(len(evento["premios"]["b"]), 3)
-        self.assertTrue(all(p["item_id"] == "essencia_elemental" for p in evento["premios"]["b"]))
+        self.assertTrue(all(p["item_id"] in EVOLUTION_ITEMS_DATA for p in evento["premios"]["b"]))
         # Quem não agiu não recebe.
         self.assertEqual(self.players["c"]["inventory"], {})
         self.assertNotIn("c", evento["premios"])

@@ -1,13 +1,13 @@
-"""Drops de evolução e tomos escolhidos pela classe de quem recebe.
+"""Drops de evolução, sorteados sem olhar a classe de quem recebe.
 
-As tabelas de loot usam marcadores; na hora do sorteio o marcador vira o item
-certo para o jogador:
-- ESSENCIA: a essência que a linha de evolução da classe pede (níveis 25 a 60).
-  Classes sem essência recebem o material que mais pedem.
-- MATERIAL: 60% um material da própria classe, 40% qualquer material da lista
-  (mantém o mercado com itens de outras classes).
+As tabelas de loot usam marcadores; na hora do sorteio o marcador vira um item:
+- ESSENCIA: a essência que uma classe ao acaso pede (níveis 25 a 60). Classes sem
+  essência entram com o material que mais pedem.
+- MATERIAL: um material da lista que uma classe ao acaso pede.
 - TOMO_PROPRIO: o tomo de uma habilidade que o jogador já aprendeu e ainda pode
-  aprimorar.
+  aprimorar (não é vendável, por isso continua sendo o do próprio jogador).
+
+Todas as classes têm a mesma chance; quem tira item de outra classe vende no mercado.
 """
 from __future__ import annotations
 
@@ -21,26 +21,6 @@ OWN_SKILL_TOME_MARKER = "tomo_habilidade_propria"
 # As essências sorteadas por classe cobrem só os níveis 25 a 60; os materiais dos
 # níveis 80 e 100 caem no Deserto Ancestral (ver deserto_evolucao).
 NIVEL_MAXIMO_EVOLUCAO_COBERTA = 60
-CHANCE_MATERIAL_DA_CLASSE = 0.6
-
-
-def _classe_do_jogador(player: Optional[dict]) -> str:
-    if not isinstance(player, dict):
-        return ""
-    return str(player.get("class") or player.get("class_key") or player.get("classe") or "").strip().lower()
-
-
-def classe_base(player: Optional[dict]) -> str:
-    """Classe de origem: Ceifador de Almas conta como Necromante."""
-    from modules.game_data.class_evolution import EVOLUTIONS, get_class_ancestry
-
-    atual = _classe_do_jogador(player)
-    if not atual:
-        return ""
-    for nome in reversed(get_class_ancestry(atual)):
-        if nome in EVOLUTIONS:
-            return nome
-    return atual if atual in EVOLUTIONS else ""
 
 
 def materiais_da_evolucao(nivel: int) -> List[str]:
@@ -86,17 +66,24 @@ def _sortear_por_peso(pesos: Dict[str, int], rng) -> Optional[str]:
     return itens[-1][0]
 
 
-def resolver_essencia_da_classe(player: Optional[dict], rng=random) -> Optional[str]:
+def _classe_ao_acaso(rng) -> str:
+    from modules.game_data.class_evolution import EVOLUTIONS
+
+    classes = sorted(EVOLUTIONS)
+    return classes[int(rng.random() * len(classes)) % len(classes)]
+
+
+def sortear_essencia(rng=random) -> Optional[str]:
     from modules.game_data.items_evolution import EVOLUTION_ITEMS_DATA
 
-    precisa = necessidades_da_classe(classe_base(player))
+    precisa = necessidades_da_classe(_classe_ao_acaso(rng))
     essencias = {
         item_id: qtd for item_id, qtd in precisa.items()
         if (EVOLUTION_ITEMS_DATA.get(item_id) or {}).get("type") == "essencia"
     }
     if essencias:
         return _sortear_por_peso(essencias, rng)
-    # Bardo e Samurai não usam essência: recebem o material de que mais precisam.
+    # Bardo e Samurai não usam essência: entram com o material de que mais precisam.
     outros = {k: v for k, v in precisa.items() if not k.startswith("emblema_")}
     if not outros:
         return None
@@ -104,18 +91,11 @@ def resolver_essencia_da_classe(player: Optional[dict], rng=random) -> Optional[
     return _sortear_por_peso({k: v for k, v in outros.items() if v == maior}, rng)
 
 
-def resolver_material_da_classe(player: Optional[dict], pool: Iterable[str], rng=random) -> Optional[str]:
-    lista = sorted(set(pool or []))
-    if not lista:
-        return None
-    if rng.random() < CHANCE_MATERIAL_DA_CLASSE:
-        # A lista do monstro já limita o nível: aqui valem todas as evoluções.
-        precisa = necessidades_da_classe(classe_base(player), nivel_maximo=100)
-        da_classe = {k: v for k, v in precisa.items() if k in lista}
-        escolhido = _sortear_por_peso(da_classe, rng)
-        if escolhido:
-            return escolhido
-    return lista[int(rng.random() * len(lista)) % len(lista)]
+def sortear_material(pool: Iterable[str], rng=random) -> Optional[str]:
+    lista = set(pool or [])
+    # A lista do monstro já limita o nível: aqui valem todas as evoluções.
+    precisa = necessidades_da_classe(_classe_ao_acaso(rng), nivel_maximo=100)
+    return _sortear_por_peso({k: v for k, v in precisa.items() if k in lista}, rng)
 
 
 def habilidades_aprimoraveis(player: Optional[dict]) -> List[str]:
@@ -155,9 +135,9 @@ def resolver_tomo_proprio(player: Optional[dict], rng=random) -> Optional[str]:
 def resolver_marcador(item_id: str, player: Optional[dict], pool: Iterable[str] = (), rng=random) -> Optional[str]:
     """Troca um marcador pelo item do jogador. Item comum volta como veio."""
     if item_id == CLASS_EVOLUTION_ESSENCE_MARKER:
-        return resolver_essencia_da_classe(player, rng)
+        return sortear_essencia(rng)
     if item_id == CLASS_EVOLUTION_MATERIAL_MARKER:
-        return resolver_material_da_classe(player, pool, rng)
+        return sortear_material(pool, rng)
     if item_id == OWN_SKILL_TOME_MARKER:
         return resolver_tomo_proprio(player, rng)
     return item_id
