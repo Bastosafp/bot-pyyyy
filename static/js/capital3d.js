@@ -232,7 +232,7 @@
     }
 
     // ---------- desenhos do Phaser que viram gente em pé na cidade ----------
-    const DECORACAO = /^(estatua_pedroca|portal_regiao|npc_merlin|npc_atendente|npc_varek|npc_selene|npc_thorek|npc_paracelso|item_forja|item_fornalha|icone_loja_skins|icone_guilda|__DEFAULT|amb_)/;
+    const DECORACAO = /^(estatua_pedroca|portal_regiao|npc_merlin|npc_atendente|npc_varek|npc_selene|npc_thorek|npc_paracelso|item_forja|item_fornalha|icone_loja_skins|icone_guilda|moinho_helices|__DEFAULT|amb_)/;
     const FIXO = /^dungeon_(pedra|bau)_/; // pedras rúnicas e baús das Catacumbas: ficam onde o mapa manda, mesmo em chão fechado
     const desvio = o => FIXO.test(o.texture.key) ? (.5 - o.originX) * o.displayWidth : 0; // eles são presos pelo canto esquerdo
     function areaDoEvento(c, o) { // o toque deles é numa área invisível do Phaser
