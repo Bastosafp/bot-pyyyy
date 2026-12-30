@@ -24,5 +24,7 @@
 #config-eldora .slider-round:before{width:24px;height:24px}
 #config-eldora :focus-visible,#config-eldora .switch input:focus-visible+.slider-round{outline:2px solid #ebc975;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){#config-eldora fieldset{transition:none}}
+/* Contador de FPS: só informa, não recebe toque. */
+#contador-fps{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 44px);transform:translateX(-50%);z-index:900;padding:2px 8px;border-radius:8px;background:rgba(8,20,24,.75);color:#f4d58a;font:700 13px/1.4 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}
 /* O guia do próximo objetivo fica atrás de menus e telas abertas. */
 body.menu-aberto :is(#guia-jogador,#guia-seta),body.game-overlay-active :is(#guia-jogador,#guia-seta){visibility:hidden}

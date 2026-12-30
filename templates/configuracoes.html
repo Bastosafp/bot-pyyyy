@@ -33,6 +33,14 @@
                 <span>Gráficos leves<small>Menos detalhes e jogo mais solto. Desligue para ver tudo na qualidade alta.</small></span>
                 <span class="switch"><input type="checkbox" id="check-capital3d-leve" onchange="Capital3D.qualidade(this.checked)"><span class="slider-round"></span></span>
             </label>
+            <label class="config-linha">
+                <span>Limite de FPS<small>30 gasta menos bateria e esquenta menos. 60 deixa o movimento mais suave.</small></span>
+                <select id="config-fps" onchange="LimiteFps.limitar(this.value)"><option value="30">30 FPS</option><option value="60">60 FPS</option></select>
+            </label>
+            <label class="config-linha">
+                <span>Mostrar FPS<small>Um número pequeno no mapa com a fluidez do jogo</small></span>
+                <span class="switch"><input type="checkbox" id="config-fps-mostrar" onchange="LimiteFps.exibir(this.checked)"><span class="slider-round"></span></span>
+            </label>
         </div>
 
         <div id="config-controles" role="tabpanel" aria-labelledby="config-aba-controles" hidden>

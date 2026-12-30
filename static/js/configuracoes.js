@@ -14,6 +14,8 @@
         el('config-volumes').disabled = som.isMuted;
         tela.querySelectorAll('[data-volume]').forEach(barra => { barra.value = som.volumes[barra.dataset.volume]; });
         el('check-capital3d-leve').checked = window.Capital3D.estado().leve;
+        el('config-fps').value = window.LimiteFps.estado().limite;
+        el('config-fps-mostrar').checked = window.LimiteFps.estado().mostrar;
         el('config-idioma').value = window.obterIdiomaChat();
         mostrarNumeros();
     }
