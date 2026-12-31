@@ -26,6 +26,7 @@
             pagina: 'index.html', titulo: 'Capital de Eldora em 3D', lado: 200,
             para3d: (x, y) => { const x3 = linha(x / TILE, X2, X3); return [x3, linha(y / TILE, colunaY(x3), Z3)]; },
             para2d: (x3, z3) => [linha(x3, X3, X2) * TILE, linha(z3, Z3, colunaY(x3)) * TILE],
+            seguro: (x, z) => z < 45 || Math.hypot(x, z - 69.5) < 6, // dentro dos muros e na saída para a Pradaria nenhum monstro persegue
             letreiros: [[256, 228], [1374, 1823], [1792, 2074], [1921, 1152], [1921, 1189], [371, 1159]],
             pontos: { coliseu: { p2: [320, 1794], x: -46, y: 3.2, z: 32.4 }, estatua: { p2: [1601, 1181], x: 0, y: 6, z: 0 }, cla: { p2: [2978, 2008], x: 43, y: 5, z: 34.5 }, merlin: { p2: [785, 1828], npc: 'merlin' }, flora: { p2: [1344, 625], npc: 'flora' } },
             toques: [{ x: 6.2, z: -8, w: 1.6, h: 3.6, r: 3, z1: -6.2, ac: { tipo: 'portal' } }, { x: -46, z: 31.6, w: 2, h: 4, r: 2.8, z1: 32.6, ac: { tipo: 'coliseu' } }, { x: 0, z: 0, w: 1.8, h: 6, r: 4.5, z1: 0, ac: { tipo: 'cristal' } }]
@@ -87,7 +88,7 @@
     const ARMAS = { cajado_vigilia_necromante: 'cajado_necromante' }; // arma equipada (base_id) -> modelo 3D
     const armaDe = vestido => ARMAS[(vestido || []).find(id => ARMAS[id])];
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 20, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 21, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -111,7 +112,7 @@
         const q = falhas || navigator.deviceMemory <= 2 ? 'leve' : localStorage.getItem(QUALIDADE);
         cena.game.canvas.style.visibility = falhas ? 'hidden' : '';
         quadro.src = '/static/capital3d/' + R.pagina + '?v=' + VERSAO + (q ? '&qualidade=' + q : '');
-        const c = C = { cena, quadro, M: null, pronta: false, figuras: new Map(), vizinhos: new Map(), telaDe: new Map(), salvos: [], ouvintes: [] };
+        const c = C = { cena, quadro, M: null, pronta: false, figuras: new Map(), vizinhos: new Map(), cacadores: new Map(), folga: 0, telaDe: new Map(), salvos: [], ouvintes: [] };
         el('game-container').prepend(quadro);
         const contar = t => window.atualizarCarregamento?.(92, t + '...');
         c.prazo = setTimeout(() => { avisar('A internet está lenta. O mapa ainda está carregando, aguarde...'); c.prazo = setTimeout(() => falhar(c, 'demorou demais'), DESISTE - LENTO); }, LENTO);
@@ -234,7 +235,7 @@
         if (d && Math.hypot(M.heroi.x - d.x, M.heroi.z - d.z) < d.r) { c.depois = null; M.parar(); d.fn(); }
         else if (d && !M.indo()) c.depois = null;
         if (tempo - (c.minuto || -1e9) > 30000) { c.minuto = tempo; M.hora(horaDoDia(new Date())); }
-        espelharEstatua(c); atualizarBotao(c, preso);
+        espelharEstatua(c); atualizarBotao(c, preso); perseguir(c, tempo, Math.min(.1, dt / 1000), oculto, preso);
         if (oculto) return;
         desenharFiguras(c, tempo); M.pintar();
     }
@@ -248,6 +249,45 @@
             const a = c.M.atores.find(o => o.id === k); if (!a) continue;
             const porta = a.lugar !== 'cidade' && c.M.SALAS[a.lugar].porta, [x, y] = a.lugar === dentro && porta ? posicao2d(c) : porta ? para2d(porta.x, porta.z) : para2d(a.x, a.z);
             n.setPosition(x, y); n.label?.setPosition(x, y - 30);
+        }
+    }
+
+    // ---------- monstros que veem a pessoa e vão atrás dela (só os que o servidor marca com "persegue") ----------
+    // Aparece só na tela de quem é perseguido. Distâncias em metros (um bloco da Capital tem perto de 1), tempos em ms. ve: cabe na tela do celular em pé.
+    const CACA = { ve: 5, larga: 13, encosta: 1.1, desiste: 12000, folga: 5000, passo: .68 }; // passo: o analógico anda a .8, então dá para fugir
+    const NIVEL_FRACO = 10; // tantos níveis abaixo da pessoa (etiqueta cinza), o monstro nem liga para ela
+    const marcar = (o, texto, tamanho = 1) => o.indicadorAlvo?.setText(texto).setScale(tamanho);
+    function perseguir(c, tempo, dt, oculto, preso) {
+        const { cena, M } = c, h = M.heroi, motor = cena.motorCacada, longe = p => Math.hypot(p[0] - h.x, p[1] - h.z);
+        if (oculto) { c.folga = tempo + CACA.folga; for (const v of c.cacadores.values()) v.atras = false; return; } // lutando ou carregando
+        if (!motor || preso || M.viajando()) { for (const v of c.cacadores.values()) v.ate += dt * 1000; return; } // com um menu aberto, ele espera
+        const salvo = tempo < c.folga || M.lugar() !== 'cidade' || motor.autoCacadaAtiva || !!R.seguro?.(h.x, h.z);
+        let ocupado = false;
+        for (const [o, v] of c.cacadores) {
+            if (!o.active) { c.cacadores.delete(o); continue; }
+            if (v.atras && (salvo || tempo > v.ate || longe(v.casa) > CACA.larga)) { v.atras = false; v.refaz = 0; c.folga = tempo + CACA.folga; marcar(o, v.texto); }
+            if (v.atras && longe(v.pos) < CACA.encosta) {
+                v.atras = false; c.folga = tempo + CACA.folga; marcar(o, v.texto);
+                motor.cancelarAlvoManual(); c.depois = null; M.parar(); window.resetarJoyVector?.(); cena.pararPersonagem(); window.iniciarCacadaApp?.(o.spawn_id, { mobData: o.mobData }); return;
+            }
+            ocupado = ocupado || v.atras;
+            const alvo = v.atras ? [h.x, h.z] : v.casa;
+            if (tempo > v.refaz) { v.refaz = tempo + 400; v.rota = M.rota(v.pos, ...alvo, CACA.larga * 1.5) || []; const fim = v.rota[v.rota.length - 1] || v.pos; if (v.atras && longe(fim) > 1.5) v.ate = 0; } // sem caminho até a pessoa, desiste
+            for (let anda = M.velocidade * CACA.passo * dt; anda > 0 && v.rota.length;) {
+                const [x, z] = v.rota[0], dx = x - v.pos[0], dz = z - v.pos[1], d = Math.hypot(dx, dz), k = d && M.velocidade * .8 / d, p = Math.min(d, anda * (d ? ritmo(...v.pos, dx * k, dz * k) : 1));
+                if (d - p < .02) v.rota.shift(); if (d) v.pos = [v.pos[0] + dx / d * p, v.pos[1] + dz / d * p]; if (p < d) break; anda -= p || anda;
+            }
+            const emCasa = !v.atras && Math.hypot(v.pos[0] - v.casa[0], v.pos[1] - v.casa[1]) < .1, [x, y] = emCasa ? [o.casa.x, o.casa.y] : para2d(...v.pos);
+            o.setPosition(x, y); o.corruptionAura?.setPosition(x, y);
+            if (emCasa) { o.casa = null; c.cacadores.delete(o); }
+        }
+        if (salvo || ocupado || tempo < (c.olhar || 0)) return; c.olhar = tempo + 200;
+        const nivel = Number(window.perfilDadosGlobais?.level); if (!nivel) return; // perfil ainda não chegou
+        for (const o of motor.mobsNoMapa.getChildren()) {
+            if (!o.active || !o.mobData?.persegue || nivel - o.mobData.level >= NIVEL_FRACO) continue;
+            let v = c.cacadores.get(o); const pos = v ? v.pos : lugarDe(c, o); if (longe(pos) > CACA.ve) continue;
+            if (!v) { c.cacadores.set(o, v = { casa: pos, pos: [...pos], texto: o.indicadorAlvo?.text }); o.casa = { x: o.x, y: o.y }; }
+            Object.assign(v, { atras: true, ate: tempo + CACA.desiste, refaz: 0, rota: [] }); marcar(o, '❗ ' + v.texto, 1.35); return; // um de cada vez
         }
     }
 
@@ -342,7 +382,7 @@
             return t.ve && t.frente < 34 ? { x: t.x, y: t.y - sobe } : null;
         }
         const g = donoDe(c, o);
-        if (g) { if (!rua && !g.eu) return null; const t = M.paraTela(g.x, g.alt, g.z); return t.ve && t.frente < 44 ? { x: t.x + o.x - g.o.x - desvio(g.o), y: t.y + o.y - g.o.y + Math.abs(g.o.displayHeight) * g.o.originY + 4 } : null; }
+        if (g) { if (!rua && !g.eu) return null; const t = M.paraTela(g.x, g.alt, g.z); const de = (o === g.o.indicadorAlvo && g.o.casa) || g.o; return t.ve && t.frente < 44 ? { x: t.x + o.x - de.x - desvio(g.o), y: t.y + o.y - de.y + Math.abs(g.o.displayHeight) * g.o.originY + 4 } : null; }
         if (!rua) return null;
         if (!o.x && !o.y) { const t = M.paraTela(M.heroi.x, 1, M.heroi.z); return { x: t.x - cena.player.x, y: t.y - cena.player.y }; } // desenho feito em pontos do mundo
         const [x, z] = para3d(o.x, o.y), t = M.paraTela(x, .6, z); return t.ve && t.frente < 34 ? t : null;

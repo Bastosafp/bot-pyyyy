@@ -42,6 +42,17 @@ def nivel_que_falta(personagem, regiao):
     return exigido if int(personagem.get("level") or 1) < exigido else 0
 
 
+# Um perseguidor se afasta até 13 m do ponto dele (CACA em static/js/capital3d.js), no máximo 20 blocos do mapa 2D; o resto é folga de rede.
+ALCANCE_PERSEGUIDOR = 22 * 32.0
+
+
+def fora_do_alcance(mob, online):
+    """Luta com monstro que persegue só abre com a pessoa perto do ponto onde ele nasce."""
+    if not (mob and mob.get("persegue") and online):
+        return False
+    return math.hypot(_finite(online.get("x")) - _finite(mob.get("x")), _finite(online.get("y")) - _finite(mob.get("y"))) > ALCANCE_PERSEGUIDOR
+
+
 def _finite(value, fallback=0.0):
     try:
         number = float(value)

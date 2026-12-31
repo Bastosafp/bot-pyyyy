@@ -661,3 +661,10 @@ MAP_SPAWNS = {
 
     ]),
 }
+
+# Monstros que correm atrás de quem passa perto: {região: {monstros}}. Os demais esperam o toque.
+PERSEGUEM = {"capital_eldora": {"goblin_batedor"}}
+for _regiao, _monstros in PERSEGUEM.items():
+    for _spawn in MAP_SPAWNS[_regiao]:
+        if _spawn["monster_id"] in _monstros:
+            _spawn["persegue"] = True

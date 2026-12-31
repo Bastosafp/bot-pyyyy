@@ -343,22 +343,23 @@
   const reta = (a, b) => { // com folga, para não raspar nas quinas
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / .25); for (let i = 1; i <= n; i++) if (!livre(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, .48)) return false; return true; };
   // busca em largura a partir do herói; sem chegar ao ponto, vai ao lugar alcançável mais perto dele
-  function irAte(x, z, denovo = false) {
-    destino = [x, z]; refez = denovo;
-    const de = [heroi.x, heroi.z]; if (livre(x, z) && reta(de, [x, z])) { caminho = [[x, z]]; return; }
+  function irAte(x, z, denovo = false) { destino = [x, z]; refez = denovo; caminho = rota([heroi.x, heroi.z], x, z); }
+  // pontos a seguir de um lugar a outro, ou null; alcance: até quantos metros da saída vale procurar
+  function rota(de, x, z, alcance = Infinity) {
+    if (livre(x, z) && reta(de, [x, z])) return [[x, z]];
     const g = grade(), cel = (a, b) => Math.min(g.h - 1, Math.max(0, Math.floor((b - g.z0) / CEL))) * g.w + Math.min(g.w - 1, Math.max(0, Math.floor((a - g.x0) / CEL))), meio = c => [g.x0 + (c % g.w + .5) * CEL, g.z0 + (Math.floor(c / g.w) + .5) * CEL];
     const ini = cel(...de), fim = cel(x, z), veio = new Int32Array(g.w * g.h).fill(-1), fila = [ini]; veio[ini] = ini; let melhor = ini, perto = Infinity;
     for (let q = 0; q < fila.length; q++) {
       const c = fila[q], [mx, mz] = meio(c), d = Math.hypot(mx - x, mz - z); if (d < perto) { perto = d; melhor = c; } if (c === fim) break;
       const cx = c % g.w, cz = (c - cx) / g.w;
       for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const a = cx + i, b = cz + j, n = b * g.w + a; if (a < 0 || b < 0 || a >= g.w || b >= g.h || !g.ok[n] || veio[n] >= 0 || (i && j && !(g.ok[cz * g.w + a] && g.ok[b * g.w + cx])) || !livre(mx + i * CEL / 2, mz + j * CEL / 2, .43)) continue;
+        const a = cx + i, b = cz + j, n = b * g.w + a; if (a < 0 || b < 0 || a >= g.w || b >= g.h || !g.ok[n] || veio[n] >= 0 || Math.hypot(mx - de[0], mz - de[1]) > alcance || (i && j && !(g.ok[cz * g.w + a] && g.ok[b * g.w + cx])) || !livre(mx + i * CEL / 2, mz + j * CEL / 2, .43)) continue;
         veio[n] = c; fila.push(n);
       }
     }
     const pts = livre(x, z) && perto < CEL ? [[x, z]] : []; for (let c = melhor; c !== ini; c = veio[c]) pts.unshift(meio(c));
     const curto = []; let a = de; for (let i = 0; i < pts.length;) { let k = pts.length - 1; while (k > i && !reta(a, pts[k])) k--; curto.push(a = pts[k]); i = k + 1; }
-    caminho = curto.length ? curto : null;
+    return curto.length ? curto : null;
   }
   // ponto livre mais perto: quem nasce ou aparece dentro de uma parede é posto ao lado dela
   function maisPerto(x, z) {
@@ -572,7 +573,7 @@
   if (calmo) U.vento.value = 0;
   const escolhida = new URLSearchParams(location.search).get('qualidade'); escolheu = !!escolhida;
   const M = window.Motor = {
-    passo: () => {}, heroi, atores, estatua, livre, irAte, maisPerto, figura, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS,
+    passo: () => {}, heroi, atores, estatua, livre, irAte, rota, velocidade: W.passo, maisPerto, figura, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS,
     lugar: () => lugar, acao: () => acao, giro: () => giro, fps: () => fps, leve: () => leve, indo: () => !!caminho, parar: () => { caminho = null; }, viajando: () => viajando,
     falar: id => { falando = id ? atores.find(a => a.id === id && a.lugar === lugar) || null : null; }, golpear: s => { if (falando) falando.golpe = s; },
     por: (x, z) => { const p = maisPerto(x, z); heroi.x = p[0]; heroi.z = p[1]; caminho = null; focar(1); ancora.set(1e9, 0); },

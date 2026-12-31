@@ -922,12 +922,14 @@ def iniciar_combate():
 
         # Determina a região e o monstro
         regiao_atual = player.get('current_location', 'capital_eldora')
+        online = None
         for sid, info in jogadores_online.items():
             if str(info.get('char_id')) == str(user_id):
+                online = info
                 regiao_atual = info.get('regiao', regiao_atual)
                 break
                 
-        from modules.map_movement import nivel_que_falta
+        from modules.map_movement import fora_do_alcance, nivel_que_falta
         nivel_exigido = nivel_que_falta(player, regiao_atual)
         if nivel_exigido:
             return jsonify({"erro": f"Esta zona de caça exige nível {nivel_exigido}."}), 403
@@ -943,6 +945,10 @@ def iniciar_combate():
         if regiao_atual in sistema_cacada.mobs_vivos and spawn_id in sistema_cacada.mobs_vivos[regiao_atual]:
             mob_vivo = sistema_cacada.mobs_vivos[regiao_atual][spawn_id]
             monster_id_real = mob_vivo.get("monster_id", "slime_verde")
+
+        # Quem foi chamado pelo grupo pode estar longe; quem abre a luta, não.
+        if not data.get('sala_id') and fora_do_alcance(mob_vivo, online):
+            return jsonify({"erro": "O monstro está longe demais."})
 
         if (
             mob_vivo
