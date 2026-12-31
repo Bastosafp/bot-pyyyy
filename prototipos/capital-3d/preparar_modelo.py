@@ -65,6 +65,7 @@ PECAS['brinco_ferro'] = {**_JOIA, 'osso': 'cabeca', 'sob': 'cabeca', 'brinco': {
 # comprimento = tamanho no corpo de altura 2; cabo = trecho de couro no GLB, em fração da altura; fino = quanto afinar o cabo para os dedos fecharem; couro = cor
 ARMAS = {'espada_ferro': {'comprimento': .95, 'cabo': (.105, .235), 'fino': .68, 'couro': (.24, .15, .115), 'brilho': 1.4},
          'faca_goblin': {'comprimento': .56, 'cabo': (.08, .36), 'fino': .8, 'couro': (.27, .15, .09), 'brilho': 1.2},
+         'adaga_sorrateira': {'comprimento': .68, 'cabo': (.15, .305), 'fino': .8, 'brilho': 1.3, 'par': True},  # par = uma em cada mão
          'cajado_necromante': {'comprimento': 1.75, 'cabo': (.30, .42), 'fino': .8, 'couro': (.27, .17, .11), 'brilho': 1.35, 'emPe': True},
          'cajado_aprendiz': {'comprimento': 1.9, 'cabo': (.25, .37), 'fino': .85, 'couro': (.4, .25, .15), 'madeira': True, 'meio': .033, 'brilho': 1.3, 'emPe': True},  # madeira = o tom de couro vale no cajado todo; meio = quanto a haste veio fora do centro
          # arco: centro = x do punho no GLB (altura 2); corda = [x, pé, topo] dela, que sai do modelo e vira linha viva no jogo, para dobrar no tiro. A corda fica para o lado de quem atira (+y)
@@ -233,6 +234,7 @@ def pesos_pano(v, arestas):
 PECAS['chapeu_seda'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 1, 'chapeu': {'gira': 90, 'deita': 14, 'centro': (.05, 0), 'meio': .035, 'aba': (-.2, 1.7), 'copa': (.3, 1.45), 'borda': 1.05, 'alto': (1.1, .9), 'frente': .35, 'tomba': 17}, 'osso': 'cabeca', 'tira': 'capuz_batedor', 'guarda': ['mago', 'mago_leve', 'mago_f', 'mago_f_leve'], 'cobre': [], 'aperta': [], 'brilho': 1.3, 'azul': (.13, .25, .86)}  # azul = o tom da túnica, para o pano que veio arroxeado
 PECAS['botas_seda'] = {**PECAS['chapeu_seda'], 'escala': (.31, .27, .285), 'lugar': (0, .135, 0), 'par': [.215, .035, 20], 'fina': True, 'tira': 'bota', 'brilho': 1.4}
 for k in ('chapeu', 'osso', 'guarda'): del PECAS['botas_seda'][k]
+PECAS['botas_sorrateiras'] = {**PECAS['botas_seda'], 'escala': (.43, .235, .32), 'lugar': (0, .14, 0), 'par': [.215, .024, 20], 'azul': (.62, .2, 1), 'brilho': 1.15}
 PECAS['tunica_seda'] = {**PECAS['veste_vigilia'], 'cobre': [[0, 0.34, 0.4, 0.7], [0, 0.255, 0.66, 0.9], [0, 0.2, 0.66, 1.21], [0.19, 0.4, 0.82, 1.2]], 'longa': {
     'tronco': [[-.5, .17, .95, .006, 0, 1.2], [-.35, .29, .95, .006, 0, 1.2], [-.2, .42, 1.08, .03, .024, 1.16], [-.1, .52, 1.3, .047, .029, 1.27], [0, .62, 1.41, .075, .03, 1.31], [.06, .68, 1.44, .078, .047, 1.4], [.116, .74, 1.44, .079, .072, 1.39], [.18, .83, 1.49, .048, .078, 1.16], [.24, .94, 1.39, .054, .038, 1.31], [.3, 1.03, 1.2, .066, .057, 1.17], [.36, 1.11, 1.23, .073, .042, 1.07], [.42, 1.17, 1.15, .074, .02, 1], [.5, 1.24, .9, .07, .02, 1]],
     'divisa': [[-.165, .25], [-.15, .245], [-.07, .215], [0, .203], [.1, .158], [.22, .14], [.26, .14], [.3, .15]], 'braco': [(.145, .285, .04), (.255, .14, .066), (.3, -.05, .11)], 'manga': [(1.09, 1.3), (.97, 1.25), (.6, 1.1)]}}
@@ -247,7 +249,11 @@ PECAS['couraca_sorrateira'] = {**PECAS['peitoral_batedor'], 'escala': (.74, 1, .
     'cobre': [[0, 0.26, 0.625, 0.88], [0, 0.2, 0.86, 1.12], [0.07, 0.2, 1.1, 1.18], [0.19, 0.235, 1, 1.2]], 'aperta': [[0, 0.3, 0.56, 0.7, 0.055, 0], [0.2, 0.4, 0.93, 1.2, 0.025, 0.02]], 'brilho': 1.5}
 # niveis: a faixa dos olhos estica quase o dobro na altura, para os buracos caberem nos olhos grandes
 PECAS['mascara_sorrateira'] = {'escala': (.863, 1, .9), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.243, 1.18, .23], [.045, 1.372, .23], [.13, 1.512, .23], [.245, 1.61, .23]], 'osso': 'cabeca', 'cobre': [], 'aperta': [], 'brilho': 1.5, 'azul': (.62, .2, 1)}
+PECAS['luvas_sorrateiras'] = {**PECAS['luvas_seda'], 'azul': (.62, .2, 1), 'brilho': 1.4,
+    'luva': {'boca': (-.047, -.47), 'mao': (-.038, -.235), 'dedo1': [(.065, .06, .03), (.08, .24, 0), (.094, .42, -.045)], 'dedo2': [(-.028, .07, .03), (-.032, .26, 0), (-.036, .47, -.045)], 'dedo3': [(-.122, .06, .03), (-.138, .24, 0), (-.152, .42, -.045)], 'dedo4': [(-.2, .03, .02), (-.23, .16, 0), (-.252, .3, -.03)], 'polegar': [(.13, -.11, -.02), (.193, 0, -.02), (.25, .11, -.02)],
+             'boca_larg': (.193, .16), 'mao_larg': (.155, .125), 'palma': [(.07, -.05), (-.03, -.05), (-.14, -.07), (.06, -.16)], 'palma_larg': (.045, .105), 'dedo_larg': .044}}
 PECAS['botas_vigilia'] = {'escala': (.37, .27, .335), 'lugar': (0, .135, 0), 'par': [.215, .035, 200], 'fina': True, 'alisa': 1, 'verde': True, 'tira': 'bota', 'cobre': [], 'aperta': [], 'brilho': 1.4}
+PECAS['calcas_sorrateiras'] = {'escala': (.8, 1, .8), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.5, .15, .03, 1, 1], [-.06, .335, .03, 1, 1], [.26, .52, .05, 1, 1], [.36, .6, .052, .9, .8], [.42, .665, .055, .88, .74], [.5, .75, .055, .9, .74]], 'tira': 'calca', 'cobre': [[0, .34, .16, .6], [0, .27, .6, .725]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'brilho': 1.2, 'azul': (.62, .2, 1)}  # niveis com 5 números: o último afina a frente e as costas, para o cinto não furar a couraça
 PECAS['calcas_vigilia'] = {'escala': (1, 1, .66), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.5, .15, -.04, .87], [-.4, .2, -.01, .85], [-.2, .3, .02, .68], [0, .42, .03, .62], [.2, .55, .045, .7], [.5, .71, .05, .88]], 'verde': True, 'liso': (0, .67), 'refaz': 5, 'tira': 'calca', 'cobre': [[0, .34, .16, .72]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'brilho': 1.2}
 PECAS['capuz_vigilia'] = {'escala': (1, 1, 1.15), 'lugar': (0, 0, .03), 'alisa': 1, 'niveis': [[-.5, .99, 0, .8], [-.32, 1.1, 0, .85], [-.2, 1.19, 0, 1.05], [-.1, 1.3, 0, 1.25], [.2, 1.7, 0, 1.3], [.5, 2.07, 0, 1.3]], 'osso': 'cabeca', 'gola': (1.24, 1.08), 'pele': {'ilha': 6000}, 'verde': True, 'vaga': ((-.3, 1.2, -.05), (.3, 1.85, .335)), 'tapa': ((-.6, 1.12, -.7), (.6, 2, -.02)), 'tira': 'capuz_batedor', 'guarda': ['necromante', 'necromante_leve', 'necromante_f', 'necromante_f_leve'], 'cobre': [], 'aperta': [], 'brilho': 1.25}  # 4º número dos niveis = largura; tapa = caixa em que os rasgos do pano se fecham; vaga = caixa do rosto: a parede que a IA pôs ali, dentro do capuz, não conta para esconder; guarda = corpos em que o cabelo deste capuz também entra na lista de `tira`
 def visto_de_fora(cheio, minimo=1):
@@ -330,7 +336,7 @@ def main(entrada, nome, tri=14000, lado=1024):
     if peca and ('par' in peca or 'luva' in peca): f = np.concatenate([f, f[:, ::-1] + len(v)]); v = np.concatenate([v, v * [-1, 1, 1]]); uv = np.concatenate([uv, uv])
     if peca: v = alisar(v, f, peca['alisa'])
     if peca and 'chapeu' in peca: v = por_chapeu(v, peca['chapeu'])
-    if peca and 'niveis' in peca: a, b, z, *lar = np.array(peca['niveis']).T; v = np.stack([v[:, 0] * (np.interp(v[:, 1], a, lar[0]) if lar else 1), np.interp(v[:, 1], a, b), v[:, 2] + np.interp(v[:, 1], a, z)], 1)
+    if peca and 'niveis' in peca: a, b, z, *lar = np.array(peca['niveis']).T; v = np.stack([v[:, 0] * (np.interp(v[:, 1], a, lar[0]) if lar else 1), np.interp(v[:, 1], a, b), v[:, 2] * (np.interp(v[:, 1], a, lar[1]) if len(lar) > 1 else 1) + np.interp(v[:, 1], a, z)], 1)
     inteira = f
     if peca and 'longa' in peca: v, f, manga = moldar_veste(v, f, peca['longa'])
     if peca and 'ombreira' in peca: v, f, fora = separar_ombreiras(v, f, peca['ombreira'])
@@ -465,7 +471,7 @@ def arma(entrada, nome, tri=3000, lado=512):
     if 'madeira' in a: couro = cor[:, 0] > cor[:, 1] * 1.8
     luz = cor[couro].max(1); cor = np.clip(cor * a['brilho'], 0, 1); cor[couro] = np.clip(np.outer(luz / np.median(luz), a['couro']), 0, 1) if 'couro' in a else 0  # a IA avermelha o couro
     o.merge_vertices(merge_tex=True, merge_norm=True); partes = trimesh.graph.connected_components(o.face_adjacency, nodes=np.arange(len(o.faces))); o.update_faces(np.concatenate([p for p in partes if len(p) > 200])); o.remove_unreferenced_vertices()
-    malha = rigido(o, nome, tri, lado, pts, nor, cor, None, {'emPe': True} if a.get('emPe') else {'arco': [round((a['centro'] - a['corda'][0]) * a['comprimento'] / 2, 3), *[round((y / 2 - (c0 + c1) / 2) * a['comprimento'], 3) for y in a['corda'][1:]]], 'aljava': a['aljava']} if 'corda' in a else None); print('arma', *malha, 'couro', couro.sum())
+    malha = rigido(o, nome, tri, lado, pts, nor, cor, None, {k: True for k in ('emPe', 'par') if a.get(k)} if a.get('emPe') or a.get('par') else {'arco': [round((a['centro'] - a['corda'][0]) * a['comprimento'] / 2, 3), *[round((y / 2 - (c0 + c1) / 2) * a['comprimento'], 3) for y in a['corda'][1:]]], 'aljava': a['aljava']} if 'corda' in a else None); print('arma', *malha, 'couro', couro.sum())
 
 def monstro(entrada, nome, tri=4000, lado=512):
     """Monstro: base no chão, olhando para +z. Sem ossos (slimes) tem altura 1 e só amassa e estica; em MONSTROS tem altura 2 e usa o esqueleto universal."""
