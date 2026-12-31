@@ -6,7 +6,7 @@ import base64, hashlib, json, os, sys, time
 import fast_simplification, numpy as np, trimesh, xatlas
 from PIL import Image
 from scipy.interpolate import RBFInterpolator
-from scipy.ndimage import gaussian_filter1d, maximum_filter1d
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, maximum_filter1d
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
@@ -40,6 +40,10 @@ PECAS = {'peitoral_ferro': {'escala': (.85, .68, .8), 'lugar': (0, .838, .045), 
 PECAS['peitoral_batedor'] = {'escala': (.74, .74, .68), 'lugar': (0, .9, .055), 'alisa': 1, 'pano': True, 'cobre': [[0, .2, .66, 1.12], [.19, .36, .945, 1.2]], 'aperta': [], 'brilho': 1.2}
 PECAS['calcas_batedor'] = {'escala': (.84, 1, .85), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.5, .165, .0], [-.3, .235, .0], [-.15, .335, .02], [.2, .52, .045], [.5, .725, .085]], 'tira': 'calca', 'cobre': [[0, .3, .19, .56]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'brilho': 1.3}
 PECAS['botas_batedor'] = {'escala': (.34, .305, .33), 'lugar': (0, .1125, 0), 'par': [.222, .02, 110], 'fina': True, 'alisa': 1, 'tira': 'bota', 'cobre': [], 'aperta': [], 'brilho': 1.3}  # fina = a parede de dentro sai no tamanho original: encolhida, ela mancha a pintura
+# longa = veste comprida. tronco = [altura no GLB, altura no corpo, largura x, meio de z no GLB, meio de z no corpo, largura z]; divisa = [altura, x que separa a manga do tronco]; braco = ombro, cotovelo e pulso no GLB; manga = [ao longo e grossura do ombro ao cotovelo, do cotovelo ao pulso, da boca]
+PECAS['veste_vigilia'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 1, 'pele': {'ilha': 1500, 'minimo': 2}, 'cobre': [[0, .34, .4, .7], [0, .255, .66, .9], [0, .2, .66, 1.17], [.19, .4, .82, 1.2]], 'aperta': [], 'brilho': 1.25, 'longa': {
+    'tronco': [[-.5, .16, 1.1, -.02, 0, .95], [-.35, .28, 1.15, -.02, -.005, 1], [-.2, .41, 1.45, .06, .02, 1.3], [-.1, .51, 1.65, .09, .03, 1.45], [0, .6, 1.8, .1, .035, 1.7], [.06, .67, 1.95, .11, .045, 1.9], [.12, .73, 2, .12, .065, 2.15], [.18, .8, 2.8, .115, .07, 2.2], [.24, .93, 2.1, .09, .065, 1.7], [.3, 1.02, 1.5, .06, .055, 1.45], [.36, 1.1, 1.5, .06, .045, 1.5], [.42, 1.17, 1.5, .055, .02, 1.4], [.5, 1.25, 1.5, .055, .02, 1.4]],
+    'divisa': [[-.12, .2], [-.1, .19], [-.05, .163], [0, .15], [.06, .135], [.12, .128], [.18, .1], [.22, .1], [.26, .105], [.3, .12]], 'braco': [(.15, .33, .04), (.19, .18, .075), (.255, .02, .12)], 'manga': [(1.25, 1.7), (1.1, 1.6), (.7, 1.35)]}}
 # luva sem ponta: os dedos do corpo aparecem (tira 'palma'). escala negativa em x e z = o GLB veio de costas. boca_larg, mao_larg, palma_larg, dedo_larg = [metade para os lados, metade para as costas] no GLB
 PECAS['luvas_batedor'] = {'escala': (-1, 1, -1), 'lugar': (0, 0, 0), 'alisa': 1, 'tira': 'palma', 'pele': {'ilha': 150, 'minimo': 3},  # pele: por baixo das abas há outra camada, que só se vê pelas frestas e manchava a pintura
     'cobre': [], 'aperta': [], 'brilho': 1.4,
@@ -190,11 +194,36 @@ def pesos_peca(v, fora):
         W[:, i('braco' + s)] = braco * (lado > 0); p = perna * passa(lado, .02, .08) * (1 - braco); W[:, i('perna' + s)] = p; W[:, i('quadril')] -= np.minimum(p, W[:, i('quadril')])
     ordem = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ordem, 1); return ordem, w / w.sum(1, keepdims=True)
 
+def moldar_veste(v, f, c):
+    """Alarga o tronco e a saia por altura e leva cada manga ao braço do corpo. Devolve pontos, faces e quanto cada ponto é manga."""
+    a, x, y = np.array(c['tronco']).T, np.abs(v[:, 0]), v[:, 1]; no = lambda k: np.interp(y, a[0], a[k]); reto = np.stack([v[:, 0] * no(2), no(1), (v[:, 2] - no(3)) * no(5) + no(4)], 1)
+    dy, dx = np.array(c['divisa']).T; manga = (x > np.interp(y, dy, dx)) & (y > dy[0]); k = manga * passa(y, .36, .27); G, J = np.array(c['braco']), np.array([LADO[n] for n in ('braco', 'antebraco', 'mao')]); e = np.stack([x, y, v[:, 2]], 1); soma, peso = np.zeros_like(v), np.zeros(len(v))
+    for i, (longo, grosso) in enumerate(c['manga']):
+        j = min(i, 1); g, h = G[j + 1] - G[j], J[j + 1] - J[j]; L = np.linalg.norm(g); g, h = g / L, h / np.linalg.norm(h); o, d = (G[2], J[2]) if i == 2 else (G[i], J[i]); w = np.cross(g, h); s = np.linalg.norm(w); w /= s; ang = np.arctan2(s, g @ h)
+        q = e - o; ao = q @ g; r = q - ao[:, None] * g; r = r * np.cos(ang) + np.cross(w, r) * np.sin(ang) + (r @ w)[:, None] * w * (1 - np.cos(ang)); t = (e - G[0]) @ g if i == 0 else ao
+        limite = L if i < 2 else 9; dentro = (passa(ao, -.03, .03) if i else 1) * (passa(ao, limite + .03, limite - .03) if i < 2 else 1); soma += (d + h * (ao * longo)[:, None] + r * grosso) * dentro[:, None]; peso += dentro
+    braco = soma / np.maximum(peso, 1e-6)[:, None]; braco[:, 0] *= np.sign(v[:, 0]); mista = manga[f].any(1) & ~manga[f].all(1) & (y[f].mean(1) < .25); print('faces entre manga e tronco', mista.sum()); return reto * (1 - k)[:, None] + braco * k[:, None], f[~mista], k
+
+def pesos_veste(v, k):
+    """k = quanto é manga. A gola fica no tronco e a saia segue as pernas, com folga para não colar nelas."""
+    W, i, y = np.zeros((len(v), len(OSSOS))), OSSOS.index, v[:, 1]; A, B, C = (np.array(LADO[n]) for n in ('braco', 'antebraco', 'mao')); e = np.abs(v * [1, 0, 0]) + v * [0, 1, 1]; n = (B - A) / np.linalg.norm(B - A) + (C - B) / np.linalg.norm(C - B); n /= np.linalg.norm(n); cotovelo = passa((e - B) @ n, -.04, .04)
+    braco = np.maximum(k, passa(np.abs(v[:, 0]), .2, .32) * (y > .9)) * passa((e - A) @ ((B - A) / np.linalg.norm(B - A)), -.07, .08); tronco = passa(y, .68, .8); perna = passa(y, .62, .36) * .8; canela = passa(y, .36, .18) * .3
+    W[:, i('tronco')], W[:, i('quadril')] = tronco * (1 - braco), (1 - tronco) * (1 - perna) * (1 - braco)
+    for s, lado in (('E', v[:, 0]), ('D', -v[:, 0])): p = perna * passa(lado, -.12, .12) * (1 - braco); q = braco * (lado > 0); W[:, i('perna' + s)], W[:, i('canela' + s)], W[:, i('braco' + s)], W[:, i('antebraco' + s)] = p * (1 - canela), p * canela, q * (1 - cotovelo), q * cotovelo
+    ordem = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ordem, 1); return ordem, w / w.sum(1, keepdims=True)
+
 def pesos_pano(v, arestas):
     osso, w = pesos(np.stack([v[:, 0] * .82, np.minimum(v[:, 1], 1.16), v[:, 2]], 1), arestas); osso = osso.copy()
     for s in 'ED': osso[osso == OSSOS.index('antebraco' + s)] = OSSOS.index('braco' + s)
     return osso, w
 
+# refaz = a malha da IA veio rasgada: uma superfície nova e fechada envolve a peça e só a pintura é aproveitada (número = de quantas direções um ponto precisa ser visto para contar como fora). verde = pedras e runas azuis viram o verde do conjunto; liso = [z do corpo, y até]: atrás disso, abaixo do cinto, as manchas da IA viram pano escuro
+PECAS['luvas_vigilia'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 1, 'verde': True, 'tira': 'mao', 'pele': {'ilha': 150, 'minimo': 3}, 'cobre': [], 'aperta': [], 'brilho': 1.4,
+    'luva': {'boca': (-.035, -.46), 'mao': (-.025, -.16), 'dedo1': [(.092, .16), (.094, .29), (.1, .43)], 'dedo2': [(-.018, .17), (-.018, .31), (-.018, .475)], 'dedo3': [(-.105, .155), (-.122, .285), (-.136, .43)], 'dedo4': [(-.17, .09), (-.2, .2), (-.225, .31)], 'polegar': [(.12, -.07), (.18, .06), (.235, .19)],
+             'boca_larg': (.22, .12), 'mao_larg': (.148, .09), 'palma': [(.085, .06), (-.018, .06), (-.14, .03), (.05, -.05)], 'palma_larg': (.04, .085), 'dedo_larg': .042}}
+PECAS['botas_vigilia'] = {'escala': (.37, .27, .335), 'lugar': (0, .135, 0), 'par': [.215, .035, 200], 'fina': True, 'alisa': 1, 'verde': True, 'tira': 'bota', 'cobre': [], 'aperta': [], 'brilho': 1.4}
+PECAS['calcas_vigilia'] = {'escala': (1, 1, .66), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.5, .15, -.04, .87], [-.4, .2, -.01, .85], [-.2, .3, .02, .68], [0, .42, .03, .62], [.2, .55, .045, .7], [.5, .71, .05, .88]], 'verde': True, 'liso': (0, .67), 'refaz': 5, 'tira': 'calca', 'cobre': [[0, .34, .16, .72]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'brilho': 1.2}
+PECAS['capuz_vigilia'] = {'escala': (1, 1, 1.15), 'lugar': (0, 0, .03), 'alisa': 1, 'niveis': [[-.5, .99, 0, .8], [-.32, 1.1, 0, .85], [-.2, 1.19, 0, 1.05], [-.1, 1.3, 0, 1.25], [.2, 1.7, 0, 1.3], [.5, 2.07, 0, 1.3]], 'osso': 'cabeca', 'gola': (1.24, 1.08), 'pele': {'ilha': 6000}, 'verde': True, 'vaga': ((-.3, 1.2, -.05), (.3, 1.85, .335)), 'tapa': ((-.6, 1.12, -.7), (.6, 2, -.02)), 'tira': 'capuz_batedor', 'guarda': ['necromante', 'necromante_leve', 'necromante_f', 'necromante_f_leve'], 'cobre': [], 'aperta': [], 'brilho': 1.25}  # 4º número dos niveis = largura; tapa = caixa em que os rasgos do pano se fecham; vaga = caixa do rosto: a parede que a IA pôs ali, dentro do capuz, não conta para esconder; guarda = corpos em que o cabelo deste capuz também entra na lista de `tira`
 def visto_de_fora(cheio, minimo=1):
     """Cubinhos vazios de onde se sai em linha reta para fora em pelo menos `minimo` das 26 direções."""
     ceu = np.zeros(cheio.shape, np.int8)
@@ -216,6 +245,14 @@ def so_pele(v, f, passo=.005, ilha=0, chao=False, minimo=1):
     fica = w > 0; dentro = fica[adj].all(1); _, g = connected_components(coo_matrix((np.ones(dentro.sum()), adj[dentro].T), (len(f), len(f))), False); fica &= np.bincount(g, minlength=g.max() + 1)[g] > 40
     if ilha: sai = ~fica[adj].any(1); _, g = connected_components(coo_matrix((np.ones(sai.sum()), adj[sai].T), (len(f), len(f))), False); fica |= np.bincount(g, minlength=g.max() + 1)[g] < ilha
     print('pele de fora', fica.sum(), 'de', len(f)); return f[fica]
+
+def refazer(v, f, minimo, passo=.006):
+    """Envolve a peça com uma superfície nova, fechada e lisa."""
+    from skimage.measure import marching_cubes
+    p = trimesh.sample.sample_surface(trimesh.Trimesh(v, f, process=False), 3000000, seed=2)[0]; o = v.min(0) - 6 * passo; cheio = np.zeros(np.ceil((np.ptp(v, 0) + 12 * passo) / passo).astype(int), bool); cheio[tuple(((p - o) / passo).astype(int).T)] = True
+    P, F, _, _ = marching_cubes(gaussian_filter((~visto_de_fora(cheio, minimo)).astype(float), 1), .5); s = trimesh.Trimesh(P * passo + o + passo / 2, F, process=False)
+    if s.volume < 0: s.invert()
+    print('superfície nova', len(F)); return s
 
 def dividir(v, f, marca):
     """Corta ao meio as arestas marcadas e refaz os triângulos dos dois lados, sem deixar fresta. marca(pontos médios, comprimentos) → quais."""
@@ -266,7 +303,9 @@ def main(entrada, nome, tri=14000, lado=1024):
         a, b, c, d = peca.get('apaga', (0, 0, 0, 0)); liso = (v[:, 0] > a) & (v[:, 0] < b) & (v[:, 1] > c) & (v[:, 1] < d) & (v[:, 2] < -.04); liso = np.tile(liso, 2); f = so_pele(v, f, **peca.get('pele', {'ilha': 1500})); v = calcar(v, peca['luva'])  # a parede de dentro sai antes de encolher: depois ela fica fina demais para separar
     if peca and ('par' in peca or 'luva' in peca): f = np.concatenate([f, f[:, ::-1] + len(v)]); v = np.concatenate([v, v * [-1, 1, 1]]); uv = np.concatenate([uv, uv])
     if peca: v = alisar(v, f, peca['alisa'])
-    if peca and 'niveis' in peca: a, b, z = np.array(peca['niveis']).T; v = np.stack([v[:, 0], np.interp(v[:, 1], a, b), v[:, 2] + np.interp(v[:, 1], a, z)], 1)
+    if peca and 'niveis' in peca: a, b, z, *lar = np.array(peca['niveis']).T; v = np.stack([v[:, 0] * (np.interp(v[:, 1], a, lar[0]) if lar else 1), np.interp(v[:, 1], a, b), v[:, 2] + np.interp(v[:, 1], a, z)], 1)
+    inteira = f
+    if peca and 'longa' in peca: v, f, manga = moldar_veste(v, f, peca['longa'])
     if peca and 'ombreira' in peca: v, f, fora = separar_ombreiras(v, f, peca['ombreira'])
     if peca and 'oco' in peca:  # engrossa a parede para dentro: fina, a redução misturava os dois lados e saíam cacos pretos
         d = v - peca['oco']; k = por_dentro(v, trimesh.Trimesh(v, f, process=False).vertex_normals, np.array(peca['oco'])); v[k] -= d[k] * .07
@@ -281,12 +320,15 @@ def main(entrada, nome, tri=14000, lado=1024):
     if peca and 'capuz' in peca:  # a IA borrou o pano das costas: o que não é verde ali, acima da correia, copia o verde em volta
         zona = (pts[:, 2] < -.1) & (pts[:, 1] > 1.42 + (pts[:, 2] + .5) * .25); bom = (cor[:, 1] > cor[:, 0] * 1.35) & (cor[:, 1] > cor[:, 2] * 1.35) & (cor[:, 1] > .2); ruim = np.flatnonzero(zona & ~bom); fonte = np.flatnonzero(zona & bom)[::20]
         cor[ruim] = cor[fonte][cKDTree(pts[fonte]).query(pts[ruim], k=40, workers=-1)[1]].mean(1); print('pano limpo', len(ruim), 'de', int(zona.sum()))
+    if peca and 'verde' in peca: k = (cor[:, 1] > cor[:, 0] * 1.4) & (cor[:, 2] > cor[:, 0] * 1.4) & (cor.max(1) > .25); cor[k] = np.outer(cor[k].max(1), (.22, 1, .62))
+    if peca and 'liso' in peca: z = pts[:, 2] - np.interp(pts[:, 1], *np.array(peca['niveis']).T[1:3]); k = (z < peca['liso'][0]) & (pts[:, 1] < peca['liso'][1]) & (np.ptp(cor, 1) > .07) & ~((cor[:, 1] > cor[:, 0] * 2)); cor[k] = np.outer(np.clip(cor[k].max(1), .12, .3), (.85, .78, 1))
     if peca and 'colar' in peca: cor[escuro] = np.array(peca['tinta']['couro']) * .85
     if peca and 'apaga' in peca: cor[liso[f[fi]].all(1)] = peca['tinta']['couro']
     print('pintura lida', round(time.time() - t0, 1), 's', len(f), 'triângulos')
-    s = trimesh.Trimesh(v, f, process=False); s.merge_vertices(merge_tex=True, merge_norm=True)
+    s = refazer(v, inteira, peca['refaz']) if peca and 'refaz' in peca else trimesh.Trimesh(v, f, process=False); s.merge_vertices(merge_tex=True, merge_norm=True)
     if peca:  # pedacinhos soltos da IA
         partes = trimesh.graph.connected_components(s.face_adjacency, nodes=np.arange(len(s.faces))); s.update_faces(np.concatenate([p for p in partes if len(p) > 200])); s.remove_unreferenced_vertices()
+        if 'tapa' in peca: s = tapar_furos(s, peca['tapa'])
     a, b = fast_simplification.simplify(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.int32), target_count=tri, agg=4); s = trimesh.Trimesh(a, b); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices(); print('leve', len(s.faces), 'triângulos')
     if peca:  # a redução dobra alguns triângulos por cima dos vizinhos, e o contorno aparecia neles: vira de volta quem está contra todos os lados
         adj = s.face_adjacency; i0, i1 = np.concatenate([adj, adj[:, ::-1]]).T; n = len(s.faces); contra = np.bincount(i0, (s.face_normals[i0] * s.face_normals[i1]).sum(1), n) / np.maximum(np.bincount(i0, minlength=n), 1) < -.2
@@ -300,6 +342,7 @@ def main(entrada, nome, tri=14000, lado=1024):
     if peca and 'osso' in peca: osso, w = np.zeros((len(sv), 4), int), np.tile([1., 0, 0, 0], (len(sv), 1)); osso[:, 0] = OSSOS.index(peca['osso'])
     if peca and 'gola' in peca: k = passa(sv[:, 1], peca['gola'][1], peca['gola'][0]); osso[:, 1] = OSSOS.index('tronco'); w[:, 0], w[:, 1] = k, 1 - k
     if peca and 'osso' in peca: pass
+    elif peca and 'longa' in peca: osso, w = pesos_veste(sv, manga[cKDTree(v).query(sv)[1]])
     elif peca and 'ombreira' in peca:  # cada pedaço inteiro é ombreira ou peito: ponto a ponto, a cava esticava junto com o braço
         n, g = connected_components(coo_matrix((np.ones(len(arestas)), arestas.T), (len(sv), len(sv))), False); voto = np.bincount(g, fora[cKDTree(v).query(sv)[1]], n) / np.bincount(g, minlength=n); print('pedaços', n, 'ombreira', np.bincount(g)[voto > .5], 'dúvida', voto[(voto > .1) & (voto < .9)].round(2)); osso, w = pesos_peca(sv, voto[g] > .5)
     else: osso, w = (pesos_pano if peca and 'pano' in peca else pesos)(sv, arestas)
@@ -318,6 +361,8 @@ def main(entrada, nome, tri=14000, lado=1024):
     if not peca: marcar_roupa(nome)
     if peca and 'capuz' in peca:
         for c in CORPOS: esconder_cabelo(c, nome)
+    if peca and 'guarda' in peca:
+        for c in peca['guarda']: esconder_cabelo(c, nome, peca['tira'])
     print('pronto', round(time.time() - t0, 1), 's; textura coberta', round(cheio * 100), '%')
 
 def marcar_roupa(nome):
@@ -330,15 +375,15 @@ def marcar_roupa(nome):
         if 'capuz' in PECAS[c] and os.path.exists(f'modelos/{c}.json'): esconder_cabelo(nome, c)
 
 CORPOS = [n + s for n in ('aventureiro', 'aventureira', 'cacador', 'cacador_f', 'necromante', 'necromante_f', 'guerreiro', 'guerreiro_f') for s in ('', '_leve')]
-def esconder_cabelo(nome, capuz):
+def esconder_cabelo(nome, capuz, lista=None):
     """Anota no corpo os triângulos da cabeça que ficam dentro do capuz: os que, vistos do meio da cabeça, têm pano na frente. Perto da beirada só some o que atravessaria o pano. Rabo de cavalo e mechas que descem do queixo ficam guardados."""
     ler = lambda d, k, t, n: np.frombuffer(base64.b64decode(d[k]), t).reshape(-1, n); d, c = (json.load(open(f'modelos/{n}.json')) for n in (nome, capuz)); pano = trimesh.Trimesh(ler(c, 'pos', '<f4', 3), ler(c, 'idx', '<u2', 3), process=False)
     P, F, O, W = ler(d, 'pos', '<f4', 3), ler(d, 'idx', '<u2', 3), ler(d, 'osso', 'u1', 4), ler(d, 'peso', '<f4', 4); cabeca, rabo = ((np.isin(O, [OSSOS.index(n) for n in ns if n in OSSOS]) * W).sum(1)[F].min(1) > .5 for ns in (('cabeca', 'rabo'), ('rabo',)))
     C = np.array([0, 1.55, 0]); alvo = P[F].mean(1); quais = np.flatnonzero(cabeca); D = alvo[quais] - C; longe = np.linalg.norm(D, axis=1); D /= longe[:, None]
-    q = trimesh.sample.sample_surface(pano, 400000, seed=3)[0] - C; casa = lambda d: ((np.arctan2(d[:, 0], d[:, 2]) + np.pi) / (2 * np.pi) * 119.99).astype(int) * 60 + ((d[:, 1] / np.linalg.norm(d, axis=1) + 1) / 2 * 59.99).astype(int)  # mapa de distância em volta da cabeça
+    q = trimesh.sample.sample_surface(pano, 400000, seed=3)[0]; vaga = PECAS[capuz].get('vaga'); q = (q[~((q > vaga[0]) & (q < vaga[1])).all(1)] if vaga else q) - C; casa = lambda d: ((np.arctan2(d[:, 0], d[:, 2]) + np.pi) / (2 * np.pi) * 119.99).astype(int) * 60 + ((d[:, 1] / np.linalg.norm(d, axis=1) + 1) / 2 * 59.99).astype(int)  # mapa de distância em volta da cabeça
     mapa = np.full(7200, 9.); np.minimum.at(mapa, casa(q), np.linalg.norm(q, axis=1)); pano_em = lambda dirs: mapa[casa(dirs)]
     reto, beira = pano_em(D), pano_em(D + [0, 0, .22]); frente = (alvo[quais, 1] < 1.34) & (alvo[quais, 2] > .05)
-    some = (longe > reto - .03) | ((reto < 9) & (beira < 9) & ~frente); fora = rabo.copy(); fora[quais] |= some | ((alvo[quais, 1] < 1.34) & ((np.abs(alvo[quais, 0]) > .24) | (((O == OSSOS.index('rabo')) * W).sum(1)[F[quais]].max(1) > .1))); d['roupa'][capuz] = base64.b64encode(np.flatnonzero(fora).astype('<u2').tobytes()).decode(); json.dump(d, open(f'modelos/{nome}.json', 'w')); print(nome, 'esconde', int(fora.sum()), 'de', int(cabeca.sum()))
+    some = (longe > reto - .03) | ((reto < 9) & (beira < 9) & ~frente); fora = rabo.copy(); fora[quais] |= some | ((alvo[quais, 1] < 1.34) & ((np.abs(alvo[quais, 0]) > .24) | (((O == OSSOS.index('rabo')) * W).sum(1)[F[quais]].max(1) > .1))); fora |= np.isin(np.arange(len(F)), ler(d['roupa'], lista, '<u2', 1)) if lista else False; d['roupa'][lista or capuz] = base64.b64encode(np.flatnonzero(fora).astype('<u2').tobytes()).decode(); json.dump(d, open(f'modelos/{nome}.json', 'w')); print(nome, 'esconde', int(fora.sum()), 'de', int(cabeca.sum()))
 
 def dedos_de_fora(p):
     """Pontos do corpo que a luva sem ponta deixa à mostra: do meio da primeira falange em diante (no polegar, da segunda)."""
