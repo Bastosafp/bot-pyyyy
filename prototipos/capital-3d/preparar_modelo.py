@@ -194,6 +194,16 @@ def pesos_peca(v, fora):
         W[:, i('braco' + s)] = braco * (lado > 0); p = perna * passa(lado, .02, .08) * (1 - braco); W[:, i('perna' + s)] = p; W[:, i('quadril')] -= np.minimum(p, W[:, i('quadril')])
     ordem = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ordem, 1); return ordem, w / w.sum(1, keepdims=True)
 
+def por_chapeu(v, c):
+    g, d = np.radians(c['gira']), np.radians(c['deita']); x, y, z = v[:, 0] * np.cos(g) - v[:, 2] * np.sin(g), v[:, 1], v[:, 0] * np.sin(g) + v[:, 2] * np.cos(g)
+    x, y = x * np.cos(d) - y * np.sin(d) - c['centro'][0], x * np.sin(d) + y * np.cos(d) - c['aba'][0]; z = z - c['centro'][1]; r = np.maximum(np.hypot(x, z), 1e-6); copa, mais = c['copa']; k = np.where(y < .06, np.minimum(r, copa) * mais + np.maximum(r - copa, 0) * c['borda'] * (1 - (1 - c['frente']) * passa(z / r, .1, .8)), r * mais) / r
+    x, y, z, t = x * k, y * np.where(y > 0, *c['alto']), z * k, np.radians(c['tomba']); return np.stack([x, c['aba'][1] + y * np.cos(t) + z * np.sin(t), z * np.cos(t) - y * np.sin(t) + c['meio']], 1)
+
+def guardar_cabelo(nome, altura, tomba, lista):
+    """Anota no corpo o cabelo que fica dentro da copa do chapéu."""
+    d = json.load(open(f'modelos/{nome}.json')); P, F = np.frombuffer(base64.b64decode(d['pos']), '<f4').reshape(-1, 3), np.frombuffer(base64.b64decode(d['idx']), '<u2').reshape(-1, 3); y = P[F][:, :, 1] - np.maximum(P[F][:, :, 2], -.3) * np.tan(np.radians(tomba)); some = np.flatnonzero((y.mean(1) > altura) | (y.max(1) > altura + .03))
+    d['roupa'][lista] = base64.b64encode(some.astype('<u2').tobytes()).decode(); json.dump(d, open(f'modelos/{nome}.json', 'w')); print(nome, 'guarda', len(some))
+
 def moldar_veste(v, f, c):
     """Alarga o tronco e a saia por altura e leva cada manga ao braço do corpo. Devolve pontos, faces e quanto cada ponto é manga."""
     a, x, y = np.array(c['tronco']).T, np.abs(v[:, 0]), v[:, 1]; no = lambda k: np.interp(y, a[0], a[k]); reto = np.stack([v[:, 0] * no(2), no(1), (v[:, 2] - no(3)) * no(5) + no(4)], 1)
@@ -218,6 +228,11 @@ def pesos_pano(v, arestas):
     return osso, w
 
 # refaz = a malha da IA veio rasgada: uma superfície nova e fechada envolve a peça e só a pintura é aproveitada (número = de quantas direções um ponto precisa ser visto para contar como fora). verde = pedras e runas azuis viram o verde do conjunto; liso = [z do corpo, y até]: atrás disso, abaixo do cinto, as manchas da IA viram pano escuro
+# chapeu: gira = para a joia ficar na frente; deita = tira a inclinação que a IA deu; aba = altura dela no GLB e no corpo (o cabelo acima some nos corpos de `guarda`); copa = [raio no GLB, aumento]; borda = aumento da aba dali para fora; alto = aumento para cima e para baixo da aba; frente e tomba = aba da frente mais curta e chapéu caído para trás, porque a câmera do jogo olha de cima e a aba tapava o rosto
+PECAS['chapeu_seda'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 1, 'chapeu': {'gira': 90, 'deita': 14, 'centro': (.05, 0), 'meio': .035, 'aba': (-.2, 1.7), 'copa': (.3, 1.45), 'borda': 1.05, 'alto': (1.1, .9), 'frente': .35, 'tomba': 17}, 'osso': 'cabeca', 'tira': 'capuz_batedor', 'guarda': ['mago', 'mago_leve', 'mago_f', 'mago_f_leve'], 'cobre': [], 'aperta': [], 'brilho': 1.3, 'azul': (.13, .25, .86)}  # azul = o tom da túnica, para o pano que veio arroxeado
+PECAS['tunica_seda'] = {**PECAS['veste_vigilia'], 'cobre': [[0, 0.34, 0.4, 0.7], [0, 0.255, 0.66, 0.9], [0, 0.2, 0.66, 1.21], [0.19, 0.4, 0.82, 1.2]], 'longa': {
+    'tronco': [[-.5, .17, .95, .006, 0, 1.2], [-.35, .29, .95, .006, 0, 1.2], [-.2, .42, 1.08, .03, .024, 1.16], [-.1, .52, 1.3, .047, .029, 1.27], [0, .62, 1.41, .075, .03, 1.31], [.06, .68, 1.44, .078, .047, 1.4], [.116, .74, 1.44, .079, .072, 1.39], [.18, .83, 1.49, .048, .078, 1.16], [.24, .94, 1.39, .054, .038, 1.31], [.3, 1.03, 1.2, .066, .057, 1.17], [.36, 1.11, 1.23, .073, .042, 1.07], [.42, 1.17, 1.15, .074, .02, 1], [.5, 1.24, .9, .07, .02, 1]],
+    'divisa': [[-.165, .25], [-.15, .245], [-.07, .215], [0, .203], [.1, .158], [.22, .14], [.26, .14], [.3, .15]], 'braco': [(.145, .285, .04), (.255, .14, .066), (.3, -.05, .11)], 'manga': [(1.09, 1.3), (.97, 1.25), (.6, 1.1)]}}
 PECAS['luvas_vigilia'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 1, 'verde': True, 'tira': 'mao', 'pele': {'ilha': 150, 'minimo': 3}, 'cobre': [], 'aperta': [], 'brilho': 1.4,
     'luva': {'boca': (-.035, -.46), 'mao': (-.025, -.16), 'dedo1': [(.092, .16), (.094, .29), (.1, .43)], 'dedo2': [(-.018, .17), (-.018, .31), (-.018, .475)], 'dedo3': [(-.105, .155), (-.122, .285), (-.136, .43)], 'dedo4': [(-.17, .09), (-.2, .2), (-.225, .31)], 'polegar': [(.12, -.07), (.18, .06), (.235, .19)],
              'boca_larg': (.22, .12), 'mao_larg': (.148, .09), 'palma': [(.085, .06), (-.018, .06), (-.14, .03), (.05, -.05)], 'palma_larg': (.04, .085), 'dedo_larg': .042}}
@@ -303,6 +318,7 @@ def main(entrada, nome, tri=14000, lado=1024):
         a, b, c, d = peca.get('apaga', (0, 0, 0, 0)); liso = (v[:, 0] > a) & (v[:, 0] < b) & (v[:, 1] > c) & (v[:, 1] < d) & (v[:, 2] < -.04); liso = np.tile(liso, 2); f = so_pele(v, f, **peca.get('pele', {'ilha': 1500})); v = calcar(v, peca['luva'])  # a parede de dentro sai antes de encolher: depois ela fica fina demais para separar
     if peca and ('par' in peca or 'luva' in peca): f = np.concatenate([f, f[:, ::-1] + len(v)]); v = np.concatenate([v, v * [-1, 1, 1]]); uv = np.concatenate([uv, uv])
     if peca: v = alisar(v, f, peca['alisa'])
+    if peca and 'chapeu' in peca: v = por_chapeu(v, peca['chapeu'])
     if peca and 'niveis' in peca: a, b, z, *lar = np.array(peca['niveis']).T; v = np.stack([v[:, 0] * (np.interp(v[:, 1], a, lar[0]) if lar else 1), np.interp(v[:, 1], a, b), v[:, 2] + np.interp(v[:, 1], a, z)], 1)
     inteira = f
     if peca and 'longa' in peca: v, f, manga = moldar_veste(v, f, peca['longa'])
@@ -320,6 +336,7 @@ def main(entrada, nome, tri=14000, lado=1024):
     if peca and 'capuz' in peca:  # a IA borrou o pano das costas: o que não é verde ali, acima da correia, copia o verde em volta
         zona = (pts[:, 2] < -.1) & (pts[:, 1] > 1.42 + (pts[:, 2] + .5) * .25); bom = (cor[:, 1] > cor[:, 0] * 1.35) & (cor[:, 1] > cor[:, 2] * 1.35) & (cor[:, 1] > .2); ruim = np.flatnonzero(zona & ~bom); fonte = np.flatnonzero(zona & bom)[::20]
         cor[ruim] = cor[fonte][cKDTree(pts[fonte]).query(pts[ruim], k=40, workers=-1)[1]].mean(1); print('pano limpo', len(ruim), 'de', int(zona.sum()))
+    if peca and 'azul' in peca: k = cor[:, 2] > 1.6 * np.maximum(cor[:, 0], cor[:, 1]); cor[k] = np.maximum(np.outer(cor[k, 2], peca['azul']), cor[k] * [1, 1, 0])
     if peca and 'verde' in peca: k = (cor[:, 1] > cor[:, 0] * 1.4) & (cor[:, 2] > cor[:, 0] * 1.4) & (cor.max(1) > .25); cor[k] = np.outer(cor[k].max(1), (.22, 1, .62))
     if peca and 'liso' in peca: z = pts[:, 2] - np.interp(pts[:, 1], *np.array(peca['niveis']).T[1:3]); k = (z < peca['liso'][0]) & (pts[:, 1] < peca['liso'][1]) & (np.ptp(cor, 1) > .07) & ~((cor[:, 1] > cor[:, 0] * 2)); cor[k] = np.outer(np.clip(cor[k].max(1), .12, .3), (.85, .78, 1))
     if peca and 'colar' in peca: cor[escuro] = np.array(peca['tinta']['couro']) * .85
@@ -331,8 +348,7 @@ def main(entrada, nome, tri=14000, lado=1024):
         if 'tapa' in peca: s = tapar_furos(s, peca['tapa'])
     a, b = fast_simplification.simplify(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.int32), target_count=tri, agg=4); s = trimesh.Trimesh(a, b); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices(); print('leve', len(s.faces), 'triângulos')
     if peca:  # a redução dobra alguns triângulos por cima dos vizinhos, e o contorno aparecia neles: vira de volta quem está contra todos os lados
-        adj = s.face_adjacency; i0, i1 = np.concatenate([adj, adj[:, ::-1]]).T; n = len(s.faces); contra = np.bincount(i0, (s.face_normals[i0] * s.face_normals[i1]).sum(1), n) / np.maximum(np.bincount(i0, minlength=n), 1) < -.2
-        s = trimesh.Trimesh(s.vertices, np.where(contra[:, None], s.faces[:, ::-1], s.faces), process=False); print('dobrados', contra.sum())
+        s = desdobrar(s)
     if not peca or 'luva' in peca: s = refinar_dedos(s, pts, nor, .02 if peca else .014); print('com dedos', len(s.faces), 'triângulos')
     atlas = xatlas.Atlas(); atlas.add_mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.uint32), np.asarray(s.vertex_normals, np.float32)); op = xatlas.PackOptions(); op.resolution = lado; op.padding = 3; op.bilinear = True; atlas.generate(pack_options=op)
     vm, nf, nuv = atlas[0]; N = normais(np.asarray(s.vertices), np.asarray(s.vertex_normals), s.edges_unique, peca)
@@ -362,7 +378,7 @@ def main(entrada, nome, tri=14000, lado=1024):
     if peca and 'capuz' in peca:
         for c in CORPOS: esconder_cabelo(c, nome)
     if peca and 'guarda' in peca:
-        for c in peca['guarda']: esconder_cabelo(c, nome, peca['tira'])
+        for c in peca['guarda']: guardar_cabelo(c, peca['chapeu']['aba'][1] - .05, peca['chapeu']['tomba'], peca['tira']) if 'chapeu' in peca else esconder_cabelo(c, nome, peca['tira'])
     print('pronto', round(time.time() - t0, 1), 's; textura coberta', round(cheio * 100), '%')
 
 def marcar_roupa(nome):
@@ -374,7 +390,7 @@ def marcar_roupa(nome):
     for c in PECAS:
         if 'capuz' in PECAS[c] and os.path.exists(f'modelos/{c}.json'): esconder_cabelo(nome, c)
 
-CORPOS = [n + s for n in ('aventureiro', 'aventureira', 'cacador', 'cacador_f', 'necromante', 'necromante_f', 'guerreiro', 'guerreiro_f') for s in ('', '_leve')]
+CORPOS = [n + s for n in ('aventureiro', 'aventureira', 'cacador', 'cacador_f', 'necromante', 'necromante_f', 'guerreiro', 'guerreiro_f', 'mago', 'mago_f') for s in ('', '_leve')]
 def esconder_cabelo(nome, capuz, lista=None):
     """Anota no corpo os triângulos da cabeça que ficam dentro do capuz: os que, vistos do meio da cabeça, têm pano na frente. Perto da beirada só some o que atravessaria o pano. Rabo de cavalo e mechas que descem do queixo ficam guardados."""
     ler = lambda d, k, t, n: np.frombuffer(base64.b64decode(d[k]), t).reshape(-1, n); d, c = (json.load(open(f'modelos/{n}.json')) for n in (nome, capuz)); pano = trimesh.Trimesh(ler(c, 'pos', '<f4', 3), ler(c, 'idx', '<u2', 3), process=False)
@@ -455,6 +471,10 @@ def rigido(o, nome, tri, lado, pts, nor, cor, juntas=None, mais=None):
     if juntas: osso, w, outra = pesos_monstro(np.asarray(s.vertices), s.edges_unique, cor[cKDTree(pts).query(s.vertices, 15)[1]].mean(1), juntas); outra.update(osso=b64(osso[vm], 'u1'), peso=b64(w[vm], '<f4'))
     json.dump({**outra, 'pos': b64(P, '<f4'), 'nor': b64(N, '<f4'), 'uv': b64(nuv, '<f4'), 'idx': b64(nf, '<u2')}, open(f'modelos/{nome}.json', 'w'))
     return len(nf), 'triângulos', P.min(0).round(3), P.max(0).round(3), 'coberta', round(cheio * 100), '%'
+
+def desdobrar(s):
+    adj = s.face_adjacency; i0, i1 = np.concatenate([adj, adj[:, ::-1]]).T; n = len(s.faces); contra = np.bincount(i0, (s.face_normals[i0] * s.face_normals[i1]).sum(1), n) / np.maximum(np.bincount(i0, minlength=n), 1) < -.2
+    s = trimesh.Trimesh(s.vertices, np.where(contra[:, None], s.faces[:, ::-1], s.faces), process=False); print('dobrados', contra.sum()); return s
 
 def assar(P, N, F, UV, lado, pts, nor, cor, lados=.02):
     """Pinta a textura nova: para cada ponto dela, a cor do lugar mais próximo no modelo original."""
