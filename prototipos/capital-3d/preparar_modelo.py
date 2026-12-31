@@ -2,7 +2,7 @@
 Uso: python preparar_modelo.py entrada.glb nome [triangulos] [textura]. Monstro sem ossos: nome começando com mob_. Arma (nome em ARMAS): GLB em pé, ponta para cima, lâmina de frente.
 Precisa de: numpy scipy trimesh xatlas pillow fast-simplification
 Saída: modelos/<nome>.json (malha, juntas e pesos) e modelos/<nome>.webp (pintura)."""
-import base64, hashlib, json, sys, time
+import base64, hashlib, json, os, sys, time
 import fast_simplification, numpy as np, trimesh, xatlas
 from PIL import Image
 from scipy.interpolate import RBFInterpolator
@@ -44,6 +44,8 @@ PECAS['luvas_batedor'] = {'escala': (-1, 1, -1), 'lugar': (0, 0, 0), 'alisa': 1,
     'cobre': [], 'aperta': [], 'brilho': 1.4,
     'luva': {'boca': (-.045, -.47, -.02), 'mao': (-.03, -.2, -.035), 'dedo1': [(.135, .22, .04), (.158, .47, .085), (.18, .72, .13)], 'dedo2': [(-.02, .25, .045), (-.014, .5, .085), (-.01, .76, .125)], 'dedo3': [(-.178, .22, .04), (-.196, .47, .08), (-.21, .72, .12)], 'dedo4': [(-.325, .15, .025), (-.358, .37, .07), (-.385, .58, .11)], 'polegar': [(.2, -.15, -.03), (.3, .03, .03), (.42, .28, .09)],
              'boca_larg': (.26, .17), 'mao_larg': (.25, .14), 'palma': [(.135, .08, 0), (-.02, .1, 0), (-.2, .07, 0), (.1, -.08, -.02)], 'palma_larg': (.066, .13), 'dedo_larg': .075}}
+# capuz: segue a cabeça, e a gola fica com o tronco. gola = [altura em que é toda da cabeça, altura em que é toda do tronco]; o cabelo e as orelhas que ficam dentro dele somem (esconder_cabelo)
+PECAS['capuz_batedor'] = {'escala': (1.2, 1.2, 1), 'lugar': (.065, 1.4, 0), 'alisa': 1, 'osso': 'cabeca', 'gola': (1.22, 1.05), 'pele': {'ilha': 1500, 'minimo': 2}, 'pena': (.34, 1.2), 'capuz': True, 'tira': 'capuz_batedor', 'cobre': [], 'aperta': [], 'brilho': 1.2}
 
 # colar: o GLB vem reto, de frente. meio = centro do laço; prende = altura onde o medalhão pendura no cordão; tamanho = escala do cordão e do medalhão no corpo
 PECAS['colar_ferro'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 2, 'osso': 'tronco', 'colar': {'meio': .2, 'prende': -.11, 'tamanho': .3}, 'cobre': [], 'aperta': [], 'tinta': {'azul': (.06, .2, .62), 'couro': (.24, .15, .115), 'aco': .55}}
@@ -267,13 +269,17 @@ def main(entrada, nome, tri=14000, lado=1024):
     if peca and 'ombreira' in peca: v, f, fora = separar_ombreiras(v, f, peca['ombreira'])
     if peca and 'oco' in peca:  # engrossa a parede para dentro: fina, a redução misturava os dois lados e saíam cacos pretos
         d = v - peca['oco']; k = por_dentro(v, trimesh.Trimesh(v, f, process=False).vertex_normals, np.array(peca['oco'])); v[k] -= d[k] * .07
-    elif not peca or not {'luva', 'fina'} & set(peca): f = so_pele(v, f, ilha=1500 if peca else 0)
+    elif peca and 'pena' in peca: na_pena = lambda g: (v[g].mean(1)[:, 0] > peca['pena'][0]) & (v[g].mean(1)[:, 1] < peca['pena'][1]); a, b = so_pele(v, f, **peca['pele']), so_pele(v, f, ilha=150, minimo=3); f = np.concatenate([a[~na_pena(a)], b[na_pena(b)]])  # pena = [x de, y até] do pingente: fina demais, com as duas paredes ela fica preta
+    elif not peca or not {'luva', 'fina'} & set(peca): f = so_pele(v, f, **(peca.get('pele', {'ilha': 1500}) if peca else {}))
     orig = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(orig, 1500000, seed=1)
     bar = trimesh.triangles.points_to_barycentric(orig.triangles[fi], pts); q = (uv[f[fi]] * bar[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = orig.face_normals[fi]
     if peca and 'brinco' in peca:  # a IA pintou o brinco todo de vermelho: separa o nó pelo tom e a conta pela altura
         luz = .3 + .7 * cor.max(1, keepdims=True); no = cor[:, 0] > cor[:, 2] * 3.5; conta = ~no & (pts[:, 1] < -.18); cor = luz * np.where(no[:, None], (1, .5, .3), np.where(conta[:, None], (.3, .4, 1), (1, 1, 1)))
     escuro = (cor.max(1) < .12) & ((pts[:, 1] > -.1) | (np.abs(pts[:, 0]) > .2))  # sombra preta que a IA pintou no cordão do colar
     cor = acertar_cores(pts, nor, cor, peca) if peca and 'tinta' in peca else np.clip(cor * peca['brilho'], 0, 1) if peca else limpar_pintura(pts, cor)
+    if peca and 'capuz' in peca:  # a IA borrou o pano das costas: o que não é verde ali, acima da correia, copia o verde em volta
+        zona = (pts[:, 2] < -.1) & (pts[:, 1] > 1.42 + (pts[:, 2] + .5) * .25); bom = (cor[:, 1] > cor[:, 0] * 1.35) & (cor[:, 1] > cor[:, 2] * 1.35) & (cor[:, 1] > .2); ruim = np.flatnonzero(zona & ~bom); fonte = np.flatnonzero(zona & bom)[::20]
+        cor[ruim] = cor[fonte][cKDTree(pts[fonte]).query(pts[ruim], k=40, workers=-1)[1]].mean(1); print('pano limpo', len(ruim), 'de', int(zona.sum()))
     if peca and 'colar' in peca: cor[escuro] = np.array(peca['tinta']['couro']) * .85
     if peca and 'apaga' in peca: cor[liso[f[fi]].all(1)] = peca['tinta']['couro']
     print('pintura lida', round(time.time() - t0, 1), 's', len(f), 'triângulos')
@@ -291,6 +297,8 @@ def main(entrada, nome, tri=14000, lado=1024):
     tex, cheio = assar(P, N, nf, nuv, lado, pts, nor, cor, .2 if peca and 'oco' in peca else .02); Image.fromarray((tex * 255).astype(np.uint8)).save(f'modelos/{nome}.webp', quality=90, method=6)
     sv = np.asarray(s.vertices); arestas = s.edges_unique
     if peca and 'osso' in peca: osso, w = np.zeros((len(sv), 4), int), np.tile([1., 0, 0, 0], (len(sv), 1)); osso[:, 0] = OSSOS.index(peca['osso'])
+    if peca and 'gola' in peca: k = passa(sv[:, 1], peca['gola'][1], peca['gola'][0]); osso[:, 1] = OSSOS.index('tronco'); w[:, 0], w[:, 1] = k, 1 - k
+    if peca and 'osso' in peca: pass
     elif peca and 'ombreira' in peca:  # cada pedaço inteiro é ombreira ou peito: ponto a ponto, a cava esticava junto com o braço
         n, g = connected_components(coo_matrix((np.ones(len(arestas)), arestas.T), (len(sv), len(sv))), False); voto = np.bincount(g, fora[cKDTree(v).query(sv)[1]], n) / np.bincount(g, minlength=n); print('pedaços', n, 'ombreira', np.bincount(g)[voto > .5], 'dúvida', voto[(voto > .1) & (voto < .9)].round(2)); osso, w = pesos_peca(sv, voto[g] > .5)
     else: osso, w = (pesos_pano if peca and 'pano' in peca else pesos)(sv, arestas)
@@ -307,6 +315,8 @@ def main(entrada, nome, tri=14000, lado=1024):
     b64 = lambda a, t: base64.b64encode(np.asarray(a, t).tobytes()).decode()
     json.dump({**{k: b64(q, '<f4') for k, q in outra.items()}, **({k: peca[k] for k in ('cobre', 'aperta', 'tira', 'sob') if k in peca} if peca else {}), 'ossos': OSSOS, 'juntas': juntas, 'pos': b64(P, '<f4'), 'nor': b64(N, '<f4'), 'uv': b64(nuv, '<f4'), 'idx': b64(nf, '<u2'), 'osso': b64(osso, 'u1'), 'peso': b64(w, '<f4')}, open(f'modelos/{nome}.json', 'w'))
     if not peca: marcar_roupa(nome)
+    if peca and 'capuz' in peca:
+        for c in CORPOS: esconder_cabelo(c, nome)
     print('pronto', round(time.time() - t0, 1), 's; textura coberta', round(cheio * 100), '%')
 
 def marcar_roupa(nome):
@@ -314,7 +324,20 @@ def marcar_roupa(nome):
     d = json.load(open(f'modelos/{nome}.json')); le = lambda k, t, n: np.frombuffer(base64.b64decode(d[k]), t).reshape(-1, n); T = le('uv', '<f4', 2)[le('idx', '<u2', 3)]; Y = le('pos', '<f4', 3)[le('idx', '<u2', 3)][:, :, 1].mean(1)
     img = np.asarray(Image.open(f'modelos/{nome}.webp').convert('RGB'), float) / 255; m = T.mean(1, keepdims=True); q = (np.concatenate([m, T * .7 + m * .3], 1) * (img.shape[1], img.shape[0])).astype(int); c = img[q[..., 1].clip(0, img.shape[0] - 1), q[..., 0].clip(0, img.shape[1] - 1)]
     verde = ((c[..., 1] > c[..., 0] * 1.03) & (c.max(-1) - c.min(-1) > .22 * c.max(-1))).sum(1) >= 2; maos = [OSSOS.index(o) for o in OSSOS if o.startswith(('mao', 'dedo', 'polegar'))]; mao = (np.isin(le('osso', 'u1', 4), maos) * le('peso', '<f4', 4)).sum(1)[le('idx', '<u2', 3)]; A, B = np.array(LADO['antebraco']), np.array(LADO['mao']); longe = ((le('pos', '<f4', 3) * [1, 0, 0]).__abs__() + le('pos', '<f4', 3) * [0, 1, 1] - B) @ (B - A) / np.linalg.norm(B - A); mao = (mao.max(1) > .02) & (longe[le('idx', '<u2', 3)].min(1) > -.075); pele = ((c[..., 0] > c[..., 2] * 1.35) & (c.max(-1) > .7)).sum(1) >= 2; partes = {'calca': verde & (Y > .1) & (Y < .75), 'bota': ~verde & ~(pele & (Y > .15)) & (Y < .23), 'mao': mao, 'palma': (mao | ((longe > -.088) & (np.abs(le('pos', '<f4', 3)[:, 0]) > .33) & (le('pos', '<f4', 3)[:, 1] > .5))[le('idx', '<u2', 3)].all(1)) & ~dedos_de_fora(le('pos', '<f4', 3))[le('idx', '<u2', 3)].any(1)}
-    d.pop('calca', None); d['roupa'] = {k: base64.b64encode(np.flatnonzero(p).astype('<u2').tobytes()).decode() for k, p in partes.items()}; json.dump(d, open(f'modelos/{nome}.json', 'w')); print('roupa do corpo:', {k: int(p.sum()) for k, p in partes.items()})
+    d.pop('calca', None); d['roupa'] = {**d.get('roupa', {}), **{k: base64.b64encode(np.flatnonzero(p).astype('<u2').tobytes()).decode() for k, p in partes.items()}}; json.dump(d, open(f'modelos/{nome}.json', 'w')); print('roupa do corpo:', {k: int(p.sum()) for k, p in partes.items()})
+    for c in PECAS:
+        if 'capuz' in PECAS[c] and os.path.exists(f'modelos/{c}.json'): esconder_cabelo(nome, c)
+
+CORPOS = [n + s for n in ('aventureiro', 'aventureira', 'cacador', 'cacador_f', 'necromante', 'necromante_f') for s in ('', '_leve')]
+def esconder_cabelo(nome, capuz):
+    """Anota no corpo os triângulos da cabeça que ficam dentro do capuz: os que, vistos do meio da cabeça, têm pano na frente. Perto da beirada só some o que atravessaria o pano. Rabo de cavalo fica todo guardado."""
+    ler = lambda d, k, t, n: np.frombuffer(base64.b64decode(d[k]), t).reshape(-1, n); d, c = (json.load(open(f'modelos/{n}.json')) for n in (nome, capuz)); pano = trimesh.Trimesh(ler(c, 'pos', '<f4', 3), ler(c, 'idx', '<u2', 3), process=False)
+    P, F, O, W = ler(d, 'pos', '<f4', 3), ler(d, 'idx', '<u2', 3), ler(d, 'osso', 'u1', 4), ler(d, 'peso', '<f4', 4); cabeca, rabo = ((np.isin(O, [OSSOS.index(n) for n in ns if n in OSSOS]) * W).sum(1)[F].min(1) > .5 for ns in (('cabeca', 'rabo'), ('rabo',)))
+    C = np.array([0, 1.55, 0]); alvo = P[F].mean(1); quais = np.flatnonzero(cabeca); D = alvo[quais] - C; longe = np.linalg.norm(D, axis=1); D /= longe[:, None]
+    q = trimesh.sample.sample_surface(pano, 400000, seed=3)[0] - C; casa = lambda d: ((np.arctan2(d[:, 0], d[:, 2]) + np.pi) / (2 * np.pi) * 119.99).astype(int) * 60 + ((d[:, 1] / np.linalg.norm(d, axis=1) + 1) / 2 * 59.99).astype(int)  # mapa de distância em volta da cabeça
+    mapa = np.full(7200, 9.); np.minimum.at(mapa, casa(q), np.linalg.norm(q, axis=1)); pano_em = lambda dirs: mapa[casa(dirs)]
+    reto, beira = pano_em(D), pano_em(D + [0, 0, .22]); frente = (alvo[quais, 1] < 1.34) & (alvo[quais, 2] > .05)
+    some = (longe > reto - .03) | ((reto < 9) & (beira < 9) & ~frente); fora = rabo.copy(); fora[quais] |= some; d['roupa'][capuz] = base64.b64encode(np.flatnonzero(fora).astype('<u2').tobytes()).decode(); json.dump(d, open(f'modelos/{nome}.json', 'w')); print(nome, 'esconde', int(fora.sum()), 'de', int(cabeca.sum()))
 
 def dedos_de_fora(p):
     """Pontos do corpo que a luva sem ponta deixa à mostra: do meio da primeira falange em diante (no polegar, da segunda)."""
