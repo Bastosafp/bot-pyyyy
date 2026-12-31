@@ -588,7 +588,7 @@ def escolher_classe():
         nova_classe = str(nova_classe or "").strip().lower()
         dados_classe = CLASSES_DATA.get(nova_classe)
 
-        if not dados_classe:
+        if not dados_classe or dados_classe.get("tier") != 1:  # evoluída só pela evolução de classe
             return jsonify({"sucesso": False, "erro": "Esta classe não existe nos pergaminhos."})
 
         classe_atual = str(
