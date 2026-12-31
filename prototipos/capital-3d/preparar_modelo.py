@@ -25,9 +25,10 @@ LADO = {'braco': (.215, 1.06, .025), 'antebraco': (.313, .882, .028), 'mao': (.4
 # ombreira: corte = linha da cava; boca e normal = centro e direção da abertura na peça já no tamanho; braco = desvio do centro do braço em relação ao osso; desce = distância do ombro até a boca
 PECAS = {'peitoral_ferro': {'escala': (.85, .68, .8), 'lugar': (0, .838, .045), 'alisa': 6, 'ombreira': {'corte': (.23, .974, -.06), 'boca': (.357, .92, .045), 'normal': (.555, -.83, 0), 'braco': (0, 0, -.004), 'desce': .16, 'cresce': 1}, 'cobre': [[0, .2, .7, .9], [0, .15, .88, 1.1], [.2, .26, .68, .86]], 'aperta': [[0, .3, .63, .76, .06, 0], [.05, .3, 1.07, 1.19, .01, .04]], 'brilho': 1.15},
          # osso = peça rígida, presa inteira nele; oco = fica com a parede de dentro, pintada de escuro; marrom = quanto vermelho a mais que azul já conta como couro; vota = até que claridade quem decide se é couro ou aço são os vizinhos; tinta = cor média de cada material, para as peças do conjunto combinarem
-         'elmo_ferro': {'escala': (1, 1, 1), 'lugar': (0, 1.63, -.1), 'alisa': 2, 'osso': 'cabeca', 'oco': (0, 1.63, 0), 'cobre': [[0, 1, 1.31, 2.1]], 'aperta': [[0, 1, 1.2, 1.38, .06, 0]], 'tinta': {'azul': (.11, .18, .35), 'couro': (.24, .15, .115), 'aco': .47}},
+         # o elmo tira o mesmo cabelo que o capuz
+         'elmo_ferro': {'escala': (1, 1, 1), 'lugar': (0, 1.63, -.1), 'alisa': 2, 'osso': 'cabeca', 'oco': (0, 1.63, 0), 'tira': 'capuz_batedor', 'cobre': [[0, 1, 1.31, 2.1]], 'aperta': [[0, 1, 1.2, 1.38, .06, 0]], 'tinta': {'azul': (.11, .18, .35), 'couro': (.24, .15, .115), 'aco': .47}},
          # niveis = alturas da peça que caem nas juntas do corpo: [altura no GLB, altura no corpo, quanto andar para a frente]; dobra com os mesmos pesos do corpo
-         'calcas_ferro': {'escala': (.76, 1, .8), 'lugar': (0, 0, 0), 'alisa': 3, 'niveis': [[-.5, .12, -.02], [-.43, .155, -.02], [-.07, .335, .0], [.22, .55, .055], [.5, .735, .06]], 'tira': 'calca', 'cobre': [], 'aperta': [[0, .32, .5, .682, .05, 0]], 'tinta': {'azul': (.11, .18, .35), 'couro': (.24, .15, .115), 'aco': .47}},
+         'calcas_ferro': {'escala': (.76, 1, .8), 'lugar': (0, 0, 0), 'alisa': 3, 'niveis': [[-.5, .12, -.02], [-.43, .155, -.02], [-.07, .335, .0], [.22, .55, .055], [.5, .735, .06]], 'tira': 'calca', 'cobre': [[0, .34, .125, .56]], 'aperta': [[0, .32, .5, .682, .05, 0]], 'tinta': {'azul': (.11, .18, .35), 'couro': (.24, .15, .115), 'aco': .47}},
          # par = o GLB traz um pé só: [onde fica o meio dele em x e z, quantos graus a ponta vira para fora]; o outro é espelhado
          'botas_ferro': {'escala': (.42, .32, .38), 'lugar': (0, .1444, 0), 'par': [.215, .04, 20], 'marrom': 1.25, 'alisa': 3, 'tira': 'bota', 'cobre': [], 'aperta': [], 'tinta': {'azul': (.11, .18, .35), 'couro': (.24, .15, .115), 'aco': .47}},
          # luva = a peça é uma mão E aberta (dedos para cima, costas para +z): onde ficam nela a boca do cano, o pulso e as três juntas de cada dedo; o par é espelhado
@@ -328,16 +329,16 @@ def marcar_roupa(nome):
     for c in PECAS:
         if 'capuz' in PECAS[c] and os.path.exists(f'modelos/{c}.json'): esconder_cabelo(nome, c)
 
-CORPOS = [n + s for n in ('aventureiro', 'aventureira', 'cacador', 'cacador_f', 'necromante', 'necromante_f') for s in ('', '_leve')]
+CORPOS = [n + s for n in ('aventureiro', 'aventureira', 'cacador', 'cacador_f', 'necromante', 'necromante_f', 'guerreiro', 'guerreiro_f') for s in ('', '_leve')]
 def esconder_cabelo(nome, capuz):
-    """Anota no corpo os triângulos da cabeça que ficam dentro do capuz: os que, vistos do meio da cabeça, têm pano na frente. Perto da beirada só some o que atravessaria o pano. Rabo de cavalo fica todo guardado."""
+    """Anota no corpo os triângulos da cabeça que ficam dentro do capuz: os que, vistos do meio da cabeça, têm pano na frente. Perto da beirada só some o que atravessaria o pano. Rabo de cavalo e mechas que descem do queixo ficam guardados."""
     ler = lambda d, k, t, n: np.frombuffer(base64.b64decode(d[k]), t).reshape(-1, n); d, c = (json.load(open(f'modelos/{n}.json')) for n in (nome, capuz)); pano = trimesh.Trimesh(ler(c, 'pos', '<f4', 3), ler(c, 'idx', '<u2', 3), process=False)
     P, F, O, W = ler(d, 'pos', '<f4', 3), ler(d, 'idx', '<u2', 3), ler(d, 'osso', 'u1', 4), ler(d, 'peso', '<f4', 4); cabeca, rabo = ((np.isin(O, [OSSOS.index(n) for n in ns if n in OSSOS]) * W).sum(1)[F].min(1) > .5 for ns in (('cabeca', 'rabo'), ('rabo',)))
     C = np.array([0, 1.55, 0]); alvo = P[F].mean(1); quais = np.flatnonzero(cabeca); D = alvo[quais] - C; longe = np.linalg.norm(D, axis=1); D /= longe[:, None]
     q = trimesh.sample.sample_surface(pano, 400000, seed=3)[0] - C; casa = lambda d: ((np.arctan2(d[:, 0], d[:, 2]) + np.pi) / (2 * np.pi) * 119.99).astype(int) * 60 + ((d[:, 1] / np.linalg.norm(d, axis=1) + 1) / 2 * 59.99).astype(int)  # mapa de distância em volta da cabeça
     mapa = np.full(7200, 9.); np.minimum.at(mapa, casa(q), np.linalg.norm(q, axis=1)); pano_em = lambda dirs: mapa[casa(dirs)]
     reto, beira = pano_em(D), pano_em(D + [0, 0, .22]); frente = (alvo[quais, 1] < 1.34) & (alvo[quais, 2] > .05)
-    some = (longe > reto - .03) | ((reto < 9) & (beira < 9) & ~frente); fora = rabo.copy(); fora[quais] |= some; d['roupa'][capuz] = base64.b64encode(np.flatnonzero(fora).astype('<u2').tobytes()).decode(); json.dump(d, open(f'modelos/{nome}.json', 'w')); print(nome, 'esconde', int(fora.sum()), 'de', int(cabeca.sum()))
+    some = (longe > reto - .03) | ((reto < 9) & (beira < 9) & ~frente); fora = rabo.copy(); fora[quais] |= some | ((alvo[quais, 1] < 1.34) & ((np.abs(alvo[quais, 0]) > .24) | (((O == OSSOS.index('rabo')) * W).sum(1)[F[quais]].max(1) > .1))); d['roupa'][capuz] = base64.b64encode(np.flatnonzero(fora).astype('<u2').tobytes()).decode(); json.dump(d, open(f'modelos/{nome}.json', 'w')); print(nome, 'esconde', int(fora.sum()), 'de', int(cabeca.sum()))
 
 def dedos_de_fora(p):
     """Pontos do corpo que a luva sem ponta deixa à mostra: do meio da primeira falange em diante (no polegar, da segunda)."""
