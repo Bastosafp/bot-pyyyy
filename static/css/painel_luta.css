@@ -1,0 +1,71 @@
+/* Painel de baixo da luta: registro curto, comandos numa linha só e gavetas de Magias e Itens. */
+#tela-combate-global .combate-painel { padding: 6px 10px calc(10px + env(safe-area-inset-bottom, 0px)) !important; gap: 8px !important; background: linear-gradient(180deg, #16233a, #0a1220) !important; border-top: 1px solid rgba(201,164,92,.55) !important; }
+
+/* Registro: altura fixa, para a cena não pular quando entra uma linha nova */
+#tela-combate-global #combat-log-box { height: 82px !important; min-height: 0 !important; max-height: none; padding: 2px !important; gap: 3px; border: 0 !important; background: none !important; box-shadow: none; }
+#tela-combate-global #combat-log-box .eldora-log-history-heading { min-height: 18px; margin: 0; }
+#tela-combate-global #combat-log-box .eldora-log-phase { font-size: 11px; }
+#tela-combate-global #combat-log-box .eldora-log-entry { min-height: 28px; box-sizing: border-box; padding: 3px 8px; border: 0; border-left: 3px solid #56667f; border-radius: 4px; background: rgba(4,9,18,.5); }
+#tela-combate-global #combat-log-box .eldora-log-entry:nth-last-child(n+3) { display: none; }
+#tela-combate-global #combat-log-box .eldora-log-entry:nth-last-child(2) { opacity: .65; }
+#tela-combate-global #combat-log-box .eldora-log-entry[data-tone="player"], #tela-combate-global #combat-log-box .eldora-log-entry[data-tone="critical"] { border-left-color: #f0c96b; }
+#tela-combate-global #combat-log-box .eldora-log-entry[data-tone="enemy"] { border-left-color: #e66b62; }
+#tela-combate-global #combat-log-box .eldora-log-entry[data-tone="support"], #tela-combate-global #combat-log-box .eldora-log-entry[data-tone="defense"], #tela-combate-global #combat-log-box .eldora-log-entry[data-tone="dodge"] { border-left-color: #65cf91; }
+#tela-combate-global #combat-log-box .eldora-log-entry-title, #tela-combate-global #combat-log-box .eldora-log-entry-detail { font-size: 12px !important; }
+#tela-combate-global #combat-log-box .eldora-log-entry-value { font-size: 12px; }
+#tela-combate-global #combat-log-box .eldora-log-entry-side { flex-direction: row; align-items: center; gap: 6px; max-width: none; }
+
+/* Comandos */
+#tela-combate-global #menu-botoes { grid-template-columns: 1.7fr 1fr 1fr 1fr !important; gap: 8px !important; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+#tela-combate-global #menu-botoes .modern-btn { flex-direction: column; gap: 5px; min-width: 0; min-height: 62px; padding: 6px 2px; border: 1px solid #44587a; border-radius: 12px; font-size: 13px; letter-spacing: .2px; }
+#tela-combate-global #menu-botoes .modern-btn .cmd-icone { width: 24px; height: 24px; }
+#tela-combate-global #menu-botoes .btn-atk { flex-direction: row; gap: 9px; border-color: #f1d58a; font-size: 17px; }
+#tela-combate-global #menu-botoes .btn-atk .cmd-icone { width: 27px; height: 27px; }
+#tela-combate-global #menu-botoes .btn-mag .cmd-icone { fill: #c4a5ff; }
+#tela-combate-global #menu-botoes .btn-bag .cmd-icone { fill: #ff8f86; }
+#tela-combate-global #menu-botoes .btn-run { background: #111c2e; border-color: #33435d; color: #b9c5d6; }
+#tela-combate-global #menu-botoes .btn-run .cmd-icone { fill: #9fb0c6; }
+#tela-combate-global #botoes-fim-batalha { width: 100%; padding: 0; }
+#tela-combate-global #botoes-fim-batalha .modern-btn { width: 100% !important; min-height: 62px; border-radius: 12px; font-size: 16px; }
+
+/* Gavetas de Magias e Itens (a arena PvP usa as mesmas) */
+.gaveta-luta { position: fixed; inset: 0; z-index: 10000; display: none; align-items: flex-end; justify-content: center; }
+.gaveta-luta-corpo { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: 62vh; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); border: 1px solid rgba(201,164,92,.75); border-bottom: 0; border-radius: 16px 16px 0 0; background: linear-gradient(180deg, #1a2942, #0a1220); box-shadow: 0 -10px 30px rgba(0,0,0,.6); color: #eef2f8; font-family: 'Segoe UI', Arial, sans-serif; text-align: left; animation: gaveta-luta .18s ease-out; }
+@keyframes gaveta-luta { from { transform: translateY(40px); opacity: 0; } }
+.gaveta-luta-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.gaveta-luta h3 { margin: 0; color: #f0d796; font: 800 18px/1.2 Cinzel, Georgia, serif; }
+.gaveta-luta-topo button { width: 44px; height: 44px; margin: -4px -6px -4px 0; padding: 0; border: 0; background: none; color: #cbd5e1; font: 400 28px/1 Arial, sans-serif; cursor: pointer; }
+.gaveta-luta-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-height: 0; overflow-y: auto; }
+.gaveta-luta-vazia { grid-column: 1 / -1; padding: 18px 0; color: #a7b5c8; font-size: 14px; text-align: center; }
+.gaveta-luta-carta { position: relative; display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 58px; box-sizing: border-box; padding: 5px 8px; border: 1px solid #44587a; border-radius: 12px; background: linear-gradient(180deg, #25384f, #142236); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gaveta-luta-carta:active { border-color: #f0d796; }
+.gaveta-luta-icone { position: relative; flex: none; width: 46px; height: 46px; overflow: hidden; border: 1px solid #0b1424; border-radius: 9px; background: #0b1424; }
+.gaveta-luta-icone img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gaveta-luta-icone.item img { object-fit: contain; }
+.gaveta-luta-icone b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(3,8,17,.66); color: #fff; font-size: 25px; }
+.gaveta-luta-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gaveta-luta-texto strong { font-size: 15px; line-height: 1.15; }
+.gaveta-luta-texto span { display: flex; flex-wrap: wrap; gap: 2px 12px; color: #b9c5d6; font-size: 13px; line-height: 1.2; }
+.gaveta-luta-texto .mana { color: #82b8ff; }
+.gaveta-luta-texto .falta { color: #ff9d95; font-weight: 700; }
+.gaveta-luta-carta.travada { background: #121c2c; border-color: #2c3a51; cursor: not-allowed; }
+.gaveta-luta-carta.travada .gaveta-luta-icone img { filter: grayscale(1); }
+.gaveta-luta-carta.travada strong { color: #97a5b8; }
+.gaveta-luta-carta.com-info { padding-right: 50px; }
+.gaveta-luta-carta .explica-magia-info { top: 0; bottom: 0; left: auto; right: 0; width: 46px; height: auto; display: flex; align-items: center; justify-content: center; border: 0; border-left: 1px solid #ffffff1c; border-radius: 0; background: none; box-shadow: none; color: #f0d796; font: 700 18px/1 Georgia, serif; }
+
+/* FPS no canto de cima, longe da placa do monstro */
+body.combate-aberto #contador-fps { left: auto; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: none; z-index: 100000; }
+
+@media (orientation: landscape) {
+    .gaveta-luta { justify-content: flex-end; }
+    body.combate-aberto #contador-fps { top: auto; bottom: 8px; left: 8px; right: auto; }
+    .gaveta-luta-corpo { max-width: 52%; max-height: 96vh; border-radius: 16px 0 0 0; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+    #tela-combate-global #combat-log-box { height: auto !important; flex: 1 1 0; }
+    #tela-combate-global #combat-log-box .eldora-log-entry:nth-last-child(n+3) { display: grid; }
+    #tela-combate-global #menu-botoes { grid-template-columns: 1fr 1fr 1fr !important; }
+    #tela-combate-global #menu-botoes .btn-atk { grid-column: 1 / -1; min-height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .gaveta-luta-corpo { animation: none; } }

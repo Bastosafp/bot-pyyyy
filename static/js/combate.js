@@ -3234,18 +3234,25 @@ function animarMorteMonstro() {
 
 // Adicione ao final do seu combate.js
 
-window.abrirMenuItens = function() {
-    const p = window.perfilDadosGlobais || {}; 
-    let container = document.getElementById('menu-itens-combate');
-    
+// Gaveta de baixo usada por Magias e Itens. Tocar fora dela fecha.
+function abrirGavetaCombate(id, titulo) {
+    let container = document.getElementById(id);
     if (!container) {
         container = document.createElement('div');
-        container.id = 'menu-itens-combate';
-        // Fundo escuro elegante com bordas vermelhas (Tema de Sangue/Cura)
-        container.style = "display:none; position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); background: linear-gradient(180deg, rgba(15,23,42,0.98) 0%, rgba(2,6,23,0.98) 100%); backdrop-filter: blur(10px); padding:20px; border:1px solid #334155; border-top: 3px solid #ef4444; border-bottom: 3px solid #ef4444; border-radius:8px; z-index:10000; width: 290px; box-shadow: 0 10px 40px rgba(0,0,0,0.9); text-align: center;";
-        document.getElementById('combate-arena').appendChild(container);
+        container.id = id;
+        container.className = 'gaveta-luta';
+        container.onclick = (ev) => { if (ev.target === container || ev.target.closest('.gaveta-luta-topo button')) container.style.display = 'none'; };
     }
-    
+    document.getElementById('combate-arena').appendChild(container); // a arena PvP leva a gaveta para lá depois de abrir
+    container.innerHTML = `<div class="gaveta-luta-corpo" role="dialog" aria-label="${titulo}"><div class="gaveta-luta-topo"><h3>${titulo}</h3><button type="button" aria-label="Fechar">×</button></div><div class="gaveta-luta-lista"></div></div>`;
+    container.style.display = 'flex';
+    return { container, lista: container.querySelector('.gaveta-luta-lista') };
+}
+
+window.abrirMenuItens = function() {
+    const p = window.perfilDadosGlobais || {}; 
+    const { container, lista } = abrirGavetaCombate('menu-itens-combate', 'Itens');
+
     let inventarioBruto = p.inventory || p.inventario || {};
     if (typeof inventarioBruto === 'string') {
         try { inventarioBruto = JSON.parse(inventarioBruto); } catch(e) { inventarioBruto = {}; }
@@ -3259,19 +3266,6 @@ window.abrirMenuItens = function() {
             return typeof v === 'object' ? { id: k, ...v } : { id: k, quantity: v };
         });
     }
-
-    container.style.display = 'block';
-    // Título Centralizado com Ícone
-    container.innerHTML = `
-        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">
-            <span style="font-size: 20px; filter: drop-shadow(0 0 5px #ef4444);">🧪</span>
-            <h3 style="margin:0; color:#f87171; font-family:'Cinzel', serif; font-size:18px; text-shadow:0 0 10px rgba(239, 68, 68, 0.4); letter-spacing: 1px;">Cinto de Poções</h3>
-        </div>
-    `;
-
-    // Grid Perfeito com 3 colunas
-    const grid = document.createElement('div');
-    grid.style = "display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; justify-items: center; max-height: 250px; overflow-y: auto; padding: 5px 0; scrollbar-width: thin; scrollbar-color: #ef4444 transparent;";
 
     let encontrouPocao = false;
 
@@ -3290,65 +3284,28 @@ window.abrirMenuItens = function() {
             let nomeExibicao = itemId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
             nomeExibicao = nomeExibicao.replace('Pocao', 'Poção').replace('Media', 'Média').replace('Magica', 'Mágica');
 
-            // Magia das Cores: Poção de Mana brilha em azul, Poção de Cura em vermelho!
             const isMana = itemId.includes('mana');
-            const corTema = isMana ? '#3b82f6' : '#ef4444';
-            const corTemaFundo = isMana ? 'rgba(59, 130, 246, 0.1)' : 'rgba(239, 68, 68, 0.1)';
-
-            const imgUrl = `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/itens/consumiveis/${itemId}.png?v=${new Date().getTime()}`;
+            const imgUrl = `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/itens/consumiveis/${itemId}.png`;
             const fallbackIcon = `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/itens/consumiveis/${isMana ? 'pocao_mana_leve' : 'pocao_cura_leve'}.png`;
 
-            const btn = document.createElement('div');
-            btn.style = "display:flex; flex-direction:column; align-items:center; cursor:pointer; width: 100%; position: relative;";
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'gaveta-luta-carta';
             
             btn.onclick = () => {
                 container.style.display = 'none';
                 window.executarAcaoTurno('usar_item', itemId, nomeExibicao);
             };
 
-            // O Slot do Item (Formato Quadrado Profundo)
             btn.innerHTML = `
-                <div class="pocao-slot" style="position:relative; width: 60px; height: 60px; background: ${corTemaFundo}; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; box-shadow: inset 0 0 15px rgba(0,0,0,0.9); transition: 0.2s; display: flex; align-items: center; justify-content: center;">
-                    <img src="${imgUrl}" onerror="this.onerror=null; this.src='${fallbackIcon}'" style="width: 75%; height: 75%; object-fit: contain; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.8)); transition: 0.2s;" class="pocao-img">
-                    
-                    <div style="position: absolute; bottom: -8px; right: -8px; background: ${corTema}; color: #fff; font-size: 11px; font-weight: 900; border-radius: 6px; padding: 2px 6px; border: 2px solid #0f172a; box-shadow: 0 3px 5px rgba(0,0,0,0.8); font-family: 'Arial', sans-serif; letter-spacing: 0.5px;">x${qtd}</div>
-                </div>
-                <div style="margin-top: 12px; font-size: 11px; color: #cbd5e1; font-weight: bold; text-shadow: 1px 1px 2px #000; line-height: 1.1; font-family: 'Cinzel', serif;">${nomeExibicao}</div>
+                <span class="gaveta-luta-icone item"><img src="${imgUrl}" onerror="this.onerror=null; this.src='${fallbackIcon}'" alt=""></span>
+                <span class="gaveta-luta-texto"><strong>${nomeExibicao}</strong><span>${isMana ? 'Mana' : 'Vida'} · você tem ${qtd}</span></span>
             `;
-
-            // Animação Hover focada no Slot Quadrado
-            btn.onmouseover = () => {
-                const slot = btn.querySelector('.pocao-slot');
-                const img = btn.querySelector('.pocao-img');
-                if(slot) { slot.style.borderColor = corTema; slot.style.boxShadow = `0 0 15px ${corTema}88, inset 0 0 10px ${corTema}22`; }
-                if(img) { img.style.transform = 'scale(1.15) translateY(-2px)'; }
-            };
-            btn.onmouseout = () => {
-                const slot = btn.querySelector('.pocao-slot');
-                const img = btn.querySelector('.pocao-img');
-                if(slot) { slot.style.borderColor = 'rgba(255,255,255,0.05)'; slot.style.boxShadow = 'inset 0 0 15px rgba(0,0,0,0.9)'; }
-                if(img) { img.style.transform = 'scale(1) translateY(0)'; }
-            };
-
-            grid.appendChild(btn);
+            lista.appendChild(btn);
         }
     }
 
-    if (!encontrouPocao) {
-        grid.innerHTML = `<div style="grid-column: 1 / -1; color: #64748b; font-size: 13px; font-style: italic; padding: 20px 0;">O teu cinto de poções está vazio.</div>`;
-    }
-
-    container.appendChild(grid);
-
-    // Botão Fechar Minimalista
-    const fecharBtn = document.createElement('button');
-    fecharBtn.innerText = "Fechar Cinto";
-    fecharBtn.style = "margin-top: 15px; background: transparent; color: #94a3b8; border: 1px solid #475569; padding: 8px 0; border-radius: 8px; cursor: pointer; font-family: 'Cinzel', serif; font-weight: bold; transition: 0.2s; width: 100%; box-shadow: 0 4px 6px rgba(0,0,0,0.3);";
-    fecharBtn.onmouseover = () => { fecharBtn.style.color = "#fff"; fecharBtn.style.borderColor = "#94a3b8"; fecharBtn.style.background = "rgba(255,255,255,0.05)"; };
-    fecharBtn.onmouseout = () => { fecharBtn.style.color = "#94a3b8"; fecharBtn.style.borderColor = "#475569"; fecharBtn.style.background = "transparent"; };
-    fecharBtn.onclick = () => container.style.display = 'none';
-
-    container.appendChild(fecharBtn);
+    if (!encontrouPocao) lista.innerHTML = '<div class="gaveta-luta-vazia">Você não tem poções.</div>';
 };
 // ==========================================
 // SUPORTE DE GRUPO: ESCOLHER ALVO / DETECTAR CURA
@@ -3677,6 +3634,8 @@ function anunciarHabilidade(skillId, nomeMagia) {
     nome.textContent = nomeMagia;
     caixa.appendChild(nome);
     faixa.appendChild(caixa);
+    const placa = document.getElementById('boss-bar-container');
+    if (placa && placa.offsetHeight && arena.contains(placa)) faixa.style.top = (placa.offsetTop + placa.offsetHeight + 8) + 'px'; // nunca em cima da vida do monstro
     arena.appendChild(faixa);
     setTimeout(() => faixa.remove(), 1350);
 }
@@ -3745,25 +3704,13 @@ function contarEctoplasmaPerfil() {
 
 window.abrirMenuMagias = function() {
     const p = window.perfilDadosGlobais; 
-    let container = document.getElementById('menu-skills-combate');
-    
-    if (!container) {
-        container = document.createElement('div');
-        container.id = 'menu-skills-combate';
-        container.style = "display:none; position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); background:rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px); padding:20px; border:2px solid #8b5cf6; border-radius:12px; z-index:10000; width: 340px; box-shadow: 0 10px 30px rgba(0,0,0,0.9), inset 0 0 20px rgba(139, 92, 246, 0.15); text-align: center;";
-        document.getElementById('combate-arena').appendChild(container);
-    }
-    
+    const { container, lista } = abrirGavetaCombate('menu-skills-combate', 'Magias');
+
     const skillsEquipadas = p.skills_equipadas || {};
     const dbSkills = p.database_skills || {};
     const cooldownsAtivos = p.cooldowns || {}; // 👈 LÊ A CONTAGEM DE TURNOS
 
-    container.style.display = 'block';
     if (window.ExplicaMagia) window.ExplicaMagia.estilos();
-    container.innerHTML = `<h3 style="margin-top:0; margin-bottom:15px; color:#facc15; font-family:'Cinzel', serif; font-size:18px; text-shadow:0 0 10px rgba(250, 204, 21, 0.4); border-bottom:1px solid #334155; padding-bottom:10px;">Magias Preparadas</h3>`;
-
-    const grid = document.createElement('div');
-    grid.style = "display: grid; grid-template-columns: repeat(auto-fill, minmax(85px, 1fr)); gap: 12px; justify-items: center;";
 
     let encontrouSkill = false;
     let manaAtual = p.current_mp || 0;
@@ -3811,22 +3758,10 @@ window.abrirMenuMagias = function() {
         }
 
         const btn = document.createElement('div');
-        btn.style = `display:flex; flex-direction:column; align-items:center; cursor:${estaBloqueado ? 'not-allowed' : 'pointer'}; background:rgba(30, 41, 59, 0.8); border:1px solid ${estaBloqueado ? '#ef4444' : '#475569'}; border-radius:8px; padding:8px; width: 100%; transition: all 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.3); opacity: ${estaBloqueado ? '0.6' : '1'};`;
-        
-        if (!estaBloqueado) {
-            btn.onmouseover = () => {
-                btn.style.transform = "translateY(-3px)";
-                btn.style.borderColor = "#8b5cf6";
-                btn.style.boxShadow = "0 6px 12px rgba(139, 92, 246, 0.4)";
-                btn.style.background = "rgba(30, 41, 59, 1)";
-            };
-            btn.onmouseout = () => {
-                btn.style.transform = "translateY(0)";
-                btn.style.borderColor = "#475569";
-                btn.style.boxShadow = "0 4px 6px rgba(0,0,0,0.3)";
-                btn.style.background = "rgba(30, 41, 59, 0.8)";
-            };
-        }
+        btn.className = `gaveta-luta-carta${estaBloqueado ? ' travada' : ''}${window.ExplicaMagia ? ' com-info' : ''}`;
+        btn.tabIndex = 0;
+        btn.setAttribute('role', 'button');
+        btn.onkeydown = (ev) => { if (ev.target === btn && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); btn.onclick(); } };
 
         btn.onclick = (ev) => {
             // ℹ abre a explicação da magia sem lançar.
@@ -3861,65 +3796,24 @@ window.abrirMenuMagias = function() {
         window.executarAcaoTurno('magia', skillId, nomeMagia);
     };
 
-        // 👇 A MÁGICA VISUAL DA CONTAGEM REGRESSIVA 👇
-        let htmlImagemCentral = `
-            ${htmlIconeHabilidade(skillId, nomeMagia, nomeIcone, `width:100%; height:100%; object-fit:cover; border-radius:6px; border: 1px solid #0f172a; background:#000; filter: ${estaBloqueado ? 'grayscale(100%)' : 'none'};`)}
-        `;
-        
-        if (emCooldown) {
-            htmlImagemCentral += `
-            <div style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); border-radius:6px; display:flex; align-items:center; justify-content:center; z-index:5;">
-                <span style="color:#ef4444; font-size:26px; font-weight:900; text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; font-family:'Impact', sans-serif;">${cdRestante}</span>
-            </div>`;
-        }
-
+        const ecto = skillGastaEctoplasma(skillId, infoMagia) ? contarEctoplasmaPerfil() : null;
         btn.innerHTML = `
-            <div style="position:relative; width:46px; height:46px;">
-                ${htmlImagemCentral}
-                <span style="position:absolute; top:-6px; right:-6px; background:#8b5cf6; border:1px solid #fff; padding:1px 5px; border-radius:6px; color:#fff; font-size:10px; font-weight:bold; box-shadow:0 0 5px #000; z-index:10;">S${slotNum}</span>
-                ${window.ExplicaMagia ? `<span class="explica-magia-info" role="button" aria-label="Explicação de ${nomeMagia}">i</span>` : ''}
-                ${etiquetaSkill ? `
-                    <span style="
-                        position:absolute;
-                        bottom:-6px;
-                        left:-6px;
-                        background:${precisaAlvo ? '#22c55e' : '#0ea5e9'};
-                        border:1px solid #fff;
-                        padding:1px 5px;
-                        border-radius:6px;
-                        color:#fff;
-                        font-size:8px;
-                        font-weight:900;
-                        box-shadow:0 0 5px #000;
-                        z-index:10;
-                    ">${etiquetaSkill}</span>
-                ` : ""}
-            </div>
-            <span style="color:#cbd5e1; font-size:10px; font-weight:bold; margin-top:8px; text-align:center; line-height:1.2; word-wrap:break-word; text-shadow: 1px 1px 2px #000;">${nomeMagia}</span>
-            
-            <div style="display:flex; gap: 8px; margin-top: 6px; background: rgba(0,0,0,0.6); padding: 3px 6px; border-radius: 4px; border: 1px solid #334155;">
-                <span style="color: ${semMana ? '#ef4444' : '#60a5fa'}; font-size: 11px; font-weight: bold;" title="Custo de Mana">💧${custoMana}</span>
-                <span style="color: #f87171; font-size: 11px; font-weight: bold;" title="Tempo Base">⏳${turnosCD_Base}</span>
-                ${skillGastaEctoplasma(skillId, infoMagia) ? `<span style="color:${contarEctoplasmaPerfil() > 0 ? '#e9d5ff' : '#fca5a5'}; font-size: 11px; font-weight: bold;" title="Ectoplasma na mochila (o 1º esqueleto da luta é grátis)">👻${contarEctoplasmaPerfil()}</span>` : ''}
-            </div>
+            <span class="gaveta-luta-icone">${htmlIconeHabilidade(skillId, nomeMagia, nomeIcone, '')}${emCooldown ? `<b>${cdRestante}</b>` : ''}</span>
+            <span class="gaveta-luta-texto">
+                <strong>${nomeMagia}</strong>
+                <span>
+                    <span class="${semMana ? 'falta' : 'mana'}">${semMana ? `Falta mana (${custoMana})` : `${custoMana} de mana`}</span>
+                    ${emCooldown ? `<span class="falta">Volta em ${cdRestante} ${cdRestante === 1 ? 'turno' : 'turnos'}</span>` : turnosCD_Base > 0 ? `<span>Recarga ${turnosCD_Base}</span>` : ''}
+                    ${ecto === null ? '' : `<span class="${ecto > 0 ? '' : 'falta'}">Ectoplasma ${ecto}</span>`}
+                    ${etiquetaSkill ? `<span>${precisaAlvo ? 'Escolhe aliado' : 'Todo o grupo'}</span>` : ''}
+                </span>
+            </span>
+            ${window.ExplicaMagia ? `<span class="explica-magia-info" role="button" aria-label="Explicação de ${nomeMagia}">i</span>` : ''}
         `;
-        grid.appendChild(btn);
+        lista.appendChild(btn);
     });
 
-    if (!encontrouSkill) {
-        grid.innerHTML = `<div style="grid-column: 1 / -1; color: #94a3b8; font-size: 13px; font-style: italic; padding: 20px 0;">O teu grimório de batalha está vazio.</div>`;
-    }
-
-    container.appendChild(grid);
-
-    const fecharBtn = document.createElement('button');
-    fecharBtn.innerText = "Fechar";
-    fecharBtn.style = "margin-top: 20px; background: transparent; color: #94a3b8; border: 1px solid #475569; padding: 6px 20px; border-radius: 6px; cursor: pointer; font-family: 'Cinzel', serif; font-weight: bold; transition: 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.2);";
-    fecharBtn.onmouseover = () => { fecharBtn.style.color = "#fff"; fecharBtn.style.borderColor = "#fff"; fecharBtn.style.background = "rgba(255,255,255,0.1)"; };
-    fecharBtn.onmouseout = () => { fecharBtn.style.color = "#94a3b8"; fecharBtn.style.borderColor = "#475569"; fecharBtn.style.background = "transparent"; };
-    fecharBtn.onclick = () => container.style.display = 'none';
-
-    container.appendChild(fecharBtn);
+    if (!encontrouSkill) lista.innerHTML = '<div class="gaveta-luta-vazia">Você não tem magias preparadas.</div>';
 };
 
 // ==========================================
