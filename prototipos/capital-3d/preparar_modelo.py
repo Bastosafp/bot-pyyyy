@@ -37,7 +37,8 @@ PECAS = {'peitoral_ferro': {'escala': (.85, .68, .8), 'lugar': (0, .838, .045), 
 
 # pano = roupa mole: dobra com o corpo, mas a gola não segue a cabeça e a manga não dobra no cotovelo
 PECAS['peitoral_batedor'] = {'escala': (.74, .74, .68), 'lugar': (0, .9, .055), 'alisa': 1, 'pano': True, 'cobre': [[0, .2, .66, 1.12], [.19, .36, .945, 1.2]], 'aperta': [], 'brilho': 1.2}
-PECAS['calcas_batedor'] = {'escala': (.84, 1, .85), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.5, .1, .01], [-.3, .2, .01], [-.15, .335, .02], [.2, .52, .045], [.5, .725, .085]], 'tira': 'calca', 'cobre': [[0, .3, .13, .56]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'brilho': 1.3}
+PECAS['calcas_batedor'] = {'escala': (.84, 1, .85), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.5, .165, .0], [-.3, .235, .0], [-.15, .335, .02], [.2, .52, .045], [.5, .725, .085]], 'tira': 'calca', 'cobre': [[0, .3, .19, .56]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'brilho': 1.3}
+PECAS['botas_batedor'] = {'escala': (.34, .305, .33), 'lugar': (0, .1125, 0), 'par': [.222, .02, 110], 'fina': True, 'alisa': 1, 'tira': 'bota', 'cobre': [], 'aperta': [], 'brilho': 1.3}  # fina = a parede de dentro sai no tamanho original: encolhida, ela mancha a pintura
 
 # colar: o GLB vem reto, de frente. meio = centro do laço; prende = altura onde o medalhão pendura no cordão; tamanho = escala do cordão e do medalhão no corpo
 PECAS['colar_ferro'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 2, 'osso': 'tronco', 'colar': {'meio': .2, 'prende': -.11, 'tamanho': .3}, 'cobre': [], 'aperta': [], 'tinta': {'azul': (.06, .2, .62), 'couro': (.24, .15, .115), 'aco': .55}}
@@ -249,7 +250,7 @@ def limpar_pintura(p, c):
     return c
 
 def main(entrada, nome, tri=14000, lado=1024):
-    t0 = time.time(); m = trimesh.load(entrada, force='mesh', process=False); v = np.asarray(m.vertices, float); peca = PECAS.get(nome); esc = 2 / np.ptp(v[:, 1]); f = np.asarray(m.faces); v = v * peca['escala'] + peca['lugar'] if peca else (v - [0, v[:, 1].min(), 0]) * esc; uv = np.asarray(m.visual.uv)
+    t0 = time.time(); m = trimesh.load(entrada, force='mesh', process=False); v = np.asarray(m.vertices, float); peca = PECAS.get(nome); esc = 2 / np.ptp(v[:, 1]); f = np.asarray(m.faces); f = so_pele(v, f, ilha=1500) if peca and 'fina' in peca else f; v = v * peca['escala'] + peca['lugar'] if peca else (v - [0, v[:, 1].min(), 0]) * esc; uv = np.asarray(m.visual.uv)
     img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
     if peca and 'par' in peca:
         x, z, g = peca['par']; g = np.radians(g); v = np.stack([v[:, 0] * np.cos(g) + v[:, 2] * np.sin(g) + x, v[:, 1], v[:, 2] * np.cos(g) - v[:, 0] * np.sin(g) + z], 1)
@@ -261,7 +262,7 @@ def main(entrada, nome, tri=14000, lado=1024):
     if peca and 'ombreira' in peca: v, f, fora = separar_ombreiras(v, f, peca['ombreira'])
     if peca and 'oco' in peca:  # engrossa a parede para dentro: fina, a redução misturava os dois lados e saíam cacos pretos
         d = v - peca['oco']; k = por_dentro(v, trimesh.Trimesh(v, f, process=False).vertex_normals, np.array(peca['oco'])); v[k] -= d[k] * .07
-    elif not peca or 'luva' not in peca: f = so_pele(v, f, ilha=1500 if peca else 0)
+    elif not peca or not {'luva', 'fina'} & set(peca): f = so_pele(v, f, ilha=1500 if peca else 0)
     orig = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(orig, 1500000, seed=1)
     bar = trimesh.triangles.points_to_barycentric(orig.triangles[fi], pts); q = (uv[f[fi]] * bar[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = orig.face_normals[fi]
     if peca and 'brinco' in peca:  # a IA pintou o brinco todo de vermelho: separa o nó pelo tom e a conta pela altura
@@ -306,8 +307,8 @@ def main(entrada, nome, tri=14000, lado=1024):
 def marcar_roupa(nome):
     """Anota no corpo quais triângulos são da calça de pano (verde), das botas e das mãos, para sumirem quando a pessoa veste outras."""
     d = json.load(open(f'modelos/{nome}.json')); le = lambda k, t, n: np.frombuffer(base64.b64decode(d[k]), t).reshape(-1, n); T = le('uv', '<f4', 2)[le('idx', '<u2', 3)]; Y = le('pos', '<f4', 3)[le('idx', '<u2', 3)][:, :, 1].mean(1)
-    img = np.asarray(Image.open(f'modelos/{nome}.webp').convert('RGB'), float) / 255; m = T.mean(1, keepdims=True); q = (np.concatenate([m, T * .7 + m * .3], 1) * len(img)).astype(int).clip(0, len(img) - 1); c = img[q[..., 1], q[..., 0]]
-    verde = ((c[..., 1] > c[..., 0] * 1.03) & (c.max(-1) - c.min(-1) > .22 * c.max(-1))).sum(1) >= 2; maos = [OSSOS.index(o) for o in OSSOS if o.startswith(('mao', 'dedo', 'polegar'))]; mao = (np.isin(le('osso', 'u1', 4), maos) * le('peso', '<f4', 4)).sum(1)[le('idx', '<u2', 3)]; A, B = np.array(LADO['antebraco']), np.array(LADO['mao']); longe = ((le('pos', '<f4', 3) * [1, 0, 0]).__abs__() + le('pos', '<f4', 3) * [0, 1, 1] - B) @ (B - A) / np.linalg.norm(B - A); mao = (mao.max(1) > .02) & (longe[le('idx', '<u2', 3)].min(1) > -.075); partes = {'calca': verde & (Y > .1) & (Y < .75), 'bota': ~verde & (Y < .23), 'mao': mao}
+    img = np.asarray(Image.open(f'modelos/{nome}.webp').convert('RGB'), float) / 255; m = T.mean(1, keepdims=True); q = (np.concatenate([m, T * .7 + m * .3], 1) * (img.shape[1], img.shape[0])).astype(int); c = img[q[..., 1].clip(0, img.shape[0] - 1), q[..., 0].clip(0, img.shape[1] - 1)]
+    verde = ((c[..., 1] > c[..., 0] * 1.03) & (c.max(-1) - c.min(-1) > .22 * c.max(-1))).sum(1) >= 2; maos = [OSSOS.index(o) for o in OSSOS if o.startswith(('mao', 'dedo', 'polegar'))]; mao = (np.isin(le('osso', 'u1', 4), maos) * le('peso', '<f4', 4)).sum(1)[le('idx', '<u2', 3)]; A, B = np.array(LADO['antebraco']), np.array(LADO['mao']); longe = ((le('pos', '<f4', 3) * [1, 0, 0]).__abs__() + le('pos', '<f4', 3) * [0, 1, 1] - B) @ (B - A) / np.linalg.norm(B - A); mao = (mao.max(1) > .02) & (longe[le('idx', '<u2', 3)].min(1) > -.075); pele = ((c[..., 0] > c[..., 2] * 1.35) & (c.max(-1) > .7)).sum(1) >= 2; partes = {'calca': verde & (Y > .1) & (Y < .75), 'bota': ~verde & ~(pele & (Y > .15)) & (Y < .23), 'mao': mao}
     d.pop('calca', None); d['roupa'] = {k: base64.b64encode(np.flatnonzero(p).astype('<u2').tobytes()).decode() for k, p in partes.items()}; json.dump(d, open(f'modelos/{nome}.json', 'w')); print('roupa do corpo:', {k: int(p.sum()) for k, p in partes.items()})
 
 def tapar_furos(s, caixa):
