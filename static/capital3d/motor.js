@@ -22,7 +22,7 @@
   catch (e) { window.Motor = { pronto: Promise.reject(e) }; return; }
   render.outputEncoding = T.sRGBEncoding; render.toneMapping = T.ACESFilmicToneMapping;
   render.shadowMap.enabled = true; render.shadowMap.type = T.PCFSoftShadowMap; render.shadowMap.autoUpdate = false;
-  let leve = false, escolheu = false, escala = 1;
+  let leve = false, escolheu = false, escala = 1, lutando = false;
   const cena = new T.Scene(), cam = new T.PerspectiveCamera(36, 1, 1, 170);
   // a rua e as salas ocupam o mesmo lugar no espaço; só uma aparece por vez. Cada sala é montada na primeira visita.
   const cidade = new T.Group(), SALAS = window.Salas; let lugar = 'cidade', sala = null; cena.add(cidade);
@@ -180,7 +180,7 @@
   }
   function desenhar3d(a, dt) {
     a.m.visible = a.pe.visible = a.lugar === lugar; if (!a.m.visible) return;
-    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 14); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; a.boneco.mover(a.golpe > 0 ? 'atacar' : a.anda ? 'correr' : 'parado', dt); if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); if (a.pinturaArma) a.pinturaArma.color.copy(a.material.color);
+    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 14); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; a.boneco.mover(a.faz ? a.faz : a.golpe > 0 ? 'atacar' : a.anda ? 'correr' : 'parado', dt); if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); if (a.pinturaArma) a.pinturaArma.color.copy(a.material.color);
   }
   function desenharAtor(a, dt, giro) {
     if (a.boneco) return desenhar3d(a, dt);
@@ -394,6 +394,10 @@
         const k = (t - t0) / .95, [alto, estica] = k < 1 ? pulo(k) : [0, 1 + .035 * Math.sin(t * 3.4 + ritmo)]; mola.value.set(.07 * Math.sin(t * 2.6 + ritmo), k < 1 ? -.16 * Math.cos(k * 6.28) * alto : 0);
         por(alto * tam * .42, estica, tam); return alto;
       },
+      posar(x, y, z, tam, ang, p, dt) { // na luta, quem manda na pose é luta.js
+        const t = agora(), d = ang - gira; antes = t; base = [x, y, z, tam]; olha = ang; gira += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10);
+        mola.value.set(calmo ? 0 : .06 * Math.sin(t * 3), 0); por(p.alto, p.acao || calmo ? p.estica : 1 + .05 * Math.sin(t * 4), tam); m.rotation.x = -.12 + p.inclina;
+      },
       morrer() { // derrete no lugar
         const t1 = agora(); morrendo.add(function passo() {
           const k = (agora() - t1) / (calmo ? .01 : .6); if (k >= 1) { cena.remove(m); material.dispose(); morrendo.delete(passo); return; }
@@ -408,7 +412,11 @@
     if (modelo.arma) { b.segurar(modelo.arma); b.ossos.maoD.children[b.ossos.maoD.children.length - 1].children[1].visible = false; }
     let olha = rnd(-.7, .7), gira = olha, antes = agora(), troca = antes + rnd(2, 5), golpe = 0, andou = 0, ux = null, uz = null;
     return {
-      m, material,
+      m, material, gente: true, deNovo() { b.recomecar(); },
+      posar(x, y, z, tam, ang, p, dt) {
+        const d = ang - gira; antes = agora(); olha = ang; ux = uz = null; gira += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10);
+        m.position.set(x, y + p.alto, z); m.rotation.set(0, gira, 0, 'YXZ'); m.scale.setScalar(tam / 2); material.transparent = false; b.mover(p.agora ? 'correr' : p.faz, calmo && !p.acao ? 0 : dt);
+      },
       viver(x, y, z, tam) {
         const t = agora(), dt = Math.min(.1, t - antes), dx = heroi.x - x, dz = heroi.z - z, longe = Math.hypot(dx, dz), perto = lugar === 'cidade' && longe < 5; antes = t;
         if (ux !== null && Math.hypot(x - ux, z - uz) > .002) { andou = t; olha = Math.atan2(x - ux, z - uz); } ux = x; uz = z; const anda = t - andou < .15;
@@ -426,7 +434,7 @@
   }
   const texturas = new Map();
   function figura(nome) {
-    const id = mobDe(nome), modelo = id && pedirMob(id); let gel = null;
+    const id = mobDe(nome), modelo = id && pedirMob(id); let gel = null, lugarDele = null;
     const g = new T.PlaneGeometry(1, 1).translate(0, .5, 0), m = new T.Mesh(g, new T.MeshBasicMaterial({ alphaTest: .35, transparent: true, toneMapped: false, side: T.DoubleSide }));
     const pe = new T.Mesh(new T.PlaneGeometry(1, .62).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tBrilho, color: 0x05060c, transparent: true, opacity: .6, depthWrite: false })); m.name = nome || 'figura'; cena.add(m, pe); let uv = '';
     return {
@@ -435,7 +443,7 @@
         const ve = onde === lugar && !viajando; m.visible = pe.visible = ve; if (gel) gel.m.visible = ve; if (!ve) return;
         if (modelo && modelo.m) {
           gel = gel || (modelo.m.ossos ? gente(modelo.m) : gelatina(modelo.m, BRILHO[id])); m.visible = false; const y = window.Rio.altura(x, z), alto = gel.viver(x, .03 + y, z, alt * .8);
-          pe.position.set(x, .06 + y, z); pe.scale.setScalar(larg * (.72 - .2 * alto)); gel.material.opacity = alfa; pe.material.opacity = .6 * alfa; corDoAtor({ x, z }, gel.material); if (cor !== undefined && cor !== 0xffffff) gel.material.color.multiply(TINTA.setHex(cor)); return;
+          lugarDele = { x, z, alt: alt * .8, larg }; pe.position.set(x, .06 + y, z); pe.scale.setScalar(larg * (.72 - .2 * alto)); gel.material.opacity = alfa; pe.material.opacity = .6 * alfa; corDoAtor({ x, z }, gel.material); if (cor !== undefined && cor !== 0xffffff) gel.material.color.multiply(TINTA.setHex(cor)); return;
         }
         let t = texturas.get(img); if (!t) { t = new T.Texture(img); t.encoding = T.sRGBEncoding; const suaviza = render.capabilities.isWebGL2; t.generateMipmaps = suaviza; t.minFilter = suaviza ? T.LinearMipmapLinearFilter : T.LinearFilter; t.needsUpdate = true; texturas.set(img, t); } // sem isso, criatura com desenho grande fica chiada
         if (m.material.map !== t) { const novo = !m.material.map; m.material.map = t; if (novo) m.material.needsUpdate = true; }
@@ -443,7 +451,9 @@
         const y = lugar === 'cidade' ? window.Rio.altura(x, z) : 0; m.position.set(x, .02 + y - alt * .06, z); m.rotation.y = giro; m.scale.set(larg, alt * 1.12, 1); pe.position.set(x, .06 + y, z); pe.scale.setScalar(larg * .62);
         m.material.opacity = alfa; pe.material.opacity = .6 * alfa; corDoAtor({ x, z }, m.material); if (cor !== undefined && cor !== 0xffffff) m.material.color.multiply(TINTA.setHex(cor));
       },
-      tirar() { if (gel) gel.morrer(); cena.remove(m, pe); g.dispose(); m.material.dispose(); pe.geometry.dispose(); pe.material.dispose(); }
+      esconder() { m.visible = pe.visible = false; if (gel) gel.m.visible = false; },
+      lutador: () => gel && lugarDele && { corpo: gel, pe, ...lugarDele }, // só quem já tem corpo 3D na rua
+      tirar() { if (gel && !gel.morto) gel.morrer(); cena.remove(m, pe); g.dispose(); m.material.dispose(); pe.geometry.dispose(); pe.material.dispose(); }
     };
   }
   const TINTA = new T.Color();
@@ -472,6 +482,7 @@
         if (c.x !== null && Math.hypot(x - c.x, z - c.z) > .002) { andou = t; c.olha = Math.atan2(x - c.x, z - c.z); }
         c.x = x; c.z = z; c.anda = t - andou < .15; c.lugar = viajando ? null : 'cidade'; c.material.transparent = alfa < 1; c.material.opacity = alfa; c.boneco.contorno.visible = !leve; armar(c, arma); desenhar3d(c, dt); return true;
       },
+      esconder() { if (c) c.m.visible = c.pe.visible = false; },
       tirar() { saiu = true; if (!c) return; cena.remove(c.m, c.pe); c.arma = null; c.boneco.soltar(); c.material.dispose(); c.pinturaArma?.dispose(); c.pe.geometry.dispose(); c.pe.material.dispose(); }
     };
   }
@@ -493,13 +504,21 @@
     for (const o of miudezas) { const e = o.geometry.boundingSphere; o.visible = !leve || Math.hypot(e.center.x - heroi.x, e.center.z - heroi.z) - e.radius < LONGE; }
   }
   function medir() {
-    const w = innerWidth, h = innerHeight; render.setPixelRatio(Math.min(devicePixelRatio, leve ? 1 : toque ? 1.6 : 1.75) * escala); render.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    const w = innerWidth, h = innerHeight; render.setPixelRatio(Math.min(devicePixelRatio, leve ? (lutando ? 1.4 : 1) : toque ? 1.6 : 1.75) * escala); render.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
     sistemas.forEach(m => { m.uniforms.esc.value = h * render.getPixelRatio() / (2 * Math.tan(cam.fov * Math.PI / 360)); }); sombraNova = true;
   }
   addEventListener('resize', medir);
 
+  const luta = window.Luta({ T, cena, cam, heroi, livre, tBrilho, calmo, altura: (x, z) => window.Rio.altura(x, z), desenharCorpo: desenhar3d, pintar: corDoAtor });
+  // a câmera desliza do passeio para a luta e de volta
+  function camaraDaLuta(dt) {
+    const c = luta.camera(dt); if (!c) { if (cam.view?.enabled) cam.clearViewOffset(); return; }
+    cam.position.lerp(c.olho, c.m); alvoDaLuta.copy(alvo).lerp(c.mira, c.m); cam.lookAt(alvoDaLuta); const s = luta.tremor(dt); if (s) { cam.position.x += rnd(-s, s); cam.position.y += rnd(-s, s); }
+    cam.setViewOffset(innerWidth, innerHeight, ...c.desvio, innerWidth, innerHeight);
+  }
+
   // ---------- laço ----------
-  let aqui = null, altura = 0, inicio = 0, proximo = null, acao = null, quadros = 0, marca = 0, baixos = 0, fps = 0; const alvo = new T.Vector3(W.inicio[0], 1.4, W.inicio[1]), ancora = new T.Vector2(1e9, 0), v3 = new T.Vector3();
+  let aqui = null, altura = 0, inicio = 0, proximo = null, acao = null, quadros = 0, marca = 0, baixos = 0, fps = 0; const alvoDaLuta = new T.Vector3(), alvo = new T.Vector3(W.inicio[0], 1.4, W.inicio[1]), ancora = new T.Vector2(1e9, 0), v3 = new T.Vector3();
   // na rua a câmera segue o herói; na taverna ela fica mais presa à sala, que não tem a parede da frente
   function focar(k) { const d = !!sala; alvo.lerp(v3.set(heroi.x * (d ? .65 : 1), d ? 1.2 : 1.5 + window.Rio.altura(heroi.x, heroi.z) + Math.min(1, estatua.t) * 1.7 + (aqui && aqui[5] || 0), d ? heroi.z * .5 - .3 : heroi.z), k); }
   function moverMorador(a, dt) {
@@ -525,7 +544,7 @@
     atores.forEach(a => moverMorador(a, dt)); giro += (giroAlvo - giro) * Math.min(1, dt * 12);
     aqui = la ? null : window.Marcos.LUGARES.find(p => Math.hypot(heroi.x - p[0], heroi.z - p[1]) < p[2]); altura += ((aqui && aqui[4] || 0) - altura) * Math.min(1, dt * 2); const ang = Math.min(1.1, inclina + altura);
     const dist = (la ? 16 : 20) * zoom * (cam.aspect < 1 ? 1.25 : 1); focar(Math.min(1, dt * 7));
-    cam.position.set(alvo.x + Math.sin(giro) * Math.cos(ang) * dist, alvo.y + Math.sin(ang) * dist, alvo.z + Math.cos(giro) * Math.cos(ang) * dist); if (!la && window.Rio.chaoEm) cam.position.y = Math.max(cam.position.y, window.Rio.chaoEm(cam.position.x, cam.position.z) + 2.5); cam.lookAt(alvo); cam.updateMatrixWorld();
+    cam.position.set(alvo.x + Math.sin(giro) * Math.cos(ang) * dist, alvo.y + Math.sin(ang) * dist, alvo.z + Math.cos(giro) * Math.cos(ang) * dist); if (!la && window.Rio.chaoEm) cam.position.y = Math.max(cam.position.y, window.Rio.chaoEm(cam.position.x, cam.position.z) + 2.5); cam.lookAt(alvo); camaraDaLuta(dt); cam.updateMatrixWorld();
     cena.fog.near = dist + (leve ? 6 : 12); cena.fog.far = dist + (leve ? 32 : W.longe || 78); if (cam.far !== cena.fog.far + 6) { cam.far = cena.fog.far + 6; cam.updateProjectionMatrix(); }
     v3.set(heroi.x, 1.2 + (la ? 0 : window.Rio.altura(heroi.x, heroi.z)), heroi.z).applyMatrix4(cam.matrixWorldInverse); const prof = -v3.z; v3.applyMatrix4(cam.projectionMatrix); const pr = render.getPixelRatio();
     U.heroi.value.set((v3.x * .5 + .5) * innerWidth * pr, (v3.y * .5 + .5) * innerHeight * pr, prof); if (W.muroPerto) U.frente.value.set(heroi.x, heroi.z, Math.sin(giro), Math.cos(giro)); U.raio.value = innerHeight * pr * 3.4 / (prof * .65);
@@ -533,7 +552,7 @@
     if (la) perto = sala.luzes; else perto = C.LAMPADAS.map(l => [l, (l.x - heroi.x) ** 2 + (l.z - heroi.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(a => a[0]);
     pontos.slice(0, 3).forEach((p, i) => { const l = perto[i]; if (!l) { p.intensity = 0; return; } p.position.copy(l); p.color.setHex(l.cor || 0xffa050).convertSRGBToLinear(); p.distance = la ? 14 : 11; p.intensity = (la ? (i ? .75 : 1.7) : luz.noite * 1.7 * Math.max(0, 1 - Math.hypot(l.x - heroi.x, l.z - heroi.z) / 13)) * (calmo ? 1 : .94 + .06 * Math.sin(t * 9 + i * 2)); });
     if (mudando > 0) { mudando -= dt * .55; misturarLuz(Math.min(1, dt * 3.4)); if (mudando <= 0) misturarLuz(1); }
-    morrendo.forEach(f => f()); atores.forEach(a => desenharAtor(a, dt, giro)); if (heroi.corpo) { Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar }); desenhar3d(heroi.corpo, dt); }
+    morrendo.forEach(f => f()); atores.forEach(a => desenharAtor(a, dt, giro)); if (luta.ativa()) { luta.mobEmCena(dt); if (heroi.corpo) luta.heroiEmCena(heroi.corpo, dt); } else if (heroi.corpo) { heroi.corpo.m.rotation.x = 0; Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar }); desenhar3d(heroi.corpo, dt); }
     for (const c of cristais) { c.o.rotation.y = t * c.v; const a = (c.a || 0) + t * .5; c.o.position.set(Math.cos(a) * c.r, c.y + Math.sin(t * 1.3 + (c.a || 0)) * .13, Math.sin(a) * c.r); }
     if (espiral) espiral.rotation.z = -t * .9; moverEstatua(dt, giro); if (!la) { window.Rio.mover(dt, t, heroi); window.Marcos.mover?.(dt, t); }
     for (const p of portas) { const d = Math.hypot(heroi.x - p.c.x, heroi.z - p.c.z) < 2.9 ? -1.75 : 0; p.a += (d - p.a) * Math.min(1, dt * 5); p.m.rotation.y = p.a; }
@@ -559,7 +578,11 @@
     else if (la ? Math.hypot(heroi.x, heroi.z - 5) < 1.7 : porta) acao = la ? { tipo: 'sair', texto: 'Sair para a rua' } : { tipo: 'entrar', sala: porta, texto: 'Entrar: ' + SALAS[porta].placa };
     quadros++; if (ms - marca > 1000) { fps = Math.round(quadros * 1000 / (ms - marca)); marca = ms; quadros = 0; if (ms - inicio > 2500) { baixos = fps < 25 ? baixos + 1 : 0; if (baixos > 1 && !leve && !escolheu) { qualidade(true); baixos = -2; } else if (baixos > 1 && leve && escala > .6) { escala -= .2; baixos = -1; medir(); } } }
   }
-  const pintar = () => render.render(cena, cam);
+  function pintar() {
+    if (luta.ativa() !== lutando) { lutando = !lutando; medir(); }
+    const r = luta.recorte(); render.setScissorTest(!!r); if (r) render.setScissor(r.x, innerHeight - r.y - r.h, r.w, r.h); // o que fica atrás dos botões não é pintado
+    render.render(cena, cam);
+  }
 
   // ---------- da tela para o mundo e do mundo para a tela ----------
   const pt = new T.Vector3(), raio = new T.Raycaster(), PISO = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -573,7 +596,7 @@
   if (calmo) U.vento.value = 0;
   const escolhida = new URLSearchParams(location.search).get('qualidade'); escolheu = !!escolhida;
   const M = window.Motor = {
-    passo: () => {}, heroi, atores, estatua, livre, irAte, rota, velocidade: W.passo, maisPerto, figura, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS,
+    passo: () => {}, luta, heroi, atores, estatua, livre, irAte, rota, velocidade: W.passo, maisPerto, figura, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS,
     lugar: () => lugar, acao: () => acao, giro: () => giro, fps: () => fps, leve: () => leve, indo: () => !!caminho, parar: () => { caminho = null; }, viajando: () => viajando,
     falar: id => { falando = id ? atores.find(a => a.id === id && a.lugar === lugar) || null : null; }, golpear: s => { if (falando) falando.golpe = s; },
     por: (x, z) => { const p = maisPerto(x, z); heroi.x = p[0]; heroi.z = p[1]; caminho = null; focar(1); ancora.set(1e9, 0); },

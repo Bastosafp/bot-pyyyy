@@ -1241,7 +1241,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         pararAnimacaoMobCombate();
         const promessaMobArena = aplicarImagemLeveCombate(document.getElementById('sprite-mob'), est.mob_img);
         promessaMobArena.then(src => animarMobCombate(document.getElementById('sprite-mob'), est.mob_img, src)).catch(() => {});
-        travarComandosAteArteCarregar([promessaFundoArena, promessaHeroiArena, promessaMobArena]);
+        travarComandosAteArteCarregar(window.Luta3D?.ativa() ? [] : [promessaFundoArena, promessaHeroiArena, promessaMobArena]);
         document.getElementById('sprite-mob').classList.toggle('mob-corrompido', est.is_corrupted === true);
         
         if (window.__eldoraAnimMorteMob) { window.__eldoraAnimMorteMob.cancel(); window.__eldoraAnimMorteMob = null; }
@@ -2118,6 +2118,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
                 tone: "player"
             });
             if (souAutorDestaAcao && window.LegiaoNecro && window.LegiaoNecro.efeito) {
+                window.Luta3D?.conjurar(tipoNecro);
                 await window.LegiaoNecro.efeito(tipoNecro, { escudo: acao.escudo, cura: acao.cura });
                 if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
             }
@@ -2234,6 +2235,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
                 atualizarVisualBarra('bar-hp-mob', db.mobHpAtual, db.mobHpMax);
                 if (danoLegiao > 0) window.animarDanoSprite('sprite-mob');
             } else {
+                window.Luta3D?.conjurar('legiao');
                 await window.LegiaoNecro.invocar(qtdLegiao);
                 if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
             }
@@ -2365,6 +2367,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
                 if (alvoEsquivou || alvoDefendeu) {
                     // Um golpe esquivado ou defendido ainda mostra a investida
                     // correspondente, inclusive em cada tentativa de ataque duplo.
+                    if (window.Luta3D?.ativa()) await obterMovimentoAtaqueJogador(db).then(() => { db.ataqueAntecipado = Promise.resolve(); }); // no mapa 3D, a reação sai quando o golpe chega
                     mostrarNumeroDano('sprite-mob', alvoEsquivou ? 'Esquivou' : 'Bloqueou', false, alvoEsquivou ? 'esquiva' : 'bloqueio');
                     const reacaoAlvo = alvoEsquivou ? animarEsquivaCombate("sprite-mob") : animarDefesaCombate("sprite-mob");
                     await Promise.all([obterMovimentoAtaqueJogador(db), reacaoAlvo]);
@@ -2457,13 +2460,22 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             const criticoMob = !esquivou && !defendeu && (!!acao.critico || /cr[ií]tico/i.test(textoMob));
             registrarEventoLogCombate({
                 actor: db.mobNome || "Inimigo",
-                title: esquivou ? "Você esquivou" : defendeu ? "Você defendeu" : "Ataque inimigo",
+                title: esquivou ? "Você esquivou" : defendeu ? "Você defendeu" : acao.skill_nome || "Ataque inimigo",
                 detail: textoMob || (esquivou ? "Você evitou o golpe." : defendeu ? "Você bloqueou o golpe." : `Causou ${danoTomado} de dano.`),
                 value: esquivou || defendeu ? null : danoTomado,
                 unit: "DANO",
                 tone: esquivou ? "dodge" : defendeu ? "defense" : "enemy"
             });
             
+            // No mapa 3D o golpe é encenado primeiro: número, barra e som saem na hora em que ele acerta.
+            if (acao.skill_nome) { try { anunciarHabilidade(acao.skill, acao.skill_nome); } catch (e) {} }
+            const encenado = window.Luta3D?.golpeDoMob(acao.skill);
+            if (encenado) {
+                await encenado;
+                if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
+                if (esquivou) animarEsquivaCombate('sprite-player'); else if (defendeu) animarDefesaCombate('sprite-player');
+            }
+
             db.playerHpAtual -= danoTomado;
             
             if (danoTomado > 0) {
@@ -2477,11 +2489,17 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             atualizarVisualBarra('bar-hp-player', db.playerHpAtual, db.playerHpMax);
 
             if (window.AudioManager) AudioManager.tocarSFX(criticoMob && danoTomado > 0 ? 'som_critico' : 'som_monstro');
-            animarEfeitoVisual('sprite-player', 'corte', '#9b59b6');
-            
-            await window.animarInvestidaSprite('sprite-mob');
+            if (!encenado) {
+                animarEfeitoVisual('sprite-player', 'corte', '#9b59b6');
+                await window.animarInvestidaSprite('sprite-mob');
+            }
             if (danoTomado > 0) {
-                setTimeout(() => window.animarDanoSprite('sprite-player', criticoMob), 100);
+                setTimeout(() => window.animarDanoSprite('sprite-player', criticoMob), encenado ? 0 : 100);
+            }
+            if (Number(acao.cura_mob) > 0) {
+                db.mobHpAtual = Math.min(db.mobHpMax, db.mobHpAtual + Number(acao.cura_mob));
+                atualizarVisualBarra('bar-hp-mob', db.mobHpAtual, db.mobHpMax);
+                mostrarNumeroDano('sprite-mob', `+${acao.cura_mob} HP`, false);
             }
             
             // Flash vermelho do tamanho do golpe: arranhão quase não pisca, golpe forte e crítico pintam a tela.

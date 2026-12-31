@@ -1924,7 +1924,12 @@ async def processar_turno_combate(
         atacante_mob = necro_hab.atacante_amaldicoado(
             {**mob_status_luta, 'monster_name': mob_status_luta.get('name', 'Monstro')}, estado_necro, sala_grupo
         )
-        dano_mob, critico_mob, mega_mob = roll_damage(atacante_mob, defesa_alvo)
+        from modules.combat.golpe_monstro import sortear_golpe, dano_do_golpe, cura_do_golpe
+        golpe_mob = sortear_golpe(monster_id_real)
+        dano_mob, critico_mob, mega_mob = roll_damage(
+            atacante_mob, defesa_alvo, {"cannot_be_dodged": bool(golpe_mob and golpe_mob.get("certeiro"))}
+        )
+        dano_mob = dano_do_golpe(dano_mob, golpe_mob)
         dano_mob, absorvido_ossos = necro_hab.absorver_dano(dano_mob, estado_necro, sala_grupo, user_id)
         log_aparo = _aparar_com_legiao(player, estado_necro, classe_combate, dano_mob)
         if log_aparo:
@@ -1937,6 +1942,14 @@ async def processar_turno_combate(
             if absorvido_ossos:
                 texto_mob += f" (a Armadura de Ossos absorveu {absorvido_ossos})"
         log_mob = {'autor': 'mob', 'texto': texto_mob, 'dano': dano_mob}
+        if golpe_mob:
+            frase = golpe_mob["log"].format(mob=mob_status_luta.get("name", "O monstro"))
+            log_mob.update(skill=golpe_mob["id"], skill_nome=golpe_mob["name"], texto=f"{frase} {texto_mob}")
+            cura_mob = cura_do_golpe(golpe_mob, dano_mob, mob_hp, int(mob_vivo.get("hp_max") or mob_hp))
+            if cura_mob:
+                mob_hp += cura_mob
+                mob_vivo["hp_atual"] = mob_hp
+                log_mob["cura_mob"] = cura_mob
         if absorvido_ossos:
             log_mob['escudo_absorveu'] = absorvido_ossos
             if dano_mob == 0:

@@ -88,7 +88,7 @@
     const ARMAS = { cajado_vigilia_necromante: 'cajado_necromante' }; // arma equipada (base_id) -> modelo 3D
     const armaDe = vestido => ARMAS[(vestido || []).find(id => ARMAS[id])];
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 21, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 22, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -154,7 +154,7 @@
     function calarAviso() { clearInterval(vigia); el('c3d-aviso')?.remove(); }
     function fechar(c) {
         if (!c || C !== c) return;
-        C = null; clearTimeout(c.prazo);
+        C = null; clearTimeout(c.prazo); if (c.luta) window.Luta3D?.cair(); // a luta segue na tela antiga
         c.ouvintes.forEach(f => f()); c.ouvintes.length = 0; c.quadro.remove();
         el('c3d-acao')?.remove(); el('c3d-fala')?.remove(); calarAviso();
     }
@@ -236,8 +236,8 @@
         else if (d && !M.indo()) c.depois = null;
         if (tempo - (c.minuto || -1e9) > 30000) { c.minuto = tempo; M.hora(horaDoDia(new Date())); }
         espelharEstatua(c); atualizarBotao(c, preso); perseguir(c, tempo, Math.min(.1, dt / 1000), oculto, preso);
-        if (oculto) return;
-        desenharFiguras(c, tempo); M.pintar();
+        if (oculto && !c.luta && !M.luta.ativa()) return;
+        desenharFiguras(c, tempo); M.pintar(); if (c.luta) window.Luta3D.arrumar(M);
     }
     function horaDoDia(d) { const h = d.getHours() + d.getMinutes() / 60; return h >= 19.6 || h < 5.5 ? 'noite' : h >= 16.5 || h < 7.5 ? 'tarde' : 'dia'; }
 
@@ -345,6 +345,8 @@
             const [x, z] = eu ? [h.x, h.z] : FIXO.test(o.texture.key) ? para3d(o.x + desvio(o), o.y) : lugarDe(c, o), alt = Math.abs(o.displayHeight) * METRO, larg = Math.abs(o.displayWidth) * METRO;
             c.gente.push({ o, x, z, alt, eu });
             if (eu && h.corpo) continue;
+            if (c.luta?.o === o && c.figuras.has(o)) { vivos.add(o); continue; } // quem luta é movido por luta.js
+            if (c.luta && !eu && M.luta.noPalco(x, z)) { if (c.figuras.has(o)) { vivos.add(o); c.figuras.get(o).esconder(); } if (c.vizinhos.has(o)) { juntos.add(o); c.vizinhos.get(o).esconder(); } continue; }
             if (perto.has(o) && corpoDoOutro(o)) { juntos.add(o); if (vizinhoEm3d(c, o, x, z)) continue; }
             vivos.add(o); let f = c.figuras.get(o); if (!f) c.figuras.set(o, f = M.figura(o.texture.key));
             const cols = eu && folha(o)?.[0], outro = o.playerId !== undefined;
@@ -353,7 +355,7 @@
             f.por(s.image, [u0, 1 - (q.cutY + q.cutHeight - m) / s.height, u1, 1 - (q.cutY + m) / s.height], x, z, larg, alt, o.alpha, o.isTinted ? o.tintTopLeft : 0xffffff, eu ? M.lugar() : 'cidade');
         }
         for (const [o, v] of c.vizinhos) if (!juntos.has(o)) { v.tirar(); c.vizinhos.delete(o); }
-        for (const [o, f] of c.figuras) if (!vivos.has(o)) { f.tirar(); c.figuras.delete(o); }
+        for (const [o, f] of c.figuras) if (!vivos.has(o) && c.luta?.o !== o) { f.tirar(); c.figuras.delete(o); }
         for (const a of M.atores) if (a.id && a.lugar === M.lugar()) c.gente.push({ npc: a.id, x: a.x, z: a.z, alt: a.alt * 1.12 + (a.piso || 0) });
     }
 
@@ -543,6 +545,13 @@
         estado: () => ({ leve: ativa() ? C.M.leve() : localStorage.getItem(QUALIDADE) !== 'alta' }),
         // paredes do mapa 3D aberto, para o servidor conferir os passos (docs/capital-3d.md)
         colisoes: () => C.M.colisoes(para3d, R.lado),
+        // luta em cima do mapa: devolve o motor da luta, ou null quando algum dos dois ainda não tem corpo 3D
+        lutar(spawnId) {
+            if (!ativa() || C.M.lugar() !== 'cidade' || C.M.viajando() || !C.M.heroi.corpo) return null;
+            const o = C.cena.motorCacada?.mobsNoMapa?.getChildren().find(m => m.active && m.spawn_id === spawnId), f = o && C.figuras.get(o)?.lutador(); if (!f) return null;
+            C.luta = { o }; C.M.parar(); C.M.luta.abrir(f, C.M.giro()); C.cena.game.canvas.style.visibility = 'hidden'; return C.M.luta;
+        },
+        pararLuta() { if (!C?.luta) return; C.luta = null; C.M.luta.fechar(); C.cena.game.canvas.style.visibility = ''; },
         teste: () => C && Object.assign(C, { para2d, ritmo })
     };
 })();

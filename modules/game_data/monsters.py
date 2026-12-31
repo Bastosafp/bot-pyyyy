@@ -1807,8 +1807,13 @@ MONSTER_SKILLS_DB = {
     # --- 🕷️ VENENOSO / INSIDIOSO (Aranhas, Cobras, Plantas) ---
     "gosma_pegajosa": {
         "name": "Gosma Pegajosa", "chance": 0.20, 
-        "damage_mult": 0.8, 
+        "damage_mult": 0.8, "certeiro": True, # gruda: não dá para esquivar
         "log": "{mob} cospe uma gosma verde que dificulta seus movimentos!" 
+    },
+    "pulo_na_cabeca": {
+        "name": "Pulo na Cabeça", "chance": 0.25,
+        "damage_mult": 1.2,
+        "log": "{mob} salta bem alto e cai em cima da sua cabeça!"
     },
     "ferrao_toxico": {
         "name": "Ferrão Tóxico", "chance": 0.30,
@@ -1868,6 +1873,15 @@ MONSTER_SKILLS_DB = {
         "heal_pct": 0.20, # Cura 20%
         "log": "{mob} brilha com uma luz verde e suas feridas começam a fechar!"
     }
+}
+
+# Golpe próprio de cada monstro no contra-ataque. Quem não está aqui só usa o ataque comum.
+GOLPE_PROPRIO = {
+    "pequeno_slime": "pulo_na_cabeca",
+    "slime_verde": "gosma_pegajosa",
+    "slime_terra": "terremoto_local",
+    "slime_escuridao": "drenar_vida",
+    "goblin_batedor": "golpe_sujo",
 }
 
 # ==============================================================================

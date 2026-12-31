@@ -414,7 +414,7 @@
         if (typeof original === 'function' && !original.__comTransicao) {
             var embrulhado = function (spawnId, opcoes) {
                 var ehGrupo = opcoes && (opcoes.modoGrupo === true || opcoes.salaId);
-                if (!combateAberto() && !ehGrupo) {
+                if (!combateAberto() && !ehGrupo && !(window.Luta3D && window.Luta3D.entrar(spawnId, opcoes))) {
                     try { entrar(opcoes); } catch (e) {}
                 }
                 return original.apply(this, arguments);
@@ -428,7 +428,7 @@
             var sairEmbrulhado = function () {
                 var estavaAberto = combateAberto();
                 var r = sairOriginal.apply(this, arguments);
-                if (estavaAberto && !combateAberto()) {
+                if (estavaAberto && !combateAberto() && !(window.Luta3D && window.Luta3D.sair())) {
                     try { sair(); } catch (e) {}
                 }
                 return r;
