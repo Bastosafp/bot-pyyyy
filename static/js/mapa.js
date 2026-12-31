@@ -350,8 +350,6 @@ class MapaScene extends Phaser.Scene {
         
         this.skinAtiva = nomeSkin;
         this.skinResolvida = nomeSkin;
-        // Carrega a imagem do Selo para a notificação de Nível 50
-        this.load.image('icon_maestria', 'https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/itens/materiais/selo_maestria.png');
         // Usamos 'main' direto que é mais rápido e estável que refs/heads/main
         const GITHUB_ASSETS = "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/";
         
@@ -409,7 +407,6 @@ class MapaScene extends Phaser.Scene {
 
         this.load.spritesheet('aventureiro_base', pathFallback, { frameWidth: 48, frameHeight: 48 });
         
-        this.load.spritesheet('explosao_sombria', '/static/assets/sprites/explosao_sombria.png', { frameWidth: 128, frameHeight: 128 });
         
         // ==========================================
         // 🌀 PORTAIS DE REGIÃO
@@ -427,7 +424,6 @@ class MapaScene extends Phaser.Scene {
             );
 
         }
-        this.load.spritesheet('circulo_cura', '/static/assets/sprites/efeitos/magic_circle_heal.png', { frameWidth: 64, frameHeight: 64 });
         const expressoesMapa = window.EXPRESSOES_EMOJI_MAPA || [
             { id: 'alegria', asset: 'emoji_alegria.png' }, { id: 'sorriso', asset: 'emoji_sorrisos.png' },
             { id: 'choro', asset: 'emoji_choro.png' }, { id: 'festa', asset: 'emoji_festa.png' },
@@ -444,7 +440,6 @@ class MapaScene extends Phaser.Scene {
         this.load.image('npc_atendente', 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/npcs/atendente.png'); 
         // Carregamento do sprite do Merlin
         this.load.spritesheet('npc_merlin', 'https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/npcs/npc_merlin.png', { frameWidth: 48, frameHeight: 48 });
-        this.load.image('moldura_skill', '/static/assets/sprites/slot_skill.png');
         this.load.spritesheet('circulo_magico', 'https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/magic_circle_heal.png', {
             frameWidth: 64,
             frameHeight: 64

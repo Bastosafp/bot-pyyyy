@@ -1684,7 +1684,7 @@ window.executarAcaoTurno = async function(tipoAcao, skillId = null, skillNome = 
     // acrescentar o tempo do GitHub depois que o turno já foi calculado.
     if (tipoAcao === "magia" && skillId && typeof window.preloadImagemCombate === "function") {
         const skill = window.perfilDadosGlobais?.database_skills?.[skillId] || {};
-        const efeito = skill.anim_effect || "corte_perfurante_anim";
+        const efeito = skill.anim_effect || "corte_perfurante";
         const urlEfeito = `https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/${efeito}.png`;
         window.preloadImagemCombate(urlEfeito).catch(erro => {
             console.warn("[COMBATE] Pré-carregamento do efeito falhou; será usada a animação alternativa.", erro);

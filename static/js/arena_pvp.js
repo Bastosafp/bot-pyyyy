@@ -305,7 +305,7 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
 
             // Magia ou Ataque Básico?
             if (acao.anim_effect || acao.tipo_skill) {
-                let nomeSprite = acao.anim_effect || 'corte_perfurante_anim';
+                let nomeSprite = acao.anim_effect || 'corte_perfurante';
                 animarMagiaSpriteGridPvP(alvoId, nomeSprite);
             } else {
                 animarEfeitoVisualPvP(alvoId, 'corte', ehCritico ? '#facc15' : '#ef4444');

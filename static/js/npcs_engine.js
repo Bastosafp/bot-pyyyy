@@ -277,7 +277,7 @@ class NPCsEngine {
                             if (aberto) return;
                             interagirMestre('thorek', "Mestre-Artesão Thorek", 
                             "A forja aguarda. Quer aprender a moldar o metal?",
-                            "Você já é da forja! A sua bancada de trabalho estará pronta em breve.",
+                            "Você já é da forja! A bancada está pronta: escolha Abrir a forja quando quiser trabalhar.",
                             "Você já serve a outra guilda. Concentre-se no seu ofício e volte quando tiver o Selo da Maestria."
                         );
                         });
@@ -288,35 +288,35 @@ class NPCsEngine {
                 // ===============================================
                 else if (npcId.includes('sylas')) {
                     if (!p.quests["q5_thorek_profissao"] || p.quests["q5_thorek_profissao"].status !== 'resgatada') window.mostrarDialogoRPG("Sylas, o Guarda-Bosque", "A floresta não tolera amadores. Consiga sua licença com o Thorek na Capital primeiro.");
-                    else interagirMestre('sylas', "Sylas, o Guarda-Bosque", "Quer aprender a extrair a madeira sem irritar os Ents?", "Vá cortar lenha! Sua bancada de carpintaria logo estará disponível.", "Você tem cheiro de outra guilda. Siga seu caminho.");
+                    else interagirMestre('sylas', "Sylas, o Guarda-Bosque", "Quer aprender a extrair a madeira sem irritar os Ents?", "Vá cortar lenha! O refino e a forja da Capital estão prontos para a sua madeira.", "Você tem cheiro de outra guilda. Siga seu caminho.");
                 }
                 // ===============================================
                 // ⛏️ BÓRIN: O Quebra-Pedras (Minas)
                 // ===============================================
                 else if (npcId.includes('borin')) {
                     if (!p.quests["q5_thorek_profissao"] || p.quests["q5_thorek_profissao"].status !== 'resgatada') window.mostrarDialogoRPG("Bórin Quebra-Pedras", "Bah! Suas mãos são macias demais. Fale com o Thorek.");
-                    else interagirMestre('borin', "Bórin Quebra-Pedras", "Pedra e minério... Veio aprender a quebrar rochas?", "As pedras não vão se quebrar sozinhas! A fundição logo chegará.", "A mina é só para quem tem vocação. Vá evoluir o ofício que escolheu.");
+                    else interagirMestre('borin', "Bórin Quebra-Pedras", "Pedra e minério... Veio aprender a quebrar rochas?", "As pedras não vão se quebrar sozinhas! Leve o minério ao refino da Capital, que de lá sai barra.", "A mina é só para quem tem vocação. Vá evoluir o ofício que escolheu.");
                 }
                 // ===============================================
                 // 🐺 GROM: O Caçador (Pradaria)
                 // ===============================================
                 else if (npcId.includes('grom')) {
                     if (!p.quests["q5_thorek_profissao"] || p.quests["q5_thorek_profissao"].status !== 'resgatada') window.mostrarDialogoRPG("Grom, o Caçador", "Você tem cheiro de presa. Licença do Thorek, agora.");
-                    else interagirMestre('grom', "Grom, o Caçador", "Sangue e couro... Veio aprender o ofício da sobrevivência?", "A pele não vai se curtir sozinha. Em breve teremos bancadas de couro.", "Caçadores trabalham sozinhos. Você já escolheu sua matilha.");
+                    else interagirMestre('grom', "Grom, o Caçador", "Sangue e couro... Veio aprender o ofício da sobrevivência?", "A pele não vai se curtir sozinha. Leve o couro ao refino da Capital e depois à forja do Thorek.", "Caçadores trabalham sozinhos. Você já escolheu sua matilha.");
                 }
                 // ===============================================
                 // 🧶 MADAME ELARA: Tecelã (Pradaria)
                 // ===============================================
                 else if (npcId.includes('elara')) {
                     if (!p.quests["q5_thorek_profissao"] || p.quests["q5_thorek_profissao"].status !== 'resgatada') window.mostrarDialogoRPG("Madame Elara", "Querido, a lei da guilda é clara. Fale com o Thorek antes.");
-                    else interagirMestre('elara', "Madame Elara", "Um bom fio pode estrangular um orc ou aquecer um rei. Vamos costurar?", "As agulhas estão afiadas! Em breve faremos mantos mágicos.", "Suas mãos são desajeitadas para a agulha. Foque no que você já sabe fazer.");
+                    else interagirMestre('elara', "Madame Elara", "Um bom fio pode estrangular um orc ou aquecer um rei. Vamos costurar?", "As agulhas estão afiadas! Refine o tecido na Capital e costure os mantos na forja do Thorek.", "Suas mãos são desajeitadas para a agulha. Foque no que você já sabe fazer.");
                 }
                 // ===============================================
                 // 🧪 PARACELSO: Alquimista (Capital)
                 // ===============================================
                 else if (npcId.includes('paracelso')) {
                     if (!p.quests["q5_thorek_profissao"] || p.quests["q5_thorek_profissao"].status !== 'resgatada') window.mostrarDialogoRPG("Alquimista Paracelso", "Saia do meu laboratório! Só atendo licenciados pelo Thorek.");
-                    else interagirMestre('paracelso', "Alquimista Paracelso", "A condensação de ectoplasma requer precisão... quer aprender?", "Os caldeirões estão fervendo! Logo faremos poções poderosas.", "Você não tem a mente de um cientista. Vá trabalhar na sua guilda.");
+                    else interagirMestre('paracelso', "Alquimista Paracelso", "A condensação de ectoplasma requer precisão... quer aprender?", "Os caldeirões estão fervendo! Junte seus ingredientes e procure o caldeirão da Bruxa das Poções, na Floresta Sombria.", "Você não tem a mente de um cientista. Vá trabalhar na sua guilda.");
                 }
             });
 
