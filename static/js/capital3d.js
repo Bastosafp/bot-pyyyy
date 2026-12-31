@@ -85,10 +85,10 @@
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
     const CORPOS = { aventureiro: 'aventureiro', aventureiro_m: 'aventureiro', aventureiro_base: 'aventureiro', necromante_m: 'necromante', necromante_f: 'necromante_f', cacador_m: 'cacador', cacador_f: 'cacador_f', aventureiro_f: 'aventureira' }; // aparência do jogo -> corpo 3D
-    const ARMAS = { cajado_vigilia_necromante: 'cajado_necromante' }; // arma equipada (base_id) -> modelo 3D
+    const ARMAS = { cajado_vigilia_necromante: 'cajado_necromante', arco_batedor_cacador: 'arco_batedor' }; // arma equipada (base_id) -> modelo 3D
     const armaDe = vestido => ARMAS[(vestido || []).find(id => ARMAS[id])];
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 24, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 25, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);

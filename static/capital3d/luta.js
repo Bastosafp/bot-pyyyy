@@ -39,13 +39,18 @@
     const seguir = a => { const c = a.acao; if (!c) return; const k = lim((agora() - c.t0) / c.dura); c.fn(k); if (k >= 1 && a.acao === c) { a.acao = null; if (!a.fim) Object.assign(a, { ida: 0, lado: 0, alto: 0, estica: 1, inclina: 0, faz: 'guarda' }); } };
     const vaiEVolta = (k, a, b, c, d) => suave(k, a, b) * (1 - suave(k, c, d));
 
+    async function flechada(a, m, cor) { // sai do arco e voa até o monstro; habilidade deixa rastro da cor dela
+      const de = ponto(a, .5), para = ponto(m, .5), f = window.Esqueleto.novaFlecha(), voo = .17; de.lerp(para, .3); f.material = { dispose() {} }; f.position.copy(de); f.lookAt(para); solto(f, voo, k => f.position.lerpVectors(de, para, k)); if (cor) bola(de, para, cor, voo, { arco: 0, tam: .5 }); await espera(voo);
+    }
+
     // golpe da pessoa: devolve a promessa do instante em que acerta
     async function golpear(jeito, cor) {
-      const a = L.heroi, m = L.mob, dele = L; if (!jeito || jeito === 'arma') jeito = !heroi.corpo?.arma ? 'socar' : heroi.corpo.boneco.ossos.maoD.children.some(o => o.emPe) ? 'conjurar' : 'atacar';
-      const magia = jeito === 'conjurar', dura = DURA[jeito], bate = { atacar: .42, socar: .37, conjurar: .5 }[jeito];
-      agir(a, dura, k => { a.ida = magia ? .08 * vaiEVolta(k, .35, .5, .7, 1) : vaiEVolta(k, .02, bate - .06, bate + .25, .98); }, jeito);
+      const a = L.heroi, m = L.mob, dele = L; if (!jeito || jeito === 'arma') jeito = !heroi.corpo?.arma ? 'socar' : heroi.corpo.boneco.ossos.maoD.children.some(o => o.emPe) ? 'conjurar' : 'atacar'; const arco = heroi.corpo?.arma && heroi.corpo.boneco.ossos.maoE.children.some(o => o.corda); if (arco) jeito = 'atirar';
+      const magia = jeito === 'conjurar', dura = DURA[jeito], bate = { atacar: .42, socar: .37, conjurar: .5, atirar: window.Esqueleto.SOLTA }[jeito];
+      agir(a, dura, k => { a.ida = arco ? 0 : magia ? .08 * vaiEVolta(k, .35, .5, .7, 1) : vaiEVolta(k, .02, bate - .06, bate + .25, .98); }, jeito);
       await espera(dura * bate); if (L !== dele) return;
       if (magia) { const de = ponto(a, .72), para = ponto(m); de.x += (m.x - a.x) * .22; de.z += (m.z - a.z) * .22; estouro(de, cor || 0xb072ff, 5, { forca: .8, queda: 0, tam: .3 }); bola(de, para, cor || 0xb072ff, .22, { arco: .1, tam: .55 }); await espera(.22); if (L === dele) { estouro(para, cor || 0xb072ff, 10); anel(m, cor || 0xb072ff, 1); } }
+      else if (arco) { await flechada(a, m, cor); if (L === dele) { estouro(ponto(m), cor || 0xfff0c0, cor ? 10 : 7, { forca: 2, tam: .22, vida: .35 }); if (cor) anel(m, cor, 1); tremer(.06); } }
       else { estouro(ponto(m), 0xfff0c0, 7, { forca: 2, tam: .22, vida: .35 }); tremer(.06); }
     }
     // magia de cura ou de proteção: não ataca ninguém

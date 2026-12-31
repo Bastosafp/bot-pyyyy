@@ -180,7 +180,7 @@
   }
   function desenhar3d(a, dt) {
     a.m.visible = a.pe.visible = a.lugar === lugar; if (!a.m.visible) return;
-    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 14); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; a.boneco.mover(a.faz ? a.faz : a.golpe > 0 ? 'atacar' : a.anda ? 'correr' : 'parado', dt); if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); if (a.pinturaArma) a.pinturaArma.color.copy(a.material.color);
+    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 14); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; a.boneco.mover(a.faz ? a.faz : a.golpe > 0 ? 'atacar' : a.anda ? 'correr' : 'parado', dt); if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); (a.pinturaArma || []).forEach(p => p.color.copy(a.material.color));
   }
   function desenharAtor(a, dt, giro) {
     if (a.boneco) return desenhar3d(a, dt);
@@ -462,8 +462,8 @@
   const corpos = {}, modelos = {};
   const modelo3d = nome => modelos[nome] = modelos[nome] || window.Esqueleto.carregar(nome);
   function armar(c, nome) { // a arma equipada aparece na mão; sem modelo 3D ainda, a mão fica livre
-    if (c.arma === nome) return; c.arma = nome; c.pinturaArma?.dispose(); c.pinturaArma = null; c.boneco.segurar(null); if (!nome) return;
-    modelo3d(nome).then(m => { if (c.arma !== nome) return; c.pinturaArma = pintura3d(m); c.boneco.segurar({ ...m, material: c.pinturaArma }); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
+    if (c.arma === nome) return; c.arma = nome; (c.pinturaArma || []).forEach(p => p.dispose()); c.pinturaArma = null; c.boneco.segurar(null); if (!nome) return;
+    modelo3d(nome).then(async m => [m, m.aljava && await modelo3d(m.aljava)]).then(([m, bolsa]) => { if (c.arma !== nome) return; c.pinturaArma = [m, bolsa].filter(Boolean).map(pintura3d); c.boneco.segurar({ ...m, material: c.pinturaArma[0], aljava: bolsa && { ...bolsa, material: c.pinturaArma[1] } }); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
   }
   function corpo3d(nome, arma) {
     if (nome && !(nome in corpos)) { corpos[nome] = null; modelo3d(nome).then(m => { const c = corpos[nome] = ator3d(m, heroi.x, heroi.z, { olha: heroi.olha }); atores.splice(atores.indexOf(c), 1); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); }); }
@@ -483,7 +483,7 @@
         c.x = x; c.z = z; c.anda = t - andou < .15; c.lugar = viajando ? null : 'cidade'; c.material.transparent = alfa < 1; c.material.opacity = alfa; c.boneco.contorno.visible = !leve; armar(c, arma); desenhar3d(c, dt); return true;
       },
       esconder() { if (c) c.m.visible = c.pe.visible = false; },
-      tirar() { saiu = true; if (!c) return; cena.remove(c.m, c.pe); c.arma = null; c.boneco.soltar(); c.material.dispose(); c.pinturaArma?.dispose(); c.pe.geometry.dispose(); c.pe.material.dispose(); }
+      tirar() { saiu = true; if (!c) return; cena.remove(c.m, c.pe); c.arma = null; c.boneco.soltar(); c.material.dispose(); (c.pinturaArma || []).forEach(p => p.dispose()); c.pe.geometry.dispose(); c.pe.material.dispose(); }
     };
   }
 

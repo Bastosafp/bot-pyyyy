@@ -18,16 +18,21 @@
   // cajado: o antebraço vai à frente e desfaz o balanço do braço, então o cajado fica sempre em pé ao lado do corpo
   function carregarCajado(pose) { const b = .2 + clamp(pose.bracoD[0] * .3, -.25, .25); return Object.assign(pose, { bracoD: [b, 0, -.62], antebracoD: [-Math.PI / 2 - b, 0, -.42, -.36], maoD: [0, 0, 0, -.36] }); }
 
+  // arco: fica na mão esquerda, em pé ao lado do corpo, com a corda para dentro; na luta vai mais à frente, para aparecer
+  function carregarArco(pose, luta) { const b = luta ? -.75 : .2 + clamp((pose.bracoE || [0])[0] * .3, -.25, .25); return Object.assign(pose, { bracoE: [b, 0, .62], antebracoE: [-Math.PI / 2 - b, 0, .42, .36], maoE: [0, 0, 0, .36] }); }
+
   // ---------- movimentos: valem para qualquer personagem. t em segundos → { osso: [rx, ry, rz, torção em volta do próprio osso] } com braços e pernas retos para baixo em zero ----------
   const S = Math.sin, base = { bracoE: [0, 0, .2], bracoD: [0, 0, -.2], antebracoE: [-.18, 0, 0], antebracoD: [-.18, 0, 0] };
   const GOLPE = 1.15; // segundos de um golpe inteiro
   // movimentos da luta: poses-chave [momento de 0 a 1, pose]; entre uma e outra, cada osso vai suave. A posição de guarda abre e fecha todos
   const GUARDA = { quadril: [0, -.3, 0], tronco: [.12, .12, 0], cabeca: [-.08, .18, 0], bracoE: [-.8, 0, .3], antebracoE: [-1.35, 0, 0], bracoD: [-.55, 0, -.32], antebracoD: [-1.5, 0, 0], pernaE: [-.45, 0, .12], canelaE: [.55, 0, 0], peE: [-.1, 0, 0], pernaD: [.22, 0, -.16], canelaD: [.42, 0, 0], peD: [-.5, 0, 0], capa: [.12, 0, 0], fechaE: 1, fechaD: 1 };
-  const DURA = { atacar: GOLPE, socar: .9, conjurar: 1.05, jogar: .7, apanhar: .5, esquivar: .55, defender: .6, vencer: .7 };
+  const DURA = { atacar: GOLPE, socar: .9, conjurar: 1.05, jogar: .7, apanhar: .5, esquivar: .55, defender: .6, vencer: .7, atirar: 1.2 };
   function chaves(f, lista) {
     let i = 1; while (i < lista.length - 1 && f > lista[i][0]) i++; const [a, de] = lista[i - 1], [b, para] = lista[i]; let k = clamp((f - a) / (b - a)); k = k * k * (3 - 2 * k);
-    const r = { ...GUARDA }; for (const n of new Set([...Object.keys(de), ...Object.keys(para)])) { const x = de[n] ?? GUARDA[n] ?? [0, 0, 0], y = para[n] ?? GUARDA[n] ?? [0, 0, 0]; r[n] = typeof x === 'number' ? x + (y - x) * k : [0, 1, 2].map(j => x[j] + (y[j] - x[j]) * k); } return r;
+    const r = { ...GUARDA }; for (const n of new Set([...Object.keys(de), ...Object.keys(para)])) { const x = de[n] ?? GUARDA[n] ?? [0, 0, 0], y = para[n] ?? GUARDA[n] ?? [0, 0, 0]; r[n] = typeof x === 'number' ? x + (y - x) * k : [0, 1, 2, 3].map(j => (x[j] || 0) + ((y[j] || 0) - (x[j] || 0)) * k); } return r;
   }
+  const SOLTA = .55; // momento em que a flecha sai
+  const MIRA = k => ({ quadril: [0, -.49, 0], tronco: [0, -.45, 0], cabeca: [0, .89, 0], bracoE: [0, -.8, 1.57], antebracoE: [0, 0, 0, 1.57], bracoD: [-1.73, .19, .3, 1.2], antebracoD: [-1.17 - .57 * k, 0, 0], puxa: k, flecha: 1, fechaD: .8 });
   const lance = (nome, ...lista) => t => chaves(clamp(t / DURA[nome]), [[0, {}], ...lista]);
   const LIVRES = ['atacar', 'trabalhar', 'socar', 'conjurar', 'vencer', 'caido']; // nestes a mão da arma segue o movimento; nos outros a arma fica no lugar de descanso
   const MOVIMENTOS = {
@@ -46,6 +51,8 @@
     socar: lance('socar', [.24, { quadril: [0, -.5, 0], tronco: [.02, -.5, 0], cabeca: [0, .55, 0], bracoD: [.55, 0, -.4], antebracoD: [-2, 0, 0], bracoE: [-1, 0, .2], pernaE: [-.25, 0, .1], canelaE: [.45, 0, 0] }], [.38, { quadril: [0, .25, 0], tronco: [.26, .5, 0], cabeca: [-.2, -.5, 0], bracoD: [-1.62, 0, .12], antebracoD: [-.06, 0, 0], bracoE: [.3, 0, .45], antebracoE: [-1.6, 0, 0], pernaE: [-.95, 0, .08], canelaE: [.85, 0, 0], pernaD: [.75, 0, -.1], canelaD: [.25, 0, 0], peD: [-.7, 0, 0], capa: [.5, 0, 0] }], [.55, { quadril: [0, .25, 0], tronco: [.26, .5, 0], cabeca: [-.2, -.5, 0], bracoD: [-1.55, 0, .1], antebracoD: [-.15, 0, 0], bracoE: [.3, 0, .45], antebracoE: [-1.6, 0, 0], pernaE: [-.95, 0, .08], canelaE: [.85, 0, 0], pernaD: [.75, 0, -.1], canelaD: [.25, 0, 0], peD: [-.7, 0, 0], capa: [.4, 0, 0] }], [1, {}]),
     // magia: ergue o braço (com o cajado, se tiver), junta a força e lança para a frente
     conjurar: lance('conjurar', [.34, { quadril: [0, -.2, 0], tronco: [-.16, -.2, 0], cabeca: [-.15, .1, 0], bracoD: [-2.35, 0, -.85], antebracoD: [-.2, 0, 0], bracoE: [-1.7, 0, .75], antebracoE: [-.6, 0, 0], pernaE: [-.2, 0, .1], canelaE: [.3, 0, 0], capa: [.3, 0, 0], fechaE: .1 }], [.5, { quadril: [0, .15, 0], tronco: [.24, .3, 0], cabeca: [-.2, -.25, 0], bracoD: [-1.45, 0, -.02], antebracoD: [-.12, 0, 0], bracoE: [-1.2, 0, .3], antebracoE: [-.25, 0, 0], pernaE: [-.75, 0, .1], canelaE: [.7, 0, 0], pernaD: [.5, 0, -.12], canelaD: [.25, 0, 0], capa: [.55, 0, 0], fechaE: .1 }], [.72, { quadril: [0, .15, 0], tronco: [.24, .3, 0], cabeca: [-.2, -.25, 0], bracoD: [-1.4, 0, -.02], antebracoD: [-.15, 0, 0], bracoE: [-1.15, 0, .3], antebracoE: [-.3, 0, 0], pernaE: [-.75, 0, .1], canelaE: [.7, 0, 0], pernaD: [.5, 0, -.12], canelaD: [.25, 0, 0], capa: [.4, 0, 0], fechaE: .1 }], [1, {}]),
+    // arco: aponta de lado, puxa a corda até o rosto, segura a mira e solta. puxa = quanto a corda acompanha a mão direita; flecha = está no arco
+    atirar: lance('atirar', [.2, MIRA(0)], [.42, MIRA(1)], [SOLTA, MIRA(1)], [SOLTA + .06, { ...MIRA(1), bracoD: [-1.45, .5, .1, 1.2], antebracoD: [-1.9, 0, 0], puxa: 0, flecha: 0, fechaD: .2 }], [.8, { ...MIRA(1), bracoD: [-1.3, .5, .05, 1.1], antebracoD: [-1.9, 0, 0], puxa: 0, flecha: 0, fechaD: .2 }], [1, {}]),
     // atira algo com a mão esquerda, por baixo
     jogar: lance('jogar', [.35, { quadril: [0, .25, 0], tronco: [.35, .45, 0], bracoE: [.7, 0, .3], antebracoE: [-.3, 0, 0], pernaE: [-.7, 0, .1], canelaE: [1, 0, 0] }], [.6, { quadril: [0, -.35, 0], tronco: [.05, -.5, 0], cabeca: [-.05, .4, 0], bracoE: [-1.7, 0, .2], antebracoE: [-.1, 0, 0], pernaE: [-.7, 0, .1], canelaE: [.6, 0, 0], fechaE: 0 }], [1, {}]),
     apanhar: lance('apanhar', [.22, { quadril: [0, .1, 0], tronco: [-.42, -.35, .1], cabeca: [-.3, -.35, .15], bracoE: [-.35, 0, 1], antebracoE: [-.7, 0, 0], bracoD: [.35, 0, -.9], antebracoD: [-.7, 0, 0], pernaE: [-.6, 0, .1], canelaE: [.35, 0, 0], pernaD: [.35, 0, -.2], canelaD: [.75, 0, 0], capa: [-.05, 0, 0] }], [1, {}]),
@@ -65,7 +72,7 @@
     if (!r.ok) throw new Error('Não consegui abrir o modelo ' + nome); const d = await r.json(), geo = new T.BufferGeometry(), por = (n, v, t) => geo.setAttribute(n, new T.BufferAttribute(v, t));
     por('position', ler(d.pos, Float32Array), 3); por('normal', ler(d.nor, Float32Array), 3); por('uv', ler(d.uv, Float32Array), 2); if (d.osso) { por('skinIndex', ler(d.osso, Uint8Array), 4); por('skinWeight', ler(d.peso, Float32Array), 4); } geo.setIndex(new T.BufferAttribute(ler(d.idx, Uint16Array), 1));
     let geoPeito = null; if (d.pos_peito) { geoPeito = geo.clone(); geoPeito.setAttribute('position', new T.BufferAttribute(ler(d.pos_peito, Float32Array), 3)); geoPeito.setAttribute('normal', new T.BufferAttribute(ler(d.nor_peito, Float32Array), 3)); } // caimento por cima do peitoral
-    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { ossos: d.ossos, juntas: d.juntas, soma: d.soma, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, emPe: d.emPe, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
+    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { ossos: d.ossos, juntas: d.juntas, soma: d.soma, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, emPe: d.emPe, arco: d.arco, aljava: d.aljava, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
   }
 
   // o corpo por baixo de uma peça: a mesma malha, sem os triângulos que a peça cobre, para a roupa não atravessar o metal
@@ -76,6 +83,12 @@
     const fora = new Set(some); for (let k = 0; k < i.length; k += 3) if (!fora.has(k / 3) && !(dentro[i[k]] && dentro[i[k + 1]] && dentro[i[k + 2]])) fica.push(i[k], i[k + 1], i[k + 2]);
     const g = new T.BufferGeometry(); for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]); g.setAttribute('position', novo); g.setIndex(new T.BufferAttribute(new Uint16Array(fica), 1)); return g;
   }
+
+  // flecha e corda: peças simples, divididas entre todos os arcos. A flecha aponta para +z e o encaixe da corda fica na origem
+  const FRENTE = new T.Vector3(0, 0, 1), cor = c => new T.MeshToonMaterial({ color: new T.Color(c).convertSRGBToLinear(), gradientMap: tons, side: T.DoubleSide }), FIO = new T.CylinderGeometry(.007, .007, 1, 5).rotateX(PI / 2).translate(0, 0, .5), COR_FIO = cor(0xe9e2d0);
+  const FLECHA = [[new T.CylinderGeometry(.013, .013, .72, 6).rotateX(PI / 2).translate(0, 0, .36), cor(0x9a6236)], [new T.ConeGeometry(.036, .11, 6).rotateX(PI / 2).translate(0, 0, .76), cor(0xd5dbe2)], [new T.PlaneGeometry(.1, .15).rotateX(PI / 2).translate(0, 0, .1), cor(0x4d9a3c)], [new T.PlaneGeometry(.1, .15).rotateX(PI / 2).rotateZ(PI / 2).translate(0, 0, .1), cor(0xf3efe2)]];
+  const LUGAR_BOLSA = [-.06, .86, -.24];
+  const novaFlecha = () => { const g = new T.Group(); for (const [geo, m] of FLECHA) g.add(new T.Mesh(geo, m)); return g; };
 
   // cada uso do mesmo modelo ganha seu próprio esqueleto; malha e pintura são divididas entre todos
   function criar(modelo) {
@@ -93,10 +106,10 @@
     }
     function mover(nome, dt, direto) { // cada osso persegue a pose do movimento, então a troca entre movimentos é suave
       if (nome !== atual) { atual = nome; if (DURA[nome]) relogio = 0; } // o golpe sempre começa do começo
-      relogio += dt; if (preso.D) preso.D.visible = nome !== 'trabalhar' && nome !== 'caido'; // ali o braço bate martelo: a arma fica guardada; quem cai larga a arma
-      const cru = MOVIMENTOS[nome](direto === undefined ? relogio : direto), pose = dobrarDedos(preso.D && !LIVRES.includes(nome) ? (preso.D.emPe ? carregarCajado : carregarArma)(cru) : cru, preso), k = direto === undefined ? 1 - Math.exp(-dt * (DURA[nome] || nome === 'trabalhar' ? 30 : 14)) : 1;
+      relogio += dt; if (preso.D) preso.D.visible = nome !== 'trabalhar' && nome !== 'caido'; if (preso.E) preso.E.visible = nome !== 'trabalhar' && nome !== 'caido' && nome !== 'acenar'; // ali o braço bate martelo: a arma fica guardada; quem cai larga a arma
+      const cru = MOVIMENTOS[nome](direto === undefined ? relogio : direto), pose = dobrarDedos(preso.D && !LIVRES.includes(nome) ? (preso.D.emPe ? carregarCajado : carregarArma)(cru) : preso.E && preso.E.visible && nome !== 'atirar' ? carregarArco(cru, DURA[nome] || nome === 'guarda') : cru, preso), k = direto === undefined ? 1 - Math.exp(-dt * (DURA[nome] || nome === 'trabalhar' ? 30 : 14)) : 1;
       if (pecas.cabeca && nome === 'acenar') pose.antebracoE[2] -= .3; if (pecas.cabeca && nome === 'trabalhar') { pose.bracoD[2] -= .55; pose.antebracoD[2] -= .8; } // o elmo é mais largo que a cabeça: a mão passa mais aberta
-      for (const n of nomes) { const [rx, ry, rz, tor = 0] = pose[n] || [0, 0, 0], [sx, sy, sz] = soma[n] || [0, 0, 0]; q.setFromEuler(e.set(rx + sx, ry + sy, rz + sz)); if (tor) q.multiply(qt.setFromAxisAngle(eixo, tor)); if (repouso[n]) q.premultiply(repouso[n]); O[n].quaternion.slerp(q, k); } chao(); O.quadril.position.y += pose.pula || 0; return pose;
+      for (const n of nomes) { const [rx, ry, rz, tor = 0] = pose[n] || [0, 0, 0], [sx, sy, sz] = soma[n] || [0, 0, 0]; q.setFromEuler(e.set(rx + sx, ry + sy, rz + sz)); if (tor) q.multiply(qt.setFromAxisAngle(eixo, tor)); if (repouso[n]) q.premultiply(repouso[n]); O[n].quaternion.slerp(q, k); } chao(); O.quadril.position.y += pose.pula || 0; if (preso.E) preso.E.corda(pose); return pose;
     }
     // equipamento: a peça usa os mesmos ossos do corpo, uma em cada lugar ('peito', 'cabeca'...). vestir(lugar, null) tira
     const pecas = {}; let coberto = null;
@@ -108,12 +121,27 @@
       if (coberto) coberto.dispose(); const l = Object.values(pecas).map(p => p.modelo); coberto = l.length ? semCoberto(modelo.geo, { cobre: l.flatMap(p => p.cobre), aperta: l.flatMap(p => p.aperta), some: l.flatMap(p => p.tira ? [...modelo.roupa[p.tira]] : []) }) : null; corpo.geometry = contorno.geometry = coberto || modelo.geo;
     }
     // arma na mão: a mão fecha e a arma (modelo de carregar) fica presa na palma, com o cabo ao longo do eixo z dela. segurar(null) solta
-    function segurar(arma, s = 'D') {
-      if (preso[s]) O['mao' + s].remove(preso[s]); preso[s] = null; if (!arma) return;
-      const m = 'mao' + s, objeto = preso[s] = new T.Group(); objeto.emPe = arma.emPe; if (arma.emPe) objeto.rotation.z = Math.PI / 2; objeto.add(new T.Mesh(arma.geo, arma.material), new T.Mesh(arma.geo, CONTORNO_ARMA)); objeto.position.copy(J('palma' + s).sub(J(m)).applyQuaternion(giroMundo[m].clone().invert())); O[m].add(objeto);
+    function segurar(arma, s = arma && arma.arco ? 'E' : 'D') {
+      for (const l of 'ED') { if (preso[l]) O['mao' + l].remove(preso[l]); preso[l] = null; } costas(null); if (!arma) return;
+      const m = 'mao' + s, objeto = preso[s] = new T.Group(); objeto.emPe = arma.emPe; if (arma.emPe) objeto.rotation.z = Math.PI / 2; objeto.add(new T.Mesh(arma.geo, arma.material), new T.Mesh(arma.geo, CONTORNO_ARMA)); objeto.position.copy(J('palma' + s).sub(J(m)).applyQuaternion(giroMundo[m].clone().invert())); O[m].add(objeto); if (arma.arco) objeto.corda = encordoar(objeto, arma.arco); costas(arma.aljava);
+    }
+    // aljava: inclinada nas costas, com as flechas saindo por cima do ombro direito
+    let bolsa = null;
+    function costas(m) {
+      if (bolsa) O.tronco.remove(bolsa); bolsa = null; if (!m) return;
+      bolsa = new T.Group(); bolsa.add(new T.Mesh(m.geo, m.material), new T.Mesh(m.geo, CONTORNO_ARMA)); bolsa.position.set(...LUGAR_BOLSA).sub(J('tronco')); bolsa.rotation.set(-.12, 0, .5); O.tronco.add(bolsa);
+    }
+    // a corda são duas linhas das pontas do arco até o meio; no tiro, o meio vai para a mão direita. A flecha encosta nela e aponta para o punho
+    function encordoar(arco, [y, pe, topo]) {
+      const meio = new T.Vector3(), palma = J('palmaD').sub(J('maoD')).applyQuaternion(giroMundo.maoD.clone().invert()), pontas = [pe, topo].map(z => new T.Vector3(0, y, z)), fios = pontas.map(() => new T.Mesh(FIO, COR_FIO)), flecha = novaFlecha(); arco.add(...fios, flecha);
+      return pose => {
+        meio.set(0, y, (pe + topo) / 2); if (pose.puxa > 0) { grupo.updateMatrixWorld(true); meio.lerp(arco.worldToLocal(O.maoD.localToWorld(p.copy(palma))), pose.puxa); }
+        fios.forEach((f, i) => { f.position.copy(meio); f.quaternion.setFromUnitVectors(FRENTE, p.copy(pontas[i]).sub(meio).normalize()); f.scale.set(1, 1, pontas[i].distanceTo(meio)); });
+        flecha.visible = pose.flecha > .5; flecha.position.copy(meio); flecha.quaternion.setFromUnitVectors(FRENTE, p.set(0, 0, .03).sub(meio).normalize());
+      };
     }
     return { grupo, ossos: O, corpo, contorno, mover, recomecar() { atual = null; }, vestir, segurar, soltar() { esq.dispose(); } };
   }
 
-  window.Esqueleto = { carregar, criar, MOVIMENTOS, GOLPE, DURA, espessura };
+  window.Esqueleto = { carregar, criar, novaFlecha, SOLTA, MOVIMENTOS, GOLPE, DURA, espessura };
 })();
