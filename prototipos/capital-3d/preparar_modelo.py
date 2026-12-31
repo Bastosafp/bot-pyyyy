@@ -39,6 +39,11 @@ PECAS = {'peitoral_ferro': {'escala': (.85, .68, .8), 'lugar': (0, .838, .045), 
 PECAS['peitoral_batedor'] = {'escala': (.74, .74, .68), 'lugar': (0, .9, .055), 'alisa': 1, 'pano': True, 'cobre': [[0, .2, .66, 1.12], [.19, .36, .945, 1.2]], 'aperta': [], 'brilho': 1.2}
 PECAS['calcas_batedor'] = {'escala': (.84, 1, .85), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.5, .165, .0], [-.3, .235, .0], [-.15, .335, .02], [.2, .52, .045], [.5, .725, .085]], 'tira': 'calca', 'cobre': [[0, .3, .19, .56]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'brilho': 1.3}
 PECAS['botas_batedor'] = {'escala': (.34, .305, .33), 'lugar': (0, .1125, 0), 'par': [.222, .02, 110], 'fina': True, 'alisa': 1, 'tira': 'bota', 'cobre': [], 'aperta': [], 'brilho': 1.3}  # fina = a parede de dentro sai no tamanho original: encolhida, ela mancha a pintura
+# luva sem ponta: os dedos do corpo aparecem (tira 'palma'). escala negativa em x e z = o GLB veio de costas. boca_larg, mao_larg, palma_larg, dedo_larg = [metade para os lados, metade para as costas] no GLB
+PECAS['luvas_batedor'] = {'escala': (-1, 1, -1), 'lugar': (0, 0, 0), 'alisa': 1, 'tira': 'palma', 'pele': {'ilha': 150, 'minimo': 3},  # pele: por baixo das abas há outra camada, que só se vê pelas frestas e manchava a pintura
+    'cobre': [], 'aperta': [], 'brilho': 1.4,
+    'luva': {'boca': (-.045, -.47, -.02), 'mao': (-.03, -.2, -.035), 'dedo1': [(.135, .22, .04), (.158, .47, .085), (.18, .72, .13)], 'dedo2': [(-.02, .25, .045), (-.014, .5, .085), (-.01, .76, .125)], 'dedo3': [(-.178, .22, .04), (-.196, .47, .08), (-.21, .72, .12)], 'dedo4': [(-.325, .15, .025), (-.358, .37, .07), (-.385, .58, .11)], 'polegar': [(.2, -.15, -.03), (.3, .03, .03), (.42, .28, .09)],
+             'boca_larg': (.26, .17), 'mao_larg': (.25, .14), 'palma': [(.135, .08, 0), (-.02, .1, 0), (-.2, .07, 0), (.1, -.08, -.02)], 'palma_larg': (.066, .13), 'dedo_larg': .075}}
 
 # colar: o GLB vem reto, de frente. meio = centro do laço; prende = altura onde o medalhão pendura no cordão; tamanho = escala do cordão e do medalhão no corpo
 PECAS['colar_ferro'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 2, 'osso': 'tronco', 'colar': {'meio': .2, 'prende': -.11, 'tamanho': .3}, 'cobre': [], 'aperta': [], 'tinta': {'azul': (.06, .2, .62), 'couro': (.24, .15, .115), 'aco': .55}}
@@ -113,15 +118,15 @@ def calcar(v, luva):
     """Leva cada junta da luva à mesma junta da mão do corpo e deforma o resto de forma suave, para ela dobrar onde a mão dobra. Em volta de cada junta vão também pontos de lado e de costas, que dão a grossura."""
     J = {k: np.array(p) for k, p in LADO.items()}; un = lambda a: a / np.linalg.norm(a); h = un(J['ponta'] - J['mao']); costas = un(np.cross([0, 0, 1], h)); lado = np.cross(h, costas); A, B = [], []
     def junta(a, da, b, db, larg, grossa):  # ponto e direção na luva e no corpo; [quanto na luva, quanto no corpo] para os lados e para as costas
-        a, da, z = np.array([*a, 0.]), un(np.array([*da, 0.])), np.array([0, 0, 1.]); n = un(costas - (costas @ db) * db)
+        a, da, z = np.array([*a, 0.])[:3], un(np.array([*da, 0.])[:3]), np.array([0, 0, 1.]); n = un(costas - (costas @ db) * db)
         for i, (p, q) in ((0, (0, 0)), (1, larg), (-1, larg)): A.append(a + np.cross(da, z) * i * p); B.append(b + np.cross(db, n) * i * q)
         for i in (1, -1): A.append(a + z * i * grossa[0]); B.append(b + n * i * grossa[1])
-    braco = un(J['mao'] - J['antebraco']); boca = J['mao'] - braco * .092
-    junta(luva['boca'], (0, 1), boca, braco, (.21, .078), (.18, .074)); junta(luva['mao'], (0, 1), J['mao'], un(braco + h), (.19, .063), (.13, .052))
-    for (x, y), lat, alt in (((.1, -.01), .058, .08), ((-.03, -.01), .008, .082), ((-.2, -.03), -.052, .076), ((.07, -.12), .04, .04)): junta((x, y), (0, 1), J['mao'] + lado * lat + h * alt, h, (.05, .02), (.105, .036))  # os nós e a palma ficam firmes: sem isso o polegar puxava a base do indicador
+    braco = un(J['mao'] - J['antebraco']); boca = J['mao'] - braco * .092; L = luva.get; palma, (pl, pg), dl = L('palma', [(.1, -.01), (-.03, -.01), (-.2, -.03), (.07, -.12)]), L('palma_larg', (.05, .105)), L('dedo_larg', .062)
+    junta(luva['boca'], (0, 1), boca, braco, (L('boca_larg', (.21,))[0], .078), (L('boca_larg', (0, .18))[1], .074)); junta(luva['mao'], (0, 1), J['mao'], un(braco + h), (L('mao_larg', (.19,))[0], .063), (L('mao_larg', (0, .13))[1], .052))
+    for q, lat, alt in zip(palma, (.058, .008, -.052, .04), (.08, .082, .076, .04)): junta(q, (0, 1), J['mao'] + lado * lat + h * alt, h, (pl, .02), (pg, .036))  # os nós e a palma ficam firmes: sem isso o polegar puxava a base do indicador
     for d in DEDOS:
         a, b = np.array(luva[d]), np.array([J[d], J[d + 'b'], J[d + 'c']]); b += ((b - J['mao']) @ lado)[:, None] * lado * (.36 if d != 'polegar' else 0)  # a luva é mais larga que a mão: assim ela encosta na guarda da espada
-        for k in range(3): i = min(k, 1); junta(a[k], a[i + 1] - a[i], b[k], un(b[i + 1] - b[i]), (.062, .021), (.065, .022))
+        for k in range(3): i = min(k, 1); junta(a[k], a[i + 1] - a[i], b[k], un(b[i + 1] - b[i]), (dl, .021), (dl + .003, .022))
     return RBFInterpolator(np.array(A), np.array(B), kernel='thin_plate_spline', degree=1)(v)
 
 def pendurar(v, c, roupas):
@@ -187,20 +192,20 @@ def pesos_pano(v, arestas):
     for s in 'ED': osso[osso == OSSOS.index('antebraco' + s)] = OSSOS.index('braco' + s)
     return osso, w
 
-def visto_de_fora(cheio):
-    """Cubinhos vazios de onde se sai em linha reta para fora em pelo menos uma das 26 direções."""
-    ceu = np.zeros_like(cheio)
+def visto_de_fora(cheio, minimo=1):
+    """Cubinhos vazios de onde se sai em linha reta para fora em pelo menos `minimo` das 26 direções."""
+    ceu = np.zeros(cheio.shape, np.int8)
     for d in np.ndindex(3, 3, 3):
         d = np.array(d) - 1
         if not d.any(): continue
         eixo = int(np.flatnonzero(d)[0]); C = np.moveaxis(cheio, eixo, 0)[::d[eixo]]; U = np.moveaxis(ceu, eixo, 0)[::d[eixo]]; passo = tuple(np.delete(d, eixo)); luz = np.ones(C.shape[1:], bool)
-        for z in range(len(C)): luz = np.roll(luz, passo, (0, 1)) & ~C[z]; U[z] |= luz
-    return ceu
+        for z in range(len(C)): luz = np.roll(luz, passo, (0, 1)) & ~C[z]; U[z] += luz
+    return ceu >= minimo
 
-def so_pele(v, f, passo=.005, ilha=0, chao=False):
+def so_pele(v, f, passo=.005, ilha=0, chao=False, minimo=1):
     """A IA entrega o corpo oco, com uma parede de fora e outra de dentro, que aparecia nas dobras. Divide o espaço em cubinhos e fica só com as faces que alguém de fora enxerga, olhando de 26 direções. Ilhas tiradas com menos de `ilha` faces voltam: eram erro da conta e viravam buraco. Com `chao`, a base conta como tapada: por um furo embaixo se enxergava o lado de dentro."""
     m = trimesh.Trimesh(v, f, process=False); p = np.concatenate([trimesh.sample.sample_surface(m, 3000000, seed=2)[0], v]); o = v.min(0) - 6 * passo; n = np.ceil((np.ptp(v, 0) + 12 * passo) / passo).astype(int)
-    cheio = np.zeros(n, bool); cheio[tuple(((p - o) / passo).astype(int).T)] = True; cheio[:, :8] |= chao; ceu = visto_de_fora(cheio); voto = np.zeros(len(f)); c, nn = m.triangles_center, m.face_normals
+    cheio = np.zeros(n, bool); cheio[tuple(((p - o) / passo).astype(int).T)] = True; cheio[:, :8] |= chao; ceu = visto_de_fora(cheio, minimo); voto = np.zeros(len(f)); c, nn = m.triangles_center, m.face_normals
     for d in (1, 1.5, 2, 2.5, 3):  # o primeiro cubinho vazio na direção da face diz de que lado ela está
         k = tuple(((c + nn * passo * d - o) / passo).astype(int).T); livre = (voto == 0) & ~cheio[k]; voto[livre] = np.where(ceu[k][livre], 1, -1)
     unicos, volta = np.unique(v.round(6), axis=0, return_inverse=True); adj = trimesh.Trimesh(unicos, volta.ravel()[f], process=False).face_adjacency; i0, i1 = np.concatenate([adj, adj[:, ::-1]]).T; w = voto.astype(float)
@@ -255,7 +260,7 @@ def main(entrada, nome, tri=14000, lado=1024):
     if peca and 'par' in peca:
         x, z, g = peca['par']; g = np.radians(g); v = np.stack([v[:, 0] * np.cos(g) + v[:, 2] * np.sin(g) + x, v[:, 1], v[:, 2] * np.cos(g) - v[:, 0] * np.sin(g) + z], 1)
     if peca and 'luva' in peca:
-        a, b, c, d = peca['apaga']; liso = (v[:, 0] > a) & (v[:, 0] < b) & (v[:, 1] > c) & (v[:, 1] < d) & (v[:, 2] < -.04); liso = np.tile(liso, 2); f = so_pele(v, f, ilha=1500); v = calcar(v, peca['luva'])  # a parede de dentro sai antes de encolher: depois ela fica fina demais para separar
+        a, b, c, d = peca.get('apaga', (0, 0, 0, 0)); liso = (v[:, 0] > a) & (v[:, 0] < b) & (v[:, 1] > c) & (v[:, 1] < d) & (v[:, 2] < -.04); liso = np.tile(liso, 2); f = so_pele(v, f, **peca.get('pele', {'ilha': 1500})); v = calcar(v, peca['luva'])  # a parede de dentro sai antes de encolher: depois ela fica fina demais para separar
     if peca and ('par' in peca or 'luva' in peca): f = np.concatenate([f, f[:, ::-1] + len(v)]); v = np.concatenate([v, v * [-1, 1, 1]]); uv = np.concatenate([uv, uv])
     if peca: v = alisar(v, f, peca['alisa'])
     if peca and 'niveis' in peca: a, b, z = np.array(peca['niveis']).T; v = np.stack([v[:, 0], np.interp(v[:, 1], a, b), v[:, 2] + np.interp(v[:, 1], a, z)], 1)
@@ -270,7 +275,7 @@ def main(entrada, nome, tri=14000, lado=1024):
     escuro = (cor.max(1) < .12) & ((pts[:, 1] > -.1) | (np.abs(pts[:, 0]) > .2))  # sombra preta que a IA pintou no cordão do colar
     cor = acertar_cores(pts, nor, cor, peca) if peca and 'tinta' in peca else np.clip(cor * peca['brilho'], 0, 1) if peca else limpar_pintura(pts, cor)
     if peca and 'colar' in peca: cor[escuro] = np.array(peca['tinta']['couro']) * .85
-    if peca and 'luva' in peca: cor[liso[f[fi]].all(1)] = peca['tinta']['couro']
+    if peca and 'apaga' in peca: cor[liso[f[fi]].all(1)] = peca['tinta']['couro']
     print('pintura lida', round(time.time() - t0, 1), 's', len(f), 'triângulos')
     s = trimesh.Trimesh(v, f, process=False); s.merge_vertices(merge_tex=True, merge_norm=True)
     if peca:  # pedacinhos soltos da IA
@@ -308,8 +313,16 @@ def marcar_roupa(nome):
     """Anota no corpo quais triângulos são da calça de pano (verde), das botas e das mãos, para sumirem quando a pessoa veste outras."""
     d = json.load(open(f'modelos/{nome}.json')); le = lambda k, t, n: np.frombuffer(base64.b64decode(d[k]), t).reshape(-1, n); T = le('uv', '<f4', 2)[le('idx', '<u2', 3)]; Y = le('pos', '<f4', 3)[le('idx', '<u2', 3)][:, :, 1].mean(1)
     img = np.asarray(Image.open(f'modelos/{nome}.webp').convert('RGB'), float) / 255; m = T.mean(1, keepdims=True); q = (np.concatenate([m, T * .7 + m * .3], 1) * (img.shape[1], img.shape[0])).astype(int); c = img[q[..., 1].clip(0, img.shape[0] - 1), q[..., 0].clip(0, img.shape[1] - 1)]
-    verde = ((c[..., 1] > c[..., 0] * 1.03) & (c.max(-1) - c.min(-1) > .22 * c.max(-1))).sum(1) >= 2; maos = [OSSOS.index(o) for o in OSSOS if o.startswith(('mao', 'dedo', 'polegar'))]; mao = (np.isin(le('osso', 'u1', 4), maos) * le('peso', '<f4', 4)).sum(1)[le('idx', '<u2', 3)]; A, B = np.array(LADO['antebraco']), np.array(LADO['mao']); longe = ((le('pos', '<f4', 3) * [1, 0, 0]).__abs__() + le('pos', '<f4', 3) * [0, 1, 1] - B) @ (B - A) / np.linalg.norm(B - A); mao = (mao.max(1) > .02) & (longe[le('idx', '<u2', 3)].min(1) > -.075); pele = ((c[..., 0] > c[..., 2] * 1.35) & (c.max(-1) > .7)).sum(1) >= 2; partes = {'calca': verde & (Y > .1) & (Y < .75), 'bota': ~verde & ~(pele & (Y > .15)) & (Y < .23), 'mao': mao}
+    verde = ((c[..., 1] > c[..., 0] * 1.03) & (c.max(-1) - c.min(-1) > .22 * c.max(-1))).sum(1) >= 2; maos = [OSSOS.index(o) for o in OSSOS if o.startswith(('mao', 'dedo', 'polegar'))]; mao = (np.isin(le('osso', 'u1', 4), maos) * le('peso', '<f4', 4)).sum(1)[le('idx', '<u2', 3)]; A, B = np.array(LADO['antebraco']), np.array(LADO['mao']); longe = ((le('pos', '<f4', 3) * [1, 0, 0]).__abs__() + le('pos', '<f4', 3) * [0, 1, 1] - B) @ (B - A) / np.linalg.norm(B - A); mao = (mao.max(1) > .02) & (longe[le('idx', '<u2', 3)].min(1) > -.075); pele = ((c[..., 0] > c[..., 2] * 1.35) & (c.max(-1) > .7)).sum(1) >= 2; partes = {'calca': verde & (Y > .1) & (Y < .75), 'bota': ~verde & ~(pele & (Y > .15)) & (Y < .23), 'mao': mao, 'palma': (mao | ((longe > -.088) & (np.abs(le('pos', '<f4', 3)[:, 0]) > .33) & (le('pos', '<f4', 3)[:, 1] > .5))[le('idx', '<u2', 3)].all(1)) & ~dedos_de_fora(le('pos', '<f4', 3))[le('idx', '<u2', 3)].any(1)}
     d.pop('calca', None); d['roupa'] = {k: base64.b64encode(np.flatnonzero(p).astype('<u2').tobytes()).decode() for k, p in partes.items()}; json.dump(d, open(f'modelos/{nome}.json', 'w')); print('roupa do corpo:', {k: int(p.sum()) for k, p in partes.items()})
+
+def dedos_de_fora(p):
+    """Pontos do corpo que a luva sem ponta deixa à mostra: do meio da primeira falange em diante (no polegar, da segunda)."""
+    e = np.abs(p * [1, 0, 0]) + p * [0, 1, 1]; J = lambda n: np.array(LADO[n]); perto, fora = np.full(len(p), 9.), np.zeros(len(p), bool)
+    for d in DEDOS:
+        for a, b, corte in ((J(d), J(d + 'b'), 2 if d == 'polegar' else .55), (J(d + 'b'), J(d + 'c'), .2 if d == 'polegar' else -1)):
+            t = ((e - a) @ (b - a)) / ((b - a) @ (b - a)); longe = np.linalg.norm(e - a - t.clip(0, 1)[:, None] * (b - a), axis=1); k = longe < perto; perto[k] = longe[k]; fora[k] = t[k] > corte
+    return fora
 
 def tapar_furos(s, caixa):
     """Fecha com um leque de triângulos cada furo pequeno cuja beirada está toda dentro da caixa."""
