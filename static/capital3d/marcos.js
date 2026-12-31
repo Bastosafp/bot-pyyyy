@@ -92,7 +92,7 @@
   }
 
   // [x, z, raio, nome no alto, quanto a câmera sobe para não ficar atrás de uma casa]
-  const LUGARES = [[0, 0, 6.5, 'Praça do Cristal de Mana'], [0, -38, 9, 'Castelo de Eldora'], [-42, -32, 9, 'Guilda dos Aventureiros', .3], [53, -30, 7, 'Igreja'], [-46, 26, 9, 'Coliseu'], [43, 36, 8, 'Sede do Clã', .1], [-43, -2, 5.5, 'Loja de Skins', .2], [13, -2, 5.5, 'Mercado do Aventureiro', .2], [-14.5, -1.5, 5, 'Taverna de Eldora', .32],
+  const LUGARES = [[0, 0, 6.5, 'Praça do Cristal de Mana'], [0, -38, 9, 'Castelo de Eldora'], [-42, -32, 9, 'Guilda dos Aventureiros', .3], [53, -30, 7, 'Catedral de Eldora'], [-46, 26, 9, 'Coliseu'], [43, 36, 8, 'Sede do Clã', .1], [-43, -2, 5.5, 'Loja de Skins', .2], [13, -2, 5.5, 'Mercado do Aventureiro', .2], [-14.5, -1.5, 5, 'Taverna de Eldora', .32],
     [-12.5, 31, 6, 'Forja'], [12.5, 31, 6, 'Refino'], [-28, 26, 5.5, 'Tenda do Merlin'], [6.2, -6, 3.2, 'Portal das Regiões'], [0, 43, 5, 'Portão da Capital'], [0, 57, 7, 'Ponte para a Pradaria Inicial']];
   function construir() { guilda(); igreja(); coliseu(-46, 24.6, 6.9); sede(); skins(); portal(6.2, -8); window.Rio.ponte(); for (const [x, z] of [[-48.5, -25], [50.5, -25], [-38, 30.2], [33.5, 36.5], [-2.8, 48], [2.8, 48]]) poste(x, z); banco(-36, 29.8, .4); }
   window.Marcos = { construir, portal, LUGARES };

@@ -267,14 +267,14 @@
   }
   function ir(para) {
     if (viajando || para === lugar) return; viajando = true; el('veu').classList.add('fechado');
-    setTimeout(() => {
+    setTimeout(() => { trocar(para); setTimeout(() => { el('veu').classList.remove('fechado'); viajando = false; }, 120); }, 260);
+  }
+  function trocar(para) {
       camera[lugar] = { i: inclina, z: zoom }; const de = sala; if (de) de.grupo.visible = false; lugar = para; sala = null;
       if (para !== 'cidade') { if (!SALAS[para].grupo) montarSala(para); sala = SALAS[para]; sala.grupo.visible = true; } const d = !!sala, c = camera[para] || { i: .6, z: 1 }; cidade.visible = !d;
       caminho = null; heroi.x = d ? 0 : de.porta.x; heroi.z = d ? 4.2 : de.porta.z + .9; heroi.olha = d ? Math.PI : 0; giro = giroAlvo = 0; inclina = c.i; zoom = c.z; focar(1);
       acertarLuzes(); mudando = 0; misturarLuz(1); ancora.set(1e9, 0);
       if (leve && fraca) escala = d ? 1 : .7; medir(); inicio = performance.now(); baixos = 0;
-      setTimeout(() => { el('veu').classList.remove('fechado'); viajando = false; }, 120);
-    }, 260);
   }
   // plaquinha com o nome em cima da porta, como no mapa atual
   function plaquinha(d) {
@@ -520,7 +520,7 @@
   // ---------- laço ----------
   let aqui = null, altura = 0, inicio = 0, proximo = null, acao = null, quadros = 0, marca = 0, baixos = 0, fps = 0; const alvoDaLuta = new T.Vector3(), alvo = new T.Vector3(W.inicio[0], 1.4, W.inicio[1]), ancora = new T.Vector2(1e9, 0), v3 = new T.Vector3();
   // na rua a câmera segue o herói; na taverna ela fica mais presa à sala, que não tem a parede da frente
-  function focar(k) { const d = !!sala; alvo.lerp(v3.set(heroi.x * (d ? .65 : 1), d ? 1.2 : 1.5 + window.Rio.altura(heroi.x, heroi.z) + Math.min(1, estatua.t) * 1.7 + (aqui && aqui[5] || 0), d ? heroi.z * .5 - .3 : heroi.z), k); }
+  function focar(k) { const d = !!sala; alvo.lerp(v3.set(heroi.x * (d ? .65 : 1), d ? 1.2 : 1.5 + window.Rio.altura(heroi.x, heroi.z) + Math.min(1, estatua.t) * 1.7 + (aqui && aqui[5] || 0), d ? heroi.z * (renasce?.ativo() ? .95 : .5) - .3 : heroi.z), k); }
   function moverMorador(a, dt) {
     if (!a.rota || a.lugar !== lugar) return; if (falando === a || Math.hypot(heroi.x - a.x, heroi.z - a.z) < 1.9) { a.anda = false; a.olha = Math.atan2(heroi.x - a.x, heroi.z - a.z); return; }
     if ((a.pausa = (a.pausa || 0) - dt) > 0) { a.anda = false; a.olha = 0; return; }
@@ -530,7 +530,7 @@
   // entrada: x e y de -1 a 1, na direção da tela. ritmo(x, z, dx, dz) devolve quanto do passo o servidor aceita (0 a 1).
   function quadro(ms, dt, entrada, ritmo) {
     const dtPasso = Math.min(.1, dt); dt = Math.min(.05, dt); U.tempo.value += dt; const t = U.tempo.value, la = !!sala; let vx = 0, vz = 0;
-    const f = Math.hypot(entrada.x, entrada.y), preso = entrada.preso || viajando || !!falando || estatua.alvo > 0;
+    const f = Math.hypot(entrada.x, entrada.y), preso = entrada.preso || viajando || !!falando || estatua.alvo > 0 || !!renasce?.ativo();
     if (la) { giroAlvo = Math.min(.55, Math.max(-.55, giroAlvo)); inclina = Math.min(.95, Math.max(.42, inclina)); }
     if (preso) caminho = null;
     else if (f > .04) { caminho = null; const k = Math.min(1, f) / f, c = Math.cos(giro), s = Math.sin(giro); vx = (entrada.x * c + entrada.y * s) * k; vz = (entrada.y * c - entrada.x * s) * k; }
@@ -552,7 +552,7 @@
     if (la) perto = sala.luzes; else perto = C.LAMPADAS.map(l => [l, (l.x - heroi.x) ** 2 + (l.z - heroi.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(a => a[0]);
     pontos.slice(0, 3).forEach((p, i) => { const l = perto[i]; if (!l) { p.intensity = 0; return; } p.position.copy(l); p.color.setHex(l.cor || 0xffa050).convertSRGBToLinear(); p.distance = la ? 14 : 11; p.intensity = (la ? (i ? .75 : 1.7) : luz.noite * 1.7 * Math.max(0, 1 - Math.hypot(l.x - heroi.x, l.z - heroi.z) / 13)) * (calmo ? 1 : .94 + .06 * Math.sin(t * 9 + i * 2)); });
     if (mudando > 0) { mudando -= dt * .55; misturarLuz(Math.min(1, dt * 3.4)); if (mudando <= 0) misturarLuz(1); }
-    morrendo.forEach(f => f()); atores.forEach(a => desenharAtor(a, dt, giro)); if (luta.ativa()) { luta.mobEmCena(dt); if (heroi.corpo) luta.heroiEmCena(heroi.corpo, dt); } else if (heroi.corpo) { heroi.corpo.m.rotation.x = 0; Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar }); desenhar3d(heroi.corpo, dt); }
+    renasce?.quadro(dt); morrendo.forEach(f => f()); atores.forEach(a => desenharAtor(a, dt, giro)); if (luta.ativa()) { luta.mobEmCena(dt); if (heroi.corpo) luta.heroiEmCena(heroi.corpo, dt); } else if (heroi.corpo) { heroi.corpo.m.rotation.x = 0; Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar: heroi.sumido ? null : lugar }); desenhar3d(heroi.corpo, dt); }
     for (const c of cristais) { c.o.rotation.y = t * c.v; const a = (c.a || 0) + t * .5; c.o.position.set(Math.cos(a) * c.r, c.y + Math.sin(t * 1.3 + (c.a || 0)) * .13, Math.sin(a) * c.r); }
     if (espiral) espiral.rotation.z = -t * .9; moverEstatua(dt, giro); if (!la) { window.Rio.mover(dt, t, heroi); window.Marcos.mover?.(dt, t); }
     for (const p of portas) { const d = Math.hypot(heroi.x - p.c.x, heroi.z - p.c.z) < 2.9 ? -1.75 : 0; p.a += (d - p.a) * Math.min(1, dt * 5); p.m.rotation.y = p.a; }
@@ -578,6 +578,9 @@
     else if (la ? Math.hypot(heroi.x, heroi.z - 5) < 1.7 : porta) acao = la ? { tipo: 'sair', texto: 'Sair para a rua' } : { tipo: 'entrar', sala: porta, texto: 'Entrar: ' + SALAS[porta].placa };
     quadros++; if (ms - marca > 1000) { fps = Math.round(quadros * 1000 / (ms - marca)); marca = ms; quadros = 0; if (ms - inicio > 2500) { baixos = fps < 25 ? baixos + 1 : 0; if (baixos > 1 && !leve && !escolheu) { qualidade(true); baixos = -2; } else if (baixos > 1 && leve && escala > .6) { escala -= .2; baixos = -1; medir(); } } }
   }
+  // quem morreu volta no altar da catedral (catedral.js); só a Capital tem uma
+  const renasce = window.Catedral?.renascimento({ cena, heroi, tBrilho, calmo });
+  const renascer = renasce && { preparar() { if (lugar !== 'igreja') trocar('igreja'); renasce.preparar(); focar(1); }, comecar: fim => renasce.comecar(fim), ativo: renasce.ativo };
   function pintar() {
     if (luta.ativa() !== lutando) { lutando = !lutando; medir(); }
     const r = luta.recorte(); render.setScissorTest(!!r); if (r) render.setScissor(r.x, innerHeight - r.y - r.h, r.w, r.h); // o que fica atrás dos botões não é pintado
@@ -596,7 +599,7 @@
   if (calmo) U.vento.value = 0;
   const escolhida = new URLSearchParams(location.search).get('qualidade'); escolheu = !!escolhida;
   const M = window.Motor = {
-    passo: () => {}, luta, heroi, atores, estatua, livre, irAte, rota, velocidade: W.passo, maisPerto, figura, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS,
+    passo: () => {}, luta, heroi, atores, estatua, livre, irAte, rota, velocidade: W.passo, maisPerto, figura, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS, renascer,
     lugar: () => lugar, acao: () => acao, giro: () => giro, fps: () => fps, leve: () => leve, indo: () => !!caminho, parar: () => { caminho = null; }, viajando: () => viajando,
     falar: id => { falando = id ? atores.find(a => a.id === id && a.lugar === lugar) || null : null; }, golpear: s => { if (falando) falando.golpe = s; },
     por: (x, z) => { const p = maisPerto(x, z); heroi.x = p[0]; heroi.z = p[1]; caminho = null; focar(1); ancora.set(1e9, 0); },

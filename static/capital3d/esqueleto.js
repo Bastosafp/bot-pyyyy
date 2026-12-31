@@ -69,8 +69,9 @@
   }
 
   // o corpo por baixo de uma peça: a mesma malha, sem os triângulos que a peça cobre, para a roupa não atravessar o metal
+  // osso 4 = rabo: cabelo comprido caído nas costas fica por fora do peitoral; só o elmo o esconde
   function semCoberto(geo, { cobre, aperta, some }) {
-    const p = geo.attributes.position, i = geo.index.array, fica = [], MEIO_Z = .07, acha = (areas, k) => areas.find(([a, b, c, d]) => { const x = Math.abs(p.getX(k)), y = p.getY(k); return x >= a && x <= b && y >= c && y <= d; }), dentro = Uint8Array.from({ length: p.count }, (_, k) => acha(cobre, k) ? 1 : 0), novo = p.clone();
+    const p = geo.attributes.position, i = geo.index.array, fica = [], MEIO_Z = .07, o = geo.attributes.skinIndex, solto = k => o.getX(k) === 4, acha = (areas, k) => areas.find(([a, b, c, d]) => { if (c < 1.2 && solto(k)) return false; const x = Math.abs(p.getX(k)), y = p.getY(k); return x >= a && x <= b && y >= c && y <= d; }), dentro = Uint8Array.from({ length: p.count }, (_, k) => acha(cobre, k) ? 1 : 0), novo = p.clone();
     for (let k = 0; k < p.count; k++) { const a = acha(aperta, k); if (!a) continue; const x = p.getX(k), z = p.getZ(k) - MEIO_Z, f = Math.max(0, 1 - a[4] / (Math.hypot(x, z) || 1)); novo.setXYZ(k, x * f, p.getY(k) - a[5], z * f + MEIO_Z); }
     const fora = new Set(some); for (let k = 0; k < i.length; k += 3) if (!fora.has(k / 3) && !(dentro[i[k]] && dentro[i[k + 1]] && dentro[i[k + 2]])) fica.push(i[k], i[k + 1], i[k + 2]);
     const g = new T.BufferGeometry(); for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]); g.setAttribute('position', novo); g.setIndex(new T.BufferAttribute(new Uint16Array(fica), 1)); return g;

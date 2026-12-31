@@ -114,7 +114,7 @@
     caixa('pedra', 0, -.32, 0, X * 2 + .7, .6, Z * 2 + .7, 0x3f342c);
     dentro(TR(0, 0, -Z), () => { parede(X * 2, e); (e.fundo || []).forEach(janela); }); dentro(TR(-X, 0, 0, Math.PI / 2), () => parede(Z * 2, e)); dentro(TR(X, 0, 0, -Math.PI / 2), () => { parede(Z * 2, e); if (e.lados !== false) { janela(-1.375); janela(1.375); } });
     for (const s of [1, -1]) { caixa('pedra', s * (X / 2 + .55), .16, Z + .12, X - 1.1, .5, .35, 0x8f8372); caixa('madeira', s * (X / 2 + .55), .44, Z + .12, X - 1.1, .08, .45, e.viga); caixa('madeira', s * 1.1, .55, Z + .12, .25, 1.1, .4, e.viga); }
-    caixa('madeira', 0, H + .1, -2.4, X * 2, .32, .3, e.viga); mobiliar();
+    if (e.trave !== false) caixa('madeira', 0, H + .1, -2.4, X * 2, .32, .3, e.viga); mobiliar();
     solidos.push(...C.SOLIDOS.splice(antes[0])); redondos.push(...C.REDONDOS.splice(antes[1]));
     return { solidos, redondos, velas, fogo, luzes, limites: [-X + .4, -Z + .4, X - .4, Z - .3] };
   }

@@ -5757,6 +5757,11 @@ class MapaScene extends Phaser.Scene {
 
     tocarAnimacaoRenascimento() {
         if (!this.player) return;
+        // Na Capital 3D a pessoa renasce no altar da catedral (static/capital3d/catedral.js).
+        if (window.Capital3D?.usando()) {
+            this.time.delayedCall(500, () => { window.carregarMeuPerfil?.(); window.atualizarHudCircular?.(); });
+            return;
+        }
 
         if (typeof window.AudioManager !== 'undefined') {
             window.AudioManager.tocarSFX('som_spawn');
@@ -5921,6 +5926,14 @@ class MapaScene extends Phaser.Scene {
                     localStorage.setItem("eldora_lastX", resgateX);
                     localStorage.setItem("eldora_lastY", resgateY);
                     localStorage.setItem("eldora_lastRegiao", "capital_eldora");
+
+                    // Sem isto a tela ficava cinza até a Capital abrir de novo.
+                    const telaLoad = document.getElementById('tela-carregamento');
+                    if (telaLoad) {
+                        telaLoad.style.display = 'flex';
+                        telaLoad.style.opacity = '1';
+                        window.atualizarCarregamento?.(50, 'Sua alma volta para a catedral...');
+                    }
 
                     // Reinicia a cena garantindo o reset de todas as variáveis de trava
                     this.scene.restart({

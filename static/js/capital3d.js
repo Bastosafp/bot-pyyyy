@@ -84,11 +84,11 @@
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const CORPOS = { aventureiro: 'aventureiro', aventureiro_m: 'aventureiro', aventureiro_base: 'aventureiro', necromante_m: 'necromante', aventureiro_f: 'aventureira' }; // aparência do jogo -> corpo 3D
+    const CORPOS = { aventureiro: 'aventureiro', aventureiro_m: 'aventureiro', aventureiro_base: 'aventureiro', necromante_m: 'necromante', necromante_f: 'necromante_f', aventureiro_f: 'aventureira' }; // aparência do jogo -> corpo 3D
     const ARMAS = { cajado_vigilia_necromante: 'cajado_necromante' }; // arma equipada (base_id) -> modelo 3D
     const armaDe = vestido => ARMAS[(vestido || []).find(id => ARMAS[id])];
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 22, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 23, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -181,6 +181,7 @@
         ouvir(c, cena.events, 'render', () => devolver(c));
         ligarDedos(c); criarBotoes(c);
         c.quadro.style.visibility = 'visible';
+        if (cena.isRespawn && !cena.jaRenasceu && M.renascer) { cena.jaRenasceu = true; c.renasce = 'espera'; M.renascer.preparar(); c.ultimo = [cena.player.x, cena.player.y]; }
         cena.tentarFinalizarCarregamentoMapa?.();
     }
 
@@ -189,6 +190,9 @@
         const hud = el('hud-moderno'), luta = el('tela-combate-global');
         return !hud || hud.offsetParent === null || document.body.classList.contains('combate-aberto') || !!(luta && luta.style.display && luta.style.display !== 'none');
     }
+    const morto = cena => !!cena.isDead && !cena.player.visible;
+    const telaAberta = () => { const t = el('tela-carregamento'); return !t || t.style.display === 'none' || t.style.opacity === '0'; };
+    function renasceu() { estilo(); const d = document.createElement('div'); d.id = 'c3d-renasceu'; d.setAttribute('role', 'status'); d.textContent = 'Você renasceu'; el('game-container').append(d); setTimeout(() => d.remove(), 4200); }
     function bloqueado(cena) {
         const taverna = el('hub-social'), fala = el('rpg-dialogo-container');
         return !!(cena.isDead || cena.travadoNoPortal || cena.confirmacaoTransicaoAberta || cena.player?.isGathering || window.BruxaPocoes?.aberta || window.__mercadoAberto || window.__guildaAberta ||
@@ -214,6 +218,8 @@
             const d = para3d(p.x, p.y); c.depois = null;
             if (M.lugar() !== 'cidade') { M.ir('cidade'); setTimeout(() => { if (C === c) M.por(...d); }, 420); } else M.por(...d);
         }
+        M.heroi.sumido = morto(cena) || (!!M.renascer?.ativo() && M.heroi.sumido); // virou lápide: o corpo 3D some junto com o boneco
+        if (c.renasce === 'espera' && telaAberta()) { c.renasce = 'agora'; window.AudioManager?.tocarSFX('som_spawn'); M.renascer.comecar(() => { c.renasce = null; }); renasceu(); }
         const oculto = coberto(), preso = bloqueado(cena) || c.falando, v = p.body ? p.body.velocity : { x: 0, y: 0 };
         let x = 0, y = 0;
         if (preso) c.depois = null;
@@ -511,6 +517,8 @@
     const CSS = `#c3d-acao,#c3d-fala button,#c3d-aviso button{font:700 16px/1.2 Cinzel,Georgia,serif;border:0;border-radius:8px;min-height:48px;padding:10px 18px;cursor:pointer;color:#23150a;background:linear-gradient(#f3d38a,#d9a94a);box-shadow:0 2px 0 #7a5520,0 6px 18px rgba(0,0,0,.45);touch-action:manipulation}
 #c3d-acao{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translateX(-50%);z-index:40;max-width:calc(100vw - 32px)}
 @media (max-width:700px),(max-height:500px){#c3d-acao{left:auto;right:16px;transform:none;max-width:calc(100vw - 216px)}} /* o analógico fica à esquerda */
+#c3d-renasceu{position:absolute;left:0;right:0;top:60%;z-index:5;text-align:center;pointer-events:none;color:#ffe9b0;font:700 26px Cinzel,Georgia,serif;letter-spacing:2px;text-shadow:0 2px 8px #000,0 0 18px rgba(255,190,80,.7);opacity:0;animation:c3d-renasceu 4.2s ease both}
+@keyframes c3d-renasceu{20%,70%{opacity:1}100%{opacity:0}}
 #c3d-acao:focus-visible,#c3d-fala button:focus-visible,#c3d-aviso button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #c3d-fala{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);z-index:60;box-sizing:border-box;width:min(640px,calc(100vw - 24px));display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:end;padding:16px 18px;border-radius:12px;background:rgba(24,19,17,.96);color:#f7eedb;box-shadow:inset 0 0 0 2px #b98a3c,0 12px 34px rgba(0,0,0,.55)}
 #c3d-aviso{pointer-events:auto;z-index:4}#c3d-aviso button{margin-top:10px}.eldora-dica:not(:last-child){visibility:hidden} /* o aviso fica no lugar da dica */
