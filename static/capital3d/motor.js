@@ -180,7 +180,7 @@
   }
   function desenhar3d(a, dt) {
     a.m.visible = a.pe.visible = a.lugar === lugar; if (!a.m.visible) return;
-    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 14); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; a.boneco.mover(a.faz ? a.faz : a.golpe > 0 ? 'atacar' : a.anda ? 'correr' : 'parado', dt); if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); (a.pinturaArma || []).forEach(p => p.color.copy(a.material.color));
+    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 14); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; a.boneco.mover(a.faz ? a.faz : a.golpe > 0 ? 'atacar' : a.anda ? 'correr' : 'parado', dt); if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); (a.pinturaArma || []).forEach(p => p.color.copy(a.material.color)); for (const n in a.traje) a.traje[n]?.color.copy(a.material.color);
   }
   function desenharAtor(a, dt, giro) {
     if (a.boneco) return desenhar3d(a, dt);
@@ -465,25 +465,30 @@
     if (c.arma === nome) return; c.arma = nome; (c.pinturaArma || []).forEach(p => p.dispose()); c.pinturaArma = null; c.boneco.segurar(null); if (!nome) return;
     modelo3d(nome).then(async m => [m, m.aljava && await modelo3d(m.aljava)]).then(([m, bolsa]) => { if (c.arma !== nome) return; c.pinturaArma = [m, bolsa].filter(Boolean).map(pintura3d); c.boneco.segurar({ ...m, material: c.pinturaArma[0], aljava: bolsa && { ...bolsa, material: c.pinturaArma[1] } }); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
   }
-  function corpo3d(nome, arma) {
+  function trajar(c, nomes = []) { // as peças de roupa equipadas aparecem no corpo; null = ainda carregando
+    const t = c.traje = c.traje || {};
+    for (const n in t) if (!nomes.includes(n)) { c.boneco.vestir(n, null); t[n]?.dispose(); delete t[n]; }
+    for (const n of nomes) if (!(n in t)) { t[n] = null; modelo3d(n).then(m => { if (t[n] !== null) return; t[n] = pintura3d(m); c.boneco.vestir(n, { ...m, material: t[n], semContorno: c.longe && leve }); }).catch(e => { console.error(e); }); }
+  }
+  function corpo3d(nome, arma, roupas) {
     if (nome && !(nome in corpos)) { corpos[nome] = null; modelo3d(nome).then(m => { const c = corpos[nome] = ator3d(m, heroi.x, heroi.z, { olha: heroi.olha }); atores.splice(atores.indexOf(c), 1); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); }); }
     for (const n in corpos) if (n !== nome && corpos[n]) corpos[n].m.visible = corpos[n].pe.visible = false;
-    heroi.corpo = nome && corpos[nome] || null; if (heroi.corpo) armar(heroi.corpo, arma); return !!heroi.corpo;
+    heroi.corpo = nome && corpos[nome] || null; if (heroi.corpo) { armar(heroi.corpo, arma); trajar(heroi.corpo, roupas); } return !!heroi.corpo;
   }
 
   // corpo 3D de outro jogador: anda para onde o servidor manda. por() devolve false enquanto o modelo não chegou
   function vizinho(nome) {
     let c = null, saiu = false, antes = agora(), andou = 0;
-    modelo3d(nome + '_leve').then(m => { if (saiu) return; c = ator3d(m, 0, 0, { x: null }); atores.splice(atores.indexOf(c), 1); c.boneco.corpo.frustumCulled = true; if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
+    modelo3d(nome + '_leve').then(m => { if (saiu) return; c = ator3d(m, 0, 0, { x: null }); c.longe = true; atores.splice(atores.indexOf(c), 1); c.boneco.corpo.frustumCulled = true; if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
     return {
       nome,
-      por(x, z, arma, alfa) {
+      por(x, z, arma, alfa, roupas) {
         if (!c) return false; const t = agora(), dt = Math.min(.1, t - antes); antes = t;
         if (c.x !== null && Math.hypot(x - c.x, z - c.z) > .002) { andou = t; c.olha = Math.atan2(x - c.x, z - c.z); }
-        c.x = x; c.z = z; c.anda = t - andou < .15; c.lugar = viajando ? null : 'cidade'; c.material.transparent = alfa < 1; c.material.opacity = alfa; c.boneco.contorno.visible = !leve; armar(c, arma); desenhar3d(c, dt); return true;
+        c.x = x; c.z = z; c.anda = t - andou < .15; c.lugar = viajando ? null : 'cidade'; c.material.transparent = alfa < 1; c.material.opacity = alfa; c.boneco.contorno.visible = !leve; armar(c, arma); trajar(c, roupas); desenhar3d(c, dt); return true;
       },
       esconder() { if (c) c.m.visible = c.pe.visible = false; },
-      tirar() { saiu = true; if (!c) return; cena.remove(c.m, c.pe); c.arma = null; c.boneco.soltar(); c.material.dispose(); (c.pinturaArma || []).forEach(p => p.dispose()); c.pe.geometry.dispose(); c.pe.material.dispose(); }
+      tirar() { saiu = true; if (!c) return; cena.remove(c.m, c.pe); c.arma = null; trajar(c); c.boneco.soltar(); c.material.dispose(); (c.pinturaArma || []).forEach(p => p.dispose()); c.pe.geometry.dispose(); c.pe.material.dispose(); }
     };
   }
 

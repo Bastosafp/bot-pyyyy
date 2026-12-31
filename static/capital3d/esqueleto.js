@@ -87,7 +87,7 @@
   // flecha e corda: peças simples, divididas entre todos os arcos. A flecha aponta para +z e o encaixe da corda fica na origem
   const FRENTE = new T.Vector3(0, 0, 1), cor = c => new T.MeshToonMaterial({ color: new T.Color(c).convertSRGBToLinear(), gradientMap: tons, side: T.DoubleSide }), FIO = new T.CylinderGeometry(.007, .007, 1, 5).rotateX(PI / 2).translate(0, 0, .5), COR_FIO = cor(0xe9e2d0);
   const FLECHA = [[new T.CylinderGeometry(.013, .013, .72, 6).rotateX(PI / 2).translate(0, 0, .36), cor(0x9a6236)], [new T.ConeGeometry(.036, .11, 6).rotateX(PI / 2).translate(0, 0, .76), cor(0xd5dbe2)], [new T.PlaneGeometry(.1, .15).rotateX(PI / 2).translate(0, 0, .1), cor(0x4d9a3c)], [new T.PlaneGeometry(.1, .15).rotateX(PI / 2).rotateZ(PI / 2).translate(0, 0, .1), cor(0xf3efe2)]];
-  const LUGAR_BOLSA = [-.06, .86, -.24];
+  const LUGAR_BOLSA = [-.06, .86, -.22];
   const novaFlecha = () => { const g = new T.Group(); for (const [geo, m] of FLECHA) g.add(new T.Mesh(geo, m)); return g; };
 
   // cada uso do mesmo modelo ganha seu próprio esqueleto; malha e pintura são divididas entre todos
@@ -115,7 +115,7 @@
     const pecas = {}; let coberto = null;
     function vestir(lugar, m) {
       if (pecas[lugar]) { grupo.remove(...pecas[lugar].malhas); delete pecas[lugar]; }
-      if (m) pecas[lugar] = { modelo: m, malhas: [m.material, CONTORNO_PECA].map(mat => { const o = new T.SkinnedMesh(m.geo, mat); o.bind(esq, new T.Matrix4()); o.frustumCulled = false; grupo.add(o); return o; }) };
+      if (m) pecas[lugar] = { modelo: m, malhas: (m.semContorno ? [m.material] : [m.material, CONTORNO_PECA]).map(mat => { const o = new T.SkinnedMesh(m.geo, mat); o.bind(esq, new T.Matrix4()); o.frustumCulled = false; grupo.add(o); return o; }) };
       for (const p of Object.values(pecas)) if (p.modelo.geoPeito) for (const o of p.malhas) o.geometry = pecas.peito ? p.modelo.geoPeito : p.modelo.geo;
       for (const p of Object.values(pecas)) for (const o of p.malhas) o.visible = !pecas[p.modelo.sob]; // o anel some debaixo da luva e o brinco debaixo do elmo
       if (coberto) coberto.dispose(); const l = Object.values(pecas).map(p => p.modelo); coberto = l.length ? semCoberto(modelo.geo, { cobre: l.flatMap(p => p.cobre), aperta: l.flatMap(p => p.aperta), some: l.flatMap(p => p.tira ? [...modelo.roupa[p.tira]] : []) }) : null; corpo.geometry = contorno.geometry = coberto || modelo.geo;

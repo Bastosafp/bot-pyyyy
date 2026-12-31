@@ -35,6 +35,9 @@ PECAS = {'peitoral_ferro': {'escala': (.85, .68, .8), 'lugar': (0, .838, .045), 
          'luvas_ferro': {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 6, 'luva': {'boca': (-.045, -.5), 'mao': (-.04, -.22), 'dedo1': [(.115, .1), (.119, .243), (.132, .42)], 'dedo2': [(-.03, .1), (-.03, .254), (-.03, .475)], 'dedo3': [(-.155, .1), (-.168, .23), (-.183, .42)], 'dedo4': [(-.252, .03), (-.275, .15), (-.298, .285)], 'polegar': [(.17, -.17), (.24, -.06), (.31, .075)]},
                          'apaga': (-.25, .16, -.09, .09), 'marrom': 1.9, 'vota': 9, 'tira': 'mao', 'cobre': [], 'aperta': [], 'tinta': {'azul': (.11, .18, .35), 'couro': (.24, .15, .115), 'aco': .47}}}
 
+# pano = roupa mole: dobra com o corpo, mas a gola não segue a cabeça e a manga não dobra no cotovelo
+PECAS['peitoral_batedor'] = {'escala': (.74, .74, .68), 'lugar': (0, .9, .055), 'alisa': 1, 'pano': True, 'cobre': [[0, .2, .66, 1.12], [.19, .36, .945, 1.2]], 'aperta': [], 'brilho': 1.2}
+
 # colar: o GLB vem reto, de frente. meio = centro do laço; prende = altura onde o medalhão pendura no cordão; tamanho = escala do cordão e do medalhão no corpo
 PECAS['colar_ferro'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 2, 'osso': 'tronco', 'colar': {'meio': .2, 'prende': -.11, 'tamanho': .3}, 'cobre': [], 'aperta': [], 'tinta': {'azul': (.06, .2, .62), 'couro': (.24, .15, .115), 'aco': .55}}
 
@@ -177,6 +180,11 @@ def pesos_peca(v, fora):
         W[:, i('braco' + s)] = braco * (lado > 0); p = perna * passa(lado, .02, .08) * (1 - braco); W[:, i('perna' + s)] = p; W[:, i('quadril')] -= np.minimum(p, W[:, i('quadril')])
     ordem = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ordem, 1); return ordem, w / w.sum(1, keepdims=True)
 
+def pesos_pano(v, arestas):
+    osso, w = pesos(np.stack([v[:, 0] * .82, np.minimum(v[:, 1], 1.16), v[:, 2]], 1), arestas); osso = osso.copy()
+    for s in 'ED': osso[osso == OSSOS.index('antebraco' + s)] = OSSOS.index('braco' + s)
+    return osso, w
+
 def visto_de_fora(cheio):
     """Cubinhos vazios de onde se sai em linha reta para fora em pelo menos uma das 26 direções."""
     ceu = np.zeros_like(cheio)
@@ -278,7 +286,7 @@ def main(entrada, nome, tri=14000, lado=1024):
     if peca and 'osso' in peca: osso, w = np.zeros((len(sv), 4), int), np.tile([1., 0, 0, 0], (len(sv), 1)); osso[:, 0] = OSSOS.index(peca['osso'])
     elif peca and 'ombreira' in peca:  # cada pedaço inteiro é ombreira ou peito: ponto a ponto, a cava esticava junto com o braço
         n, g = connected_components(coo_matrix((np.ones(len(arestas)), arestas.T), (len(sv), len(sv))), False); voto = np.bincount(g, fora[cKDTree(v).query(sv)[1]], n) / np.bincount(g, minlength=n); print('pedaços', n, 'ombreira', np.bincount(g)[voto > .5], 'dúvida', voto[(voto > .1) & (voto < .9)].round(2)); osso, w = pesos_peca(sv, voto[g] > .5)
-    else: osso, w = pesos(sv, arestas)
+    else: osso, w = (pesos_pano if peca and 'pano' in peca else pesos)(sv, arestas)
     outra = {}
     if peca and 'colar' in peca:  # dois caimentos da mesma malha: sobre a camisa e sobre o peitoral
         (P, N), (P2, N2) = [(q[vm], normais(q, trimesh.Trimesh(q, s.faces, process=False).vertex_normals, arestas, peca)[vm]) for q in (pendurar(sv, peca['colar'], r) for r in (['aventureiro'], ['aventureiro', 'peitoral_ferro']))]; outra = {'pos_peito': P2, 'nor_peito': N2}
@@ -335,10 +343,11 @@ def arma(entrada, nome, tri=3000, lado=512):
     a = ARMAS[nome]; m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = np.asarray(m.vertices, float), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
     if 'corda' in a:
         v = (v - [0, v[:, 1].min(), 0]) * 2 / np.ptp(v[:, 1]); x, y0, y1 = a['corda']; meio = v[f].mean(1); f = f[~((np.abs(meio[:, 0] - x) < .035) & (meio[:, 1] > y0 + .07) & (meio[:, 1] < y1 - .07))]; f = so_pele(v, f); v = (v - [a['centro'], 0, 0]) * [-1, 1, -1]
+    if 'costas' in a: v = (v - [0, v[:, 1].min(), 0]) * 2 / np.ptp(v[:, 1]); f = so_pele(v, f)
     alt = (v[:, 1] - v[:, 1].min()) / np.ptp(v[:, 1]); c0, c1 = a['cabo']; k = 1 - (1 - a['fino']) * passa(alt, c0 - .02, c0 + .005) * (1 - passa(alt, c1 - .005, c1 + .02)); v = np.stack([v[:, 2] * k, v[:, 0] * k, (alt - (c0 + c1) / 2) * np.ptp(v[:, 1])], 1) * a['comprimento'] / np.ptp(v[:, 1])
     o = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]
     if 'costas' in a: v = np.stack([-v[:, 1], v[:, 2], -v[:, 0]], 1); o.vertices = v; pts, nor = [np.stack([-q[:, 1], q[:, 2], -q[:, 0]], 1) for q in (pts, nor)]
-    if 'corda' in a:  # a IA deixa camadas pretas por dentro do arco, que vazavam para a pintura
+    if 'corda' in a or 'costas' in a:  # a IA deixa camadas pretas por dentro da peça, que vazavam para a pintura
         preto = cor.max(1) < .16; o.update_faces(np.bincount(fi, preto, len(f)) < .5 * np.maximum(np.bincount(fi, minlength=len(f)), 1)); pts, nor, cor = pts[~preto], nor[~preto], cor[~preto]
     couro = ('couro' in a) & (cor[:, 0] > cor[:, 2] * 1.5) & (abs(pts[:, 2]) < (c1 - c0) * a['comprimento'] * .8); luz = cor[couro].max(1); cor = np.clip(cor * a['brilho'], 0, 1); cor[couro] = np.clip(np.outer(luz / np.median(luz), a['couro']), 0, 1) if 'couro' in a else 0  # a IA avermelha o couro
     o.merge_vertices(merge_tex=True, merge_norm=True); partes = trimesh.graph.connected_components(o.face_adjacency, nodes=np.arange(len(o.faces))); o.update_faces(np.concatenate([p for p in partes if len(p) > 200])); o.remove_unreferenced_vertices()

@@ -86,9 +86,11 @@
 
     const CORPOS = { aventureiro: 'aventureiro', aventureiro_m: 'aventureiro', aventureiro_base: 'aventureiro', necromante_m: 'necromante', necromante_f: 'necromante_f', cacador_m: 'cacador', cacador_f: 'cacador_f', aventureiro_f: 'aventureira' }; // aparência do jogo -> corpo 3D
     const ARMAS = { cajado_vigilia_necromante: 'cajado_necromante', arco_batedor_cacador: 'arco_batedor' }; // arma equipada (base_id) -> modelo 3D
+    const ROUPAS = { peitoral_batedor_cacador: 'peitoral_batedor' }; // roupa equipada (base_id) -> modelo 3D
+    const roupasDe = vestido => (vestido || []).map(id => ROUPAS[id]).filter(Boolean);
     const armaDe = vestido => ARMAS[(vestido || []).find(id => ARMAS[id])];
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 25, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 26, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -231,7 +233,8 @@
             if (c.alvo) { c.alvo = null; M.parar(); }
             x = v.x / VEL_2D; y = v.y / VEL_2D; if (Math.hypot(x, y) > .04) c.depois = null;
         }
-        M.corpo3d(CORPOS[cena.skinBaseAtual || cena.skinAtiva], armaDe(window.perfilDadosGlobais?.equipamentos?.map(e => e.base_id)));
+        const vestido = window.perfilDadosGlobais?.equipamentos?.map(e => e.base_id);
+        M.corpo3d(CORPOS[cena.skinBaseAtual || cena.skinAtiva], armaDe(vestido), roupasDe(vestido));
         moverNpcs(c);
         const andava = M.heroi.anda;
         M.quadro(tempo, dt / 1000, { x, y, preso: !!preso }, ritmo);
@@ -338,7 +341,7 @@
     function vizinhoEm3d(c, o, x, z) {
         const nome = corpoDoOutro(o); let v = c.vizinhos.get(o);
         if (v?.nome !== nome) { v?.tirar(); c.vizinhos.set(o, v = c.M.vizinho(nome)); }
-        return v.por(x, z, armaDe(o.equip), o.alpha);
+        return v.por(x, z, armaDe(o.equip), o.alpha, roupasDe(o.equip));
     }
     function desenharFiguras(c, tempo) {
         const { cena, M } = c, h = M.heroi, giro = M.giro(), vivos = new Set(), perto = escolherVizinhos(c, tempo), juntos = new Set();
