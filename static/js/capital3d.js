@@ -328,7 +328,7 @@
     }
     function lugarDe(c, o) { // ponto da rua onde a figura aparece; quem ficou dentro de uma casa 3D vai para o lado dela
         const k = (o.x >> 3) + ',' + (o.y >> 3); c.vagas = c.vagas || new Map(); let v = c.vagas.get(k);
-        const [x, z] = para3d(o.x, o.y);
+        const [x, z] = para3d(o.x, o.y); if (c.M.lugar() !== 'cidade') return [x, z]; // dentro de um prédio, livre() mede as paredes dele, não as da rua
         if (v === undefined) { v = c.M.livre(x, z, .15) ? null : c.M.maisPerto(x, z); if (c.vagas.size > 4000) c.vagas.clear(); c.vagas.set(k, v); }
         return v || [x, z];
     }
