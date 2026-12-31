@@ -7,10 +7,18 @@
 // 🏷️ ETIQUETA DE NÍVEL DOS MONSTROS NO MAPA
 // ==========================================
 function eldoraNivelHeroiMapa() {
-    const el = document.getElementById('hud-status-level');
-    const n = parseInt(String(el?.innerText || '').replace(/\D+/g, ''), 10);
+    // O número do painel do herói só é preenchido quando ele é aberto; o nível de verdade vem do perfil.
+    const n = parseInt(window.perfilDadosGlobais?.level, 10);
     return Number.isFinite(n) && n > 0 ? n : null;
 }
+
+// O perfil chegou ou a pessoa subiu de nível: acerta a cor dos monstros que já estão no mapa.
+window.eldoraRecolorirMobs = function() {
+    const grupo = window.jogoEldora?.scene?.getScene('MapaScene')?.motorCacada?.mobsNoMapa;
+    (grupo?.children ? grupo.getChildren() : []).forEach(mob => {
+        if (mob.active && mob.indicadorAlvo) mob.indicadorAlvo.setColor(eldoraEtiquetaMob(mob.mobData).cor);
+    });
+};
 
 function eldoraEtiquetaMob(mobData, ehBoss) {
     const nivel = parseInt(mobData?.level ?? mobData?.min_level, 10);

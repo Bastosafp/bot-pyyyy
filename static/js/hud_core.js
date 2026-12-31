@@ -1202,7 +1202,9 @@ window.atualizarHudCircular = async function() {
         window.__vestidoEldora = vestido;
         // Mantém o guia e os marcadores de missão dos NPCs (! e ?) em dia, sem consulta extra.
         if (p.marcadores_npc) {
+            const nivelAntes = window.perfilDadosGlobais?.level;
             window.perfilDadosGlobais = { ...(window.perfilDadosGlobais || {}), marcadores_npc: p.marcadores_npc, equipamentos: p.equipamentos, quests: p.quests || (window.perfilDadosGlobais || {}).quests, level: p.level ?? (window.perfilDadosGlobais || {}).level };
+            if (window.perfilDadosGlobais.level !== nivelAntes) window.eldoraRecolorirMobs?.();
         }
 
         // 1. 🔥 O TRADUTOR DO AVATAR NO HUD 🔥
