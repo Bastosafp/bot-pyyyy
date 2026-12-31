@@ -303,7 +303,7 @@ function mercadoClassesDoItem(item) {
 
 function mercadoNomeClasse(chave) {
     const nomes = {
-        cacador: 'Caçador', barbaro: 'Bárbaro', templario: 'Templário', ira_primordial: 'Ira Primordial',
+        cacador: 'Arqueiro', barbaro: 'Bárbaro', templario: 'Templário', ira_primordial: 'Ira Primordial',
         guardiao_do_templo: 'Guardião do Templo', punho_elemental: 'Punho Elemental', franco_atirador: 'Franco-atirador',
         mestre_da_selva: 'Mestre da Selva', ladrao_de_sombras: 'Ladrão de Sombras', mestre_das_laminas: 'Mestre das Lâminas',
         clerigo: 'Clérigo', curandeiro: 'Curandeiro', arqueiro: 'Arqueiro'

@@ -60,7 +60,7 @@ CLASSES_DATA = {
 
     # ========================= CAÇADOR =========================
     'cacador': {
-        'display_name': 'Caçador', 'emoji': '🏹',
+        'display_name': 'Arqueiro', 'emoji': '🏹',
         'description': 'À distância, alta iniciativa e sorte.',
         'stat_modifiers': {'hp': 3.0, 'max_mana': 1.2, 'attack': 1.2, 'defense': 0.9, 'initiative': 1.6, 'luck': 1.3},
         'file_id_name': 'classe_cacador_media',

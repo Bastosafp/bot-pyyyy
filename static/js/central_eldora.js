@@ -349,7 +349,7 @@
             id: "classes", icone: "🧙", titulo: "Classes e evolução",
             resumo: "Caminhos de combate, atributos e especializações.",
             secoes: [
-                ["Classes iniciais", "Guerreiro, Berserker, Caçador, Monge, Mago, Bardo, Assassino, Samurai e Curandeiro."],
+                ["Classes iniciais", "Guerreiro, Berserker, Arqueiro, Monge, Mago, Bardo, Assassino, Samurai e Curandeiro."],
                 ["Atributos de classe", "Cada classe altera HP, mana, ataque, defesa, iniciativa e sorte de maneira própria."],
                 ["Evoluções", "Ao cumprir os requisitos e provas da classe, o herói libera especializações de tiers superiores."],
                 ["Troca de classe", "A Loja de Eldora permite trocar a classe base com Gemas. Equipamentos são removidos e as habilidades da classe anterior ficam arquivadas."],

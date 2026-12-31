@@ -295,7 +295,7 @@ const CLASSES_INFO = {
     'barbaro': { nome: 'Bárbaro', emoji: '🗿', base: 'berserker' },
     'juggernaut': { nome: 'Juggernaut', emoji: '🐗', base: 'berserker' },
     'ira_primordial': { nome: 'Ira Primordial', emoji: '👹', base: 'berserker' },
-    'cacador': { nome: 'Caçador', emoji: '🏹', base: 'cacador' },
+    'cacador': { nome: 'Arqueiro', emoji: '🏹', base: 'cacador' },
     'patrulheiro': { nome: 'Patrulheiro', emoji: '🐾', base: 'cacador' },
     'franco_atirador': { nome: 'Franco-Atirador', emoji: '🎯', base: 'cacador' },
     'olho_de_aguia': { nome: 'Olho de Águia', emoji: '🦅', base: 'cacador' },

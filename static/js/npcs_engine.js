@@ -646,7 +646,7 @@ window.abrirModalClasses = function(necromanteRevelado = false) {
         { id: 'guerreiro', nome: 'Guerreiro', cor: '#ef4444', desc: 'Mestres do combate corpo-a-corpo. Possuem alta vitalidade e defesa impenetrável.' },
         { id: 'mago', nome: 'Mago', cor: '#3b82f6', desc: 'Canalizam os elementos para causar dano massivo em área, exigindo distância segura.' },
         { id: 'assassino', nome: 'Assassino', cor: '#8b5cf6', desc: 'Furtivos e letais. Especialistas em dano crítico rápido e evasão das sombras.' },
-        { id: 'cacador', nome: 'Caçador', cor: '#22c55e', desc: 'Atacam à distância com precisão letal. Sobreviventes natos das florestas.' },
+        { id: 'cacador', nome: 'Arqueiro', cor: '#22c55e', desc: 'Atacam à distância com precisão letal. Sobreviventes natos das florestas.' },
         { id: 'curandeiro', nome: 'Curandeiro', cor: '#facc15', desc: 'A luz do reino. Mantêm aliados vivos e curam ferimentos profundos no calor da batalha.' },
         { id: 'berserker', nome: 'Berserker', cor: '#dc2626', desc: 'Movidos pela fúria crua. Trocam sua defesa por um poder de ataque devastador.' },
         { id: 'samurai', nome: 'Samurai', cor: '#64748b', desc: 'Disciplinados e imponentes. Desferem cortes precisos com velocidade inigualável.' },

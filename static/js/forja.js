@@ -154,7 +154,7 @@ const NOMES_CLASSES_FORJA = {
     aventureiro: "Aventureiro",
     guerreiro: "Guerreiro",
     berserker: "Berserker",
-    cacador: "Caçador",
+    cacador: "Arqueiro",
     mago: "Mago",
     bardo: "Bardo",
     assassino: "Assassino",
