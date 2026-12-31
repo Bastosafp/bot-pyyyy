@@ -86,7 +86,7 @@
 
     const CORPOS = { aventureiro: 'aventureiro', aventureiro_m: 'aventureiro', aventureiro_base: 'aventureiro', necromante_m: 'necromante', necromante_f: 'necromante_f', cacador_m: 'cacador', cacador_f: 'cacador_f', aventureiro_f: 'aventureira' }; // aparência do jogo -> corpo 3D
     const ARMAS = { cajado_vigilia_necromante: 'cajado_necromante', arco_batedor_cacador: 'arco_batedor' }; // arma equipada (base_id) -> modelo 3D
-    const ROUPAS = { peitoral_batedor_cacador: 'peitoral_batedor' }; // roupa equipada (base_id) -> modelo 3D
+    const ROUPAS = { peitoral_batedor_cacador: 'peitoral_batedor', calcas_batedor_cacador: 'calcas_batedor' }; // roupa equipada (base_id) -> modelo 3D
     const roupasDe = vestido => (vestido || []).map(id => ROUPAS[id]).filter(Boolean);
     const armaDe = vestido => ARMAS[(vestido || []).find(id => ARMAS[id])];
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve

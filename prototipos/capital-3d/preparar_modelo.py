@@ -37,6 +37,7 @@ PECAS = {'peitoral_ferro': {'escala': (.85, .68, .8), 'lugar': (0, .838, .045), 
 
 # pano = roupa mole: dobra com o corpo, mas a gola não segue a cabeça e a manga não dobra no cotovelo
 PECAS['peitoral_batedor'] = {'escala': (.74, .74, .68), 'lugar': (0, .9, .055), 'alisa': 1, 'pano': True, 'cobre': [[0, .2, .66, 1.12], [.19, .36, .945, 1.2]], 'aperta': [], 'brilho': 1.2}
+PECAS['calcas_batedor'] = {'escala': (.84, 1, .85), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.5, .1, .01], [-.3, .2, .01], [-.15, .335, .02], [.2, .52, .045], [.5, .725, .085]], 'tira': 'calca', 'cobre': [[0, .3, .13, .56]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'brilho': 1.3}
 
 # colar: o GLB vem reto, de frente. meio = centro do laço; prende = altura onde o medalhão pendura no cordão; tamanho = escala do cordão e do medalhão no corpo
 PECAS['colar_ferro'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 2, 'osso': 'tronco', 'colar': {'meio': .2, 'prende': -.11, 'tamanho': .3}, 'cobre': [], 'aperta': [], 'tinta': {'azul': (.06, .2, .62), 'couro': (.24, .15, .115), 'aco': .55}}
