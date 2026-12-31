@@ -68,8 +68,9 @@
 
   const ler = (b64, Tipo) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Tipo(u.buffer); };
   async function carregar(nome) {
-    const [r, mapa] = await Promise.all([fetch('modelos/' + nome + '.json'), new Promise((ok, no) => new T.TextureLoader().load('modelos/' + nome + '.webp', ok, undefined, () => no(new Error('Não consegui abrir a pintura de ' + nome))))]);
-    if (!r.ok) throw new Error('Não consegui abrir o modelo ' + nome); const d = await r.json(), geo = new T.BufferGeometry(), por = (n, v, t) => geo.setAttribute(n, new T.BufferAttribute(v, t));
+    const r = await fetch('modelos/' + nome + '.json'); if (!r.ok) throw new Error('Não consegui abrir o modelo ' + nome); const d = await r.json();
+    const mapa = await new Promise((ok, no) => new T.TextureLoader().load('modelos/' + nome + '.webp' + (d.pintura ? '?v=' + d.pintura : ''), ok, undefined, () => no(new Error('Não consegui abrir a pintura de ' + nome)))); // ?v= muda junto com a pintura: sem ele, molde novo pegava pintura antiga guardada
+    const geo = new T.BufferGeometry(), por = (n, v, t) => geo.setAttribute(n, new T.BufferAttribute(v, t));
     por('position', ler(d.pos, Float32Array), 3); por('normal', ler(d.nor, Float32Array), 3); por('uv', ler(d.uv, Float32Array), 2); if (d.osso) { por('skinIndex', ler(d.osso, Uint8Array), 4); por('skinWeight', ler(d.peso, Float32Array), 4); } geo.setIndex(new T.BufferAttribute(ler(d.idx, Uint16Array), 1));
     let geoPeito = null; if (d.pos_peito) { geoPeito = geo.clone(); geoPeito.setAttribute('position', new T.BufferAttribute(ler(d.pos_peito, Float32Array), 3)); geoPeito.setAttribute('normal', new T.BufferAttribute(ler(d.nor_peito, Float32Array), 3)); } // caimento por cima do peitoral
     mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { ossos: d.ossos, juntas: d.juntas, soma: d.soma, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, emPe: d.emPe, arco: d.arco, aljava: d.aljava, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };

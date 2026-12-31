@@ -90,7 +90,7 @@
     const roupasDe = vestido => (vestido || []).map(id => ROUPAS[id]).filter(Boolean);
     const armaDe = vestido => ARMAS[(vestido || []).find(id => ARMAS[id])];
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 26, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 27, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
