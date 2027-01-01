@@ -47,7 +47,7 @@
 
     // golpe da pessoa: devolve a promessa do instante em que acerta
     async function golpear(jeito, cor, doOutro) {
-      const a = quem(!doOutro), m = quem(doOutro), corpo = doOutro ? L.corpo : a.corpo || heroi.corpo, dele = L; if (!jeito || jeito === 'arma') jeito = !corpo?.arma ? 'socar' : corpo.boneco.ossos.maoD.children.some(o => o.emPe) ? 'conjurar' : 'atacar'; const arco = corpo?.arma && corpo.boneco.ossos.maoE.children.some(o => o.corda); if (arco) jeito = 'atirar';
+      const a = quem(!doOutro), m = quem(doOutro), corpo = doOutro ? L.corpo : a.corpo || heroi.corpo, dele = L; if (!jeito || jeito === 'arma') jeito = !corpo?.arma ? 'socar' : corpo.boneco.ossos.maoD.children.some(o => o.emPe) || corpo.boneco.ossos.tronco.children.some(o => o.toca) ? 'conjurar' : 'atacar'; const arco = corpo?.arma && corpo.boneco.ossos.maoE.children.some(o => o.corda); if (arco) jeito = 'atirar';
       const magia = jeito === 'conjurar', dura = DURA[jeito], bate = { atacar: .42, socar: .37, conjurar: .5, atirar: window.Esqueleto.SOLTA }[jeito];
       agir(a, dura, k => { a.ida = arco ? 0 : magia ? .08 * vaiEVolta(k, .35, .5, .7, 1) : vaiEVolta(k, .02, bate - .06, bate + .25, .98); }, jeito);
       await espera(dura * bate); if (L !== dele) return;

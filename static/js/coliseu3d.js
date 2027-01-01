@@ -13,7 +13,7 @@
     function abrir(eu, ele) { // aparências: { corpo, arma, roupas }
         fechar(); const mapa = window.Capital3D; if (!mapa?.aparencia) return abrindo = Promise.resolve();
         for (const id of [EU, RIVAL]) ANTES[id] = ANTES[id] || el(id).style.cssText;
-        const q = quadro = document.createElement('iframe'); q.id = 'coliseu3d'; q.title = 'Arena do Coliseu'; q.tabIndex = -1; q.setAttribute('aria-hidden', 'true'); q.src = '/static/capital3d/coliseu.html?v=2&qualidade=' + (mapa.estado().leve ? 'leve' : 'alta');
+        const q = quadro = document.createElement('iframe'); q.id = 'coliseu3d'; q.title = 'Arena do Coliseu'; q.tabIndex = -1; q.setAttribute('aria-hidden', 'true'); q.src = '/static/capital3d/coliseu.html?v=3&qualidade=' + (mapa.estado().leve ? 'leve' : 'alta');
         el(tela).classList.add('duelo-3d'); el(tela).prepend(q);
         const pronta = new Promise((ok, erro) => { q.onload = () => { const j = q.contentWindow; if (!j?.Arena) return erro(new Error('a página não abriu')); j.document.getElementById('tela').addEventListener('webglcontextlost', () => { if (quadro === q) fechar(); }); j.Arena.abrir(eu, ele).then(() => ok(j.Arena), erro); }; setTimeout(() => erro(new Error('demorou demais')), ESPERA); });
         return abrindo = pronta.then(arena => { if (quadro !== q) return; A = arena; A.aoDesenhar = arrumar; medido = 0; }).catch(e => { console.warn('[Coliseu 3D] segue na tela antiga:', e); if (quadro === q) fechar(); });
