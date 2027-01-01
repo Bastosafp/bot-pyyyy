@@ -306,8 +306,10 @@ class MotorDeInvasao {
             const nome = String(f.nome || f.id || "Frente");
             // Com várias frentes, só o último nome (Sul, Leste...) para caber na linha.
             const nomeCurto = umaSo ? nome : nome.split(" ").slice(-1)[0];
+            const portao = Number(f.portao ?? 100), viva = f.status === "aberta" || f.status === "em_combate";
+            const vida = viva ? ` <em style="--c:${portao >= 70 ? "#4ade80" : portao > 30 ? "#facc15" : "#f87171"}" aria-label="Portão com ${portao}%">${portao}%</em>` : "";
             return `<div class="inv-frente" style="--c:${estado.cor}" title="${invasaoEscaparTexto(nome)}: ${estado.texto}">` +
-                `<b></b><span>${invasaoEscaparTexto(nomeCurto)}</span>${umaSo ? ` <em>· ${estado.texto}</em>` : ""}</div>`;
+                `<b></b><span>${invasaoEscaparTexto(nomeCurto)}</span>${umaSo ? ` <em>· ${estado.texto}</em>` : ""}${vida}</div>`;
         }).join("");
 
         painel.innerHTML = `

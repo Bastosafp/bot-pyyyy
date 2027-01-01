@@ -1,6 +1,7 @@
 # ==============================================================================
 # ARQUIVO: eventos_invasao.py - GERENCIADOR DE ONDAS E DROPS (VERSÃO CORRIGIDA)
 # ==============================================================================
+import math
 import random
 import threading
 import time
@@ -25,6 +26,9 @@ MAX_MEMBROS_POR_FRENTE = 5
 SEGUNDOS_LUTA_PARADA = 120
 SEGUNDOS_TODOS_FORA = 15
 INTERVALO_VIGIA_LUTAS = 10
+BATIDAS_POR_LACAIO_NOVO = 2  # com o grupo no chefe, 1 lacaio a cada 20 s
+RAIO_DEFENDER_PORTAO = 20 * 32
+LACAIOS_NO_PORTAO = 3  # os outros esperam a vez: sem isso, um portão sem ninguém cai em 2 minutos
 # Quem está perto do chefe quando a luta abre entra junto (até 5 no total).
 RAIO_ENTRAR_NA_LUTA = 160
 
@@ -113,6 +117,8 @@ class GerenciadorInvasao:
         self.recompensas_raid_entregues = set()
         self.bencaos = []
         self.votacao = None
+        self.portoes = {}
+        self.batidas_no_portao = 0
         self.ondas_jogadas = {}
         self.lacaios_na_onda = {}
         self.cooldowns_ataque = {}
@@ -298,7 +304,8 @@ class GerenciadorInvasao:
             frentes_payload.append({
                 "id": fid,
                 "nome": frente.get("nome", fid),
-                "status": status
+                "status": status,
+                "portao": self.portoes.get(fid, 100)
             })
 
         dados_status = {
@@ -415,6 +422,7 @@ class GerenciadorInvasao:
                 return
             try:
                 self.verificar_lutas_abandonadas()
+                self._atacar_portoes()
             except Exception:
                 import traceback
                 traceback.print_exc()
@@ -501,6 +509,7 @@ class GerenciadorInvasao:
             except Exception:
                 import traceback
                 traceback.print_exc()
+        self.portoes = {f["id"]: 100 for f in self.frentes_ativas}
         dados_onda = WAVE_DEFINITIONS.get(numero_onda)
 
         if not dados_onda:
@@ -677,6 +686,108 @@ class GerenciadorInvasao:
             "regiao": "capital_eldora"
         }
     
+    def _nascer_lacaio(self, frente_id, frente_nome, x, y, dados_onda, balance, boss_base_id=None):
+        pool = dados_onda.get("mob_pool", []) or []
+        if not pool:
+            return {}
+        self.contador_invocacoes = int(getattr(self, "contador_invocacoes", 0) or 0) + 1
+
+        minion_base = random.choice(pool)
+        novo_id = f"{minion_base}_{frente_id}_summon_{self.contador_invocacoes}"
+
+        db_minion = self._obter_dados_mob_db(minion_base)
+        nome_formatado = db_minion.get("name", minion_base).upper()
+
+        nivel_minion = random.randint(
+            int(db_minion.get("min_level", 1) or 1),
+            int(db_minion.get("max_level", 5) or 5)
+        )
+
+        hp_minion = int(db_minion.get("hp", 50) or 50)
+        atk_minion = int(db_minion.get("attack", 4) or 4)
+        def_minion = int(db_minion.get("defense", 3) or 3)
+
+        nx = int(x + random.randint(-125, 125))
+        ny = int(y + random.randint(-105, 105))
+
+        self._gerar_monstro(
+            id_monstro=novo_id,
+            nome=nome_formatado,
+            nivel=nivel_minion,
+            skin=minion_base,
+            is_boss=False,
+            hp_max=int(hp_minion * balance["minion_hp_mult"]),
+            x=nx,
+            y=ny,
+            ataque=int(atk_minion * balance["atk_mult"]),
+            defesa=int(def_minion * balance["def_mult"]),
+            frente_id=frente_id,
+            frente_nome=frente_nome,
+            monster_id=minion_base,
+            boss_base_id=boss_base_id
+        )
+
+        return {novo_id: self.monstros_vivos[novo_id]}
+
+    # ---------- portão com vida ----------
+    def _ha_defensor_de_fora(self, frente):
+        """Alguém de pé, fora da luta do chefe, perto deste portão."""
+        online = getattr(self, "jogadores_online_ref", None) or {}
+        eliminados = set(map(str, self.eliminados))
+        for info in list(online.values()):
+            if not isinstance(info, dict) or info.get("regiao") != "capital_eldora" or info.get("em_combate") or str(info.get("char_id")) in eliminados:
+                continue
+            try:
+                if math.hypot(float(info.get("x")) - frente["x"], float(info.get("y")) - frente["y"]) <= RAIO_DEFENDER_PORTAO:
+                    return True
+            except (TypeError, ValueError):
+                continue
+        return False
+
+    def _atacar_portoes(self):
+        """A cada 10 s: cada lacaio solto tira 1% do portão, até 3 por vez. Com o grupo no chefe, só se alguém ficou de fora."""
+        if self.onda_em_transicao:
+            return
+        novos, caidos = {}, []
+        with self.lock_frentes:
+            self.batidas_no_portao += 1
+            for frente in self.frentes_ativas:
+                fid = frente["id"]
+                if fid in self.frentes_concluidas or fid in self.frentes_perdidas:
+                    continue
+                if fid in self.frentes_em_raid:
+                    if not self._ha_defensor_de_fora(frente):
+                        continue
+                    if self.batidas_no_portao % BATIDAS_POR_LACAIO_NOVO == 0:
+                        novos.update(self._nascer_lacaio(fid, frente["nome"], frente["x"], frente["y"],
+                                                         WAVE_DEFINITIONS[self.onda_atual], self._calcular_balanceamento_frente(self.onda_atual)))
+                lacaios = sum(not m.get("is_boss") and m.get("frente_id") == fid and mid not in novos for mid, m in list(self.monstros_vivos.items()))
+                self.portoes[fid] = max(0, self.portoes.get(fid, 100) - min(LACAIOS_NO_PORTAO, lacaios))
+                if not self.portoes[fid]:
+                    caidos.append(frente)
+        if novos:
+            self.socketio.emit("spawnMonstrosInvasao", novos)
+        self._emitir_status_frentes()
+        for frente in caidos:
+            self._portao_caiu(frente)
+
+    def _portao_caiu(self, frente):
+        from modules.combat.combat_raid_engine import RAIDS_ATIVAS
+        fid = frente["id"]
+        texto = f"🏚️ {frente['nome']}: os lacaios derrubaram o portão e a frente caiu."
+        for raid_id, info in list((getattr(self, "raids_invasao", {}) or {}).items()):
+            if info.get("frente_id") == fid and raid_id in RAIDS_ATIVAS:
+                self._encerrar_luta_abandonada(raid_id, RAIDS_ATIVAS[raid_id], texto)
+                return
+        with self.lock_frentes:
+            # Luta ainda abrindo ou frente já resolvida: o próximo toque do vigia confere de novo.
+            if fid in self.frentes_em_raid or fid in self.frentes_concluidas or fid in self.frentes_perdidas:
+                return
+            self.registrar_resultado_raid(
+                {"metadata": {"tipo_evento": "invasao_reino", "frente_id": fid, "frente_nome": frente["nome"], "onda": self.onda_atual}},
+                {"resultado": "derrota"},
+            )
+
     def _boss_invocar_minions(self, boss_id, numero_onda, dados_onda):
         if not self.evento_ativo or boss_id not in self.monstros_vivos:
             return
@@ -707,51 +818,9 @@ class GerenciadorInvasao:
             vagas = limite - minions_vivos_frente
             qtd_invocar = min(int(balance["invocar_por_ciclo"]), vagas)
 
-            pool_minions = dados_onda.get("mob_pool", []) or []
             novos_minions = {}
-
             for _ in range(qtd_invocar):
-                if not pool_minions:
-                    break
-
-                self.contador_invocacoes = int(getattr(self, "contador_invocacoes", 0) or 0) + 1
-
-                minion_base = random.choice(pool_minions)
-                novo_id = f"{minion_base}_{frente_id}_summon_{self.contador_invocacoes}"
-
-                db_minion = self._obter_dados_mob_db(minion_base)
-                nome_formatado = db_minion.get("name", minion_base).upper()
-
-                nivel_minion = random.randint(
-                    int(db_minion.get("min_level", 1) or 1),
-                    int(db_minion.get("max_level", 5) or 5)
-                )
-
-                hp_minion = int(db_minion.get("hp", 50) or 50)
-                atk_minion = int(db_minion.get("attack", 4) or 4)
-                def_minion = int(db_minion.get("defense", 3) or 3)
-
-                nx = int(boss["x"] + random.randint(-125, 125))
-                ny = int(boss["y"] + random.randint(-105, 105))
-
-                self._gerar_monstro(
-                    id_monstro=novo_id,
-                    nome=nome_formatado,
-                    nivel=nivel_minion,
-                    skin=minion_base,
-                    is_boss=False,
-                    hp_max=int(hp_minion * balance["minion_hp_mult"]),
-                    x=nx,
-                    y=ny,
-                    ataque=int(atk_minion * balance["atk_mult"]),
-                    defesa=int(def_minion * balance["def_mult"]),
-                    frente_id=frente_id,
-                    frente_nome=frente_nome,
-                    monster_id=minion_base,
-                    boss_base_id=boss.get("monster_id")
-                )
-
-                novos_minions[novo_id] = self.monstros_vivos[novo_id]
+                novos_minions.update(self._nascer_lacaio(frente_id, frente_nome, boss["x"], boss["y"], dados_onda, balance, boss.get("monster_id")))
 
             if novos_minions:
                 self.socketio.emit("spawnMonstrosInvasao", novos_minions)
@@ -1332,11 +1401,12 @@ class GerenciadorInvasao:
         jogadores = raid_state.get("jogadores", {}) or {}
         participacao = raid_state.get("participacao", {}) or {}
         destaques = invasao_premio.destaques(participacao, jogadores)
+        portao_firme = self.portoes.get(metadata.get("frente_id"), 0) >= invasao_premio.PORTAO_FIRME
 
         for player_id, jogador_raid in jogadores.items():
             dados_part = participacao.get(str(player_id), {}) or {}
             destaque = destaques.get(str(player_id))
-            premio = invasao_premio.premio_chefe(onda, dados_part, destaque)
+            premio = invasao_premio.premio_chefe(onda, dados_part, destaque, portao_firme)
             xp_ganho, ouro_ganho = premio["xp"], premio["ouro"]
             fragmentos, xp_passe = premio["fragmentos"], premio["xp_passe"]
             fator = invasao_premio.fator_chefe(dados_part)
@@ -1344,6 +1414,8 @@ class GerenciadorInvasao:
             if fator < 1:
                 aviso = (f"⌛ Você jogou {invasao_premio.turnos_jogados(dados_part)} de "
                          f"{int(dados_part.get('turnos', 0) or 0)} turnos: {int(fator * 100)}% do prêmio")
+            if portao_firme:
+                aviso += f"{' · ' if aviso else ''}🏰 Portão firme (+20%)"
 
             ok, info_level = self._aplicar_recompensa_direta_invasao(
                 player_id=player_id,
