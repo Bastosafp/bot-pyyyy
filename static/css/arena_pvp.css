@@ -1,5 +1,20 @@
 /* arena_pvp.css */
 
+#pvp-arena-box { background-size:cover; background-position:center; }
+/* Duelo na arena 3D: a cena toma a tela toda, as vidas ficam no alto e os botões embaixo. */
+#coliseu3d { position:absolute; inset:0; width:100%; height:100%; border:0; pointer-events:none; }
+.duelo-3d #pvp-arena { position:relative; padding-top:env(safe-area-inset-top, 0px); box-sizing:border-box; }
+.duelo-3d #pvp-arena-box { background:none !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; }
+.duelo-3d #hud-jogador-pvp, .duelo-3d #hud-oponente { top:10px !important; bottom:auto !important; width:min(45%, 260px) !important; box-sizing:border-box; padding:8px !important; font-size:1.15em; background:linear-gradient(160deg, rgba(30,20,12,.88), rgba(12,9,8,.82)) !important; }
+.duelo-3d #hud-jogador-pvp { left:10px !important; right:auto !important; border-color:#d9ab4a !important; }
+.duelo-3d #hud-oponente { right:10px !important; left:auto !important; }
+.duelo-3d #nome-oponente { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.duelo-3d #aviso-turno-pvp { top:24% !important; font-size:2em !important; white-space:nowrap; }
+.duelo-3d #pvp-combat-panel { border:0 !important; background:linear-gradient(rgba(14,9,6,.55), rgba(12,8,6,.94) 30%) !important; padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px)) !important; }
+.duelo-3d #pvp-caixa-logs-scroll .eldora-log-history { height:96px; max-height:96px; }
+/* mesma altura na vez de cada um: a cena não pula quando os botões somem */
+.duelo-3d #pvp-menu-botoes, .duelo-3d #pvp-bloqueio-turno, .duelo-3d #pvp-botoes-fim-batalha { height:82px !important; box-sizing:border-box; align-items:center; }
+
 /* Inverte a imagem do oponente para que ele olhe para o seu herói */
 .flip-horizontal {
     transform: scaleX(-1);

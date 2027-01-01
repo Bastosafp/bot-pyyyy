@@ -3040,6 +3040,7 @@ def handle_aceitar_duelo(dados):
         "regiao": jogador_a_info.get('regiao', 'capital_eldora'), # 👈 AQUI: Pega o mapa exato onde vocês estão!
         "oponente_nome": jogador_b_info['nome'],
         "oponente_skin": jogador_b_info['skin'],
+        "oponente_equip": _equip_visivel(player_b_db),
         "oponente_level": player_b_db.get('level', 1),
         "oponente_hp": hp_b,
         "oponente_max_hp": stats_b.get('max_hp', 1),
@@ -3056,6 +3057,7 @@ def handle_aceitar_duelo(dados):
         "regiao": jogador_b_info.get('regiao', 'capital_eldora'), # 👈 AQUI TAMBÉM!
         "oponente_nome": jogador_a_info['nome'],
         "oponente_skin": jogador_a_info['skin'],
+        "oponente_equip": _equip_visivel(player_a_db),
         "oponente_level": player_a_db.get('level', 1),
         "oponente_hp": hp_a,
         "oponente_max_hp": stats_a.get('max_hp', 1),
@@ -3332,6 +3334,7 @@ def _iniciar_duelo_coliseu(sid_a, sid_b, modo, event_id=None, season_number=None
             "regiao": meu.get("regiao", "capital_eldora"),
             "oponente_nome": rival.get("nome", rival_db.get("character_name", "Aventureiro")),
             "oponente_skin": rival.get("skin", "aventureiro_m"),
+            "oponente_equip": _equip_visivel(rival_db),
             "oponente_level": rival_db.get("level", 1),
             "oponente_hp": rival_db.get("current_hp", rival_db.get("max_hp", 1)),
             "oponente_max_hp": rival_db.get("max_hp", 1),
@@ -3696,6 +3699,7 @@ def handle_atacar_espelho_coliseu(data):
             "regiao": info.get("regiao", "capital_eldora"),
             "oponente_nome": _nome_personagem_db(player_b) or "Herói",
             "oponente_skin": _skin_personagem_salvo(player_b),
+            "oponente_equip": _equip_visivel(player_b),
             "oponente_level": player_b.get("level", 1),
             "oponente_hp": hp_b,
             "oponente_max_hp": stats_b.get("max_hp", 1),

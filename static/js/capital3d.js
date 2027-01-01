@@ -90,6 +90,8 @@
         peitoral_ferro_guerreiro: 'peitoral_ferro', calcas_ferro_guerreiro: 'calcas_ferro', botas_ferro_guerreiro: 'botas_ferro', luvas_ferro_guerreiro: 'luvas_ferro', elmo_ferro_guerreiro: 'elmo_ferro', veste_vigilia_necromante: 'veste_vigilia', capuz_vigilia_necromante: 'capuz_vigilia', calcas_vigilia_necromante: 'calcas_vigilia', botas_vigilia_necromante: 'botas_vigilia', luvas_vigilia_necromante: 'luvas_vigilia', tunica_seda_mago: 'tunica_seda', chapeu_seda_mago: 'chapeu_seda', botas_seda_mago: 'botas_seda', luvas_seda_mago: 'luvas_seda', couraca_sorrateira_assassino: 'couraca_sorrateira', mascara_sorrateira_assassino: 'mascara_sorrateira', calcas_sorrateiras_assassino: 'calcas_sorrateiras', botas_sorrateiras_assassino: 'botas_sorrateiras', luvas_sorrateiras_assassino: 'luvas_sorrateiras', veste_linho_curandeiro: 'veste_linho', capuz_linho_curandeiro: 'capuz_linho', calcas_linho_curandeiro: 'calcas_linho', botas_linho_curandeiro: 'botas_linho', luvas_linho_curandeiro: 'luvas_linho', peitoral_placas_berserker: 'peitoral_placas', elmo_chifres_berserker: 'elmo_chifres', calcas_placas_berserker: 'calcas_placas', botas_couro_berserker: 'botas_placas', luvas_couro_berserker: 'luvas_placas' }; // roupa equipada (base_id) -> modelo 3D
     const roupasDe = vestido => (vestido || []).map(id => ROUPAS[id]).filter(Boolean);
     const armaDe = vestido => ARMAS[(vestido || []).find(id => ARMAS[id])];
+    // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
+    function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); return { corpo: CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'), arma: armaDe(vestido), roupas: roupasDe(vestido) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
     const VERSAO = 28, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
@@ -557,6 +559,7 @@
         estado: () => ({ leve: ativa() ? C.M.leve() : localStorage.getItem(QUALIDADE) !== 'alta' }),
         // paredes do mapa 3D aberto, para o servidor conferir os passos (docs/capital-3d.md)
         colisoes: () => C.M.colisoes(para3d, R.lado),
+        aparencia, minhaAparencia: () => aparencia(C?.cena.skinBaseAtual || C?.cena.skinAtiva || localStorage.getItem('skinEquipada'), window.perfilDadosGlobais?.equipamentos?.map(e => e.base_id)),
         // luta em cima do mapa: devolve o motor da luta, ou null quando algum dos dois ainda não tem corpo 3D
         lutar(spawnId) {
             if (!ativa() || C.M.lugar() !== 'cidade' || C.M.viajando() || !C.M.heroi.corpo) return null;

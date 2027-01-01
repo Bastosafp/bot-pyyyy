@@ -29,7 +29,7 @@ window.iniciarInterfacePvP = function(estado_arena) {
         telaPvp.style.position = 'fixed';
         telaPvp.style.zIndex = '99999999'; // 👈 Z-Index infinito para ficar acima de tudo
         telaPvp.style.justifyContent = 'center'; // 👈 Centraliza a caixa na tela
-        telaPvp.style.paddingBottom = '60px'; // 👈 Empurra a arena de combate mais para cima
+        telaPvp.style.paddingBottom = '0';
     }
 
     // 👇 1.5. MÁQUINA DE ESCONDER HUDS FLUTUANTES 👇
@@ -90,8 +90,8 @@ window.iniciarInterfacePvP = function(estado_arena) {
     atualizarBarraPvP('bar-hp-oponente', window.dadosPvPAtual.oponenteHpAtual, window.dadosPvPAtual.oponenteHpMax);
     atualizarBarraPvP('bar-mp-jogador-pvp', window.dadosPvPAtual.meuMpAtual, window.dadosPvPAtual.meuMpMax);
 
-    document.getElementById('pvp-loading').style.display = 'none';
-    document.getElementById('pvp-arena').style.display = 'flex';
+    document.getElementById('pvp-loading').style.display = 'flex';
+    document.getElementById('pvp-arena').style.display = 'none';
     document.getElementById('pvp-botoes-fim-batalha').style.display = 'none';
     
     // ==========================================
@@ -114,7 +114,12 @@ window.iniciarInterfacePvP = function(estado_arena) {
         if (log2) log2.innerText = "";
     }
 
-    atualizarControleDeTurno(estado_arena.minha_vez);
+    (window.Coliseu3D?.abrir(estado_arena) || Promise.resolve()).then(() => {
+        if (window.dadosPvPAtual.dueloId !== estado_arena.duelo_id) return;
+        document.getElementById('pvp-loading').style.display = 'none';
+        document.getElementById('pvp-arena').style.display = 'flex';
+        atualizarControleDeTurno(estado_arena.minha_vez);
+    });
 };
 // ==========================================
 // 3. CONTROLE DE TURNOS
@@ -127,6 +132,7 @@ function atualizarControleDeTurno(minhaVez) {
     const painelBloqueio = document.getElementById('pvp-bloqueio-turno');
     const aviso = document.getElementById('aviso-turno-pvp');
 
+    aviso.textContent = 'SEU TURNO!'; aviso.style.color = '#facc15';
     if (minhaVez) {
         menuBotoes.style.display = 'grid';
         painelBloqueio.style.display = 'none';
@@ -185,7 +191,8 @@ window.renderSePvP = async function() {
 // ==========================================
 
 // Esta função será chamada pelo Socket.IO quando o servidor processar a matemática do turno
-window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
+window.processarAnimacaoTurnoPvP = async function(pacoteTurno) {
+    await window.Coliseu3D?.pronto(); // o rival pode jogar antes de a arena abrir aqui
     // 👇 ADICIONAR ESTE BLOCO AQUI LOGO NO INÍCIO DA FUNÇÃO 👇
     if (pacoteTurno.atacante_sid === window.eldoraSocket.id) {
         if (pacoteTurno.novo_mp !== undefined) {
@@ -219,8 +226,6 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
 
         const acao = pacoteTurno.log[indexAcao];
         const euSouOAtacante = (acao.autor_sid === window.eldoraSocket.id);
-        acertarVidasPvP(acao.vidas);
-        
         let txtAcao = (acao.texto || "").toUpperCase();
         let ehInfo = acao.is_attack_event === false || acao.tipo_skill === "info";
         const alvoEsquivou = !!acao.esquivou || txtAcao.includes("ESQUIVOU");
@@ -231,6 +236,9 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
         let ehCura = acao.tipo_skill === "support" || txtAcao.includes("CURA") || txtAcao.includes("CUROU");
         let ehCritico = !!acao.critico || txtAcao.includes("CRÍTICO");
         let danoCausado = Math.max(0, Number(acao.dano) || 0);
+        const arena3d = window.Coliseu3D?.ativa();
+        if (arena3d && !ehInfo && !ehCura && !falhaAtacante && acao.is_attack_event) await window.Coliseu3D.golpear(euSouOAtacante, acao); // a vida desce quando o golpe acerta
+        acertarVidasPvP(acao.vidas);
 
         // Identifica quem é quem na tela
         const meuSpriteId = 'sprite-jogador-pvp';
@@ -265,6 +273,7 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
         }
 
         if (ehCura) {
+            window.Coliseu3D?.amparar(euSouOAtacante);
             animarEfeitoVisualPvP(atacanteId, 'cura', '#2ecc71');
             if (window.AudioManager) AudioManager.tocarSFX('som_cura');
         } else if (alvoEsquivou || alvoDefendeu) {
@@ -284,13 +293,14 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
 
             if (danoCausado > 0) {
                 mostrarNumeroDano(alvoId, `-${danoCausado}`, ehCritico);
-                setTimeout(() => animarDanoRecebidoPvP(alvoId), 150);
+                setTimeout(() => animarDanoRecebidoPvP(alvoId, ehCritico), arena3d ? 0 : 150);
             }
             
             if (window.AudioManager) AudioManager.tocarSFX(ehCritico ? 'som_critico' : 'som_espada');
 
             // Magia ou Ataque Básico?
-            if (acao.anim_effect || acao.tipo_skill) {
+            if (arena3d) ; // o efeito já saiu na própria cena
+            else if (acao.anim_effect || acao.tipo_skill) {
                 let nomeSprite = acao.anim_effect || 'corte_perfurante';
                 animarMagiaSpriteGridPvP(alvoId, nomeSprite);
             } else {
@@ -301,7 +311,8 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
 
         indexAcao++;
         const ehGolpeSeparado = numeroGolpe > 0;
-        setTimeout(lerProximoLogPvP, ehGolpeSeparado ? 90 : 260);
+        const seguinte = pacoteTurno.log[indexAcao];
+        setTimeout(lerProximoLogPvP, ehGolpeSeparado && seguinte?.autor_sid === acao.autor_sid ? 90 : arena3d ? 620 : 260); // em 3D, quem atacou volta ao lugar antes do próximo
     }
     
     lerProximoLogPvP();
@@ -313,7 +324,7 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
 
 function animarInvestidaPvP(spriteId, isOponente) {
     const el = document.getElementById(spriteId);
-    if (!el) return Promise.resolve();
+    if (!el || window.Coliseu3D?.ativa()) return Promise.resolve();
     
     // O Oponente precisa preservar o scaleX(-1) para não virar de costas!
     const transformBase = isOponente ? 'scaleX(-1)' : '';
@@ -342,9 +353,9 @@ function animarFalhaPvP(spriteId, isOponente) {
     return animacao.finished.catch(() => undefined);
 }
 
-function animarDanoRecebidoPvP(spriteId) {
+function animarDanoRecebidoPvP(spriteId, critico) {
     const el = document.getElementById(spriteId);
-    if (!el) return;
+    if (!el || window.Coliseu3D?.reagir(!spriteId.includes('oponente'), 'apanhar', critico)) return;
     
     const isOponente = spriteId.includes('oponente');
     const transformBase = isOponente ? 'scaleX(-1)' : '';
@@ -365,7 +376,7 @@ function animarDanoRecebidoPvP(spriteId) {
 
 function animarEsquivaPvP(spriteId, isOponente) {
     const el = document.getElementById(spriteId);
-    if (!el) return Promise.resolve();
+    if (!el || window.Coliseu3D?.reagir(!isOponente, 'esquivar')) return Promise.resolve();
     const transformBase = isOponente ? 'scaleX(-1)' : '';
     const recuo = isOponente ? '20px' : '-20px';
 
@@ -379,7 +390,7 @@ function animarEsquivaPvP(spriteId, isOponente) {
 
 function animarDefesaPvP(spriteId, isOponente) {
     const el = document.getElementById(spriteId);
-    if (!el) return Promise.resolve();
+    if (!el || window.Coliseu3D?.reagir(!isOponente, "defender")) return Promise.resolve();
     const base = isOponente ? "scaleX(-1)" : "";
     const animacao = el.animate([
         { transform: `${base} translate(0,0)`, filter: "brightness(1)" },
@@ -499,6 +510,9 @@ function finalizarDuelo(pacote) {
     document.getElementById('pvp-menu-botoes').style.display = "none";
     document.getElementById('pvp-bloqueio-turno').style.display = "none";
     document.getElementById('pvp-botoes-fim-batalha').style.display = "flex";
+    window.Coliseu3D?.fim(euVenci);
+    const aviso = document.getElementById('aviso-turno-pvp');
+    aviso.textContent = euVenci ? 'VITÓRIA!' : 'DERROTA'; aviso.style.color = euVenci ? '#facc15' : '#ef4444'; aviso.style.opacity = '1';
 
     if (euVenci) {
         // 👇 NOVO: Usa a caixa de log scrollável para a vitória
@@ -539,6 +553,8 @@ window.sairDaArenaPvP = function() {
     document.getElementById('sprite-jogador-pvp').classList.remove('pvp-winner-glow');
     document.getElementById('sprite-oponente-pvp').classList.remove('pvp-winner-glow');
     
+    window.Coliseu3D?.fechar();
+    document.getElementById('aviso-turno-pvp').style.opacity = '0';
     // Limpa UI (Esconde a tela da Arena)
     document.getElementById('tela-pvp-global').style.display = 'none';
     

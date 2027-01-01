@@ -1,4 +1,5 @@
-// Luta por turnos em cima do mapa 3D. Um motor só: serve para qualquer monstro que já tenha corpo 3D.
+// Luta por turnos em cima do mapa 3D. Um motor só: serve para qualquer monstro que já tenha corpo 3D e para o duelo entre jogadores (coliseu.js).
+// doOutro: quem faz a ação é o adversário, que no duelo também é um herói. inclina: altura da câmera.
 // Aqui não há regra nenhuma: quem decide dano, esquiva e golpe é o servidor. static/js/luta3d.js manda o que encenar.
 (function () {
   'use strict';
@@ -10,7 +11,7 @@
   const LONGE = 2.5, ENCOSTA = 1.0, ANGULOS = [40, -40, 25, -25, 60, -60, 85, -85, 10, 120, -120, 150, -150, 180]; // graus em volta da pessoa, a partir da direção em que a câmera olha
   const lim = v => Math.min(1, Math.max(0, v)), suave = (k, a = 0, b = 1) => { k = lim((k - a) / (b - a)); return k * k * (3 - 2 * k); }, rnd = (a, b) => a + Math.random() * (b - a);
 
-  window.Luta = function ({ T, cena, cam, heroi, altura, livre, tBrilho, calmo, desenharCorpo, pintar }) {
+  window.Luta = function ({ T, cena, cam, heroi, altura, livre, tBrilho, calmo, desenharCorpo, pintar, inclina = .36 }) {
     const agora = () => performance.now() / 1000, espera = s => new Promise(r => setTimeout(r, s * 1000)), DURA = window.Esqueleto.DURA;
     let L = null, mistura = 0, foto = null, treme = 0, perto = 0; const soltos = new Set(), base = new T.Vector3(), olho = new T.Vector3(), mira = new T.Vector3();
 
@@ -44,8 +45,8 @@
     }
 
     // golpe da pessoa: devolve a promessa do instante em que acerta
-    async function golpear(jeito, cor) {
-      const a = L.heroi, m = L.mob, dele = L; if (!jeito || jeito === 'arma') jeito = !heroi.corpo?.arma ? 'socar' : heroi.corpo.boneco.ossos.maoD.children.some(o => o.emPe) ? 'conjurar' : 'atacar'; const arco = heroi.corpo?.arma && heroi.corpo.boneco.ossos.maoE.children.some(o => o.corda); if (arco) jeito = 'atirar';
+    async function golpear(jeito, cor, doOutro) {
+      const a = quem(!doOutro), m = quem(doOutro), corpo = doOutro ? L.corpo : heroi.corpo, dele = L; if (!jeito || jeito === 'arma') jeito = !corpo?.arma ? 'socar' : corpo.boneco.ossos.maoD.children.some(o => o.emPe) ? 'conjurar' : 'atacar'; const arco = corpo?.arma && corpo.boneco.ossos.maoE.children.some(o => o.corda); if (arco) jeito = 'atirar';
       const magia = jeito === 'conjurar', dura = DURA[jeito], bate = { atacar: .42, socar: .37, conjurar: .5, atirar: window.Esqueleto.SOLTA }[jeito];
       agir(a, dura, k => { a.ida = arco ? 0 : magia ? .08 * vaiEVolta(k, .35, .5, .7, 1) : vaiEVolta(k, .02, bate - .06, bate + .25, .98); }, jeito);
       await espera(dura * bate); if (L !== dele) return;
@@ -54,7 +55,7 @@
       else { estouro(ponto(m), 0xfff0c0, 7, { forca: 2, tam: .22, vida: .35 }); tremer(.06); }
     }
     // magia de cura ou de proteção: não ataca ninguém
-    function amparar(cor = 0x55e08a) { if (!L) return; const a = L.heroi; if (a.acao && a.faz === 'conjurar') return; agir(a, DURA.conjurar, () => {}, 'conjurar'); anel(a, cor, 1.1, .7); if (!calmo) for (let i = 0; i < 9; i++) { const s = luzinha(cor, true), g = rnd(0, 6.283), r = rnd(.3, .6), x = a.x + Math.cos(g) * r, z = a.z + Math.sin(g) * r, y = altura(a.x, a.z), v = rnd(.7, 1.1); solto(s, v, k => { s.position.set(x, y + k * 1.9, z); s.scale.setScalar(.26 * (1 - k * .5)); s.material.opacity = 1 - k; }); } }
+    function amparar(cor = 0x55e08a, doOutro) { if (!L) return; const a = quem(!doOutro); if (a.acao && a.faz === 'conjurar') return; agir(a, DURA.conjurar, () => {}, 'conjurar'); anel(a, cor, 1.1, .7); if (!calmo) for (let i = 0; i < 9; i++) { const s = luzinha(cor, true), g = rnd(0, 6.283), r = rnd(.3, .6), x = a.x + Math.cos(g) * r, z = a.z + Math.sin(g) * r, y = altura(a.x, a.z), v = rnd(.7, 1.1); solto(s, v, k => { s.position.set(x, y + k * 1.9, z); s.scale.setScalar(.26 * (1 - k * .5)); s.material.opacity = 1 - k; }); } }
 
     // golpe do monstro: ataque comum ou o golpe próprio dele. Também devolve o instante do acerto
     async function golpeDoMob(skill) {
@@ -95,7 +96,8 @@
       if (nome === 'esquivar') agir(a, DURA.esquivar, k => { a.lado = .75 * L.fuga * vaiEVolta(k, 0, .3, .5, 1); if (!corpo) a.alto = .4 * Math.sin(lim(k * 1.6) * Math.PI); }, corpo && 'esquivar');
       if (nome === 'defender') { agir(a, DURA.defender, k => { if (!corpo) a.estica = 1 - .3 * vaiEVolta(k, 0, .2, .5, 1); }, corpo && 'defender'); estouro(ponto(a), 0x9fd8ff, 6, { forca: 1.4, tam: .24, vida: .35 }); }
     }
-    function cair() { const a = quem(true); if (!a) return; a.fim = true; agir(a, calmo ? .01 : .75, k => { a.ida = .6 * suave(k); a.tomba = 1.45 * suave(k, .1, 1) ** 2; if (k > .3) a.faz = 'caido'; if (k >= 1) a.faz = 'caido'; }, 'apanhar'); }
+    function cair(doOutro) { const a = quem(!doOutro); if (!a) return; a.fim = true; agir(a, calmo ? .01 : .75, k => { a.ida = .6 * suave(k); a.tomba = 1.45 * suave(k, .1, 1) ** 2; if (k > .3) a.faz = 'caido'; if (k >= 1) a.faz = 'caido'; }, 'apanhar'); }
+    function vencer(doOutro) { if (!L) return; const a = quem(!doOutro); perto = 1; L.campeao = a; a.fim = true; agir(a, .1, () => {}, 'vencer'); }
     function matar() { if (!L || L.mob.fim) return; L.mob.fim = true; L.mob.acao = null; L.corpo.morto = true; L.corpo.morrer(); L.pe.visible = false; estouro(ponto(L.mob, .4), 0xfff2c8, 12, { forca: 1.5, vida: .8 }); perto = 1; setTimeout(() => { if (L && !L.heroi.fim && L.mob.fim) { L.heroi.fim = true; agir(L.heroi, .1, () => {}, 'vencer'); } }, 650); }
 
     // ---------- abrir, seguir a cada quadro e fechar ----------
@@ -114,9 +116,9 @@
       if (a.agora) { const q = 1 - Math.exp(-dt * 7); a.agora.x += (x - a.agora.x) * q; a.agora.z += (z - a.agora.z) * q; if (Math.hypot(a.agora.x - x, a.agora.z - z) < .05) a.agora = null; else ({ x, z } = a.agora); } // chega andando de onde estava no mapa
       a.x = x; a.z = z;
     }
-    function heroiEmCena(c, dt) { // desenha a pessoa no lugar da luta; a posição dela no mapa não muda
-      const a = L.heroi; seguir(a); colocar(a, L.mob, dt); if (a.deNovo) { a.deNovo = false; c.boneco.recomecar(); }
-      Object.assign(c, { x: a.x, z: a.z, olha: a.faz === 'vencer' ? L.vira : giroDe(a, L.mob), anda: false, lugar: 'cidade', faz: a.faz }); desenharCorpo(c, dt); c.faz = null; c.m.rotation.order = 'YXZ'; c.m.rotation.x = -a.tomba; c.m.position.y += a.alto + a.tomba * .12; if (agora() < a.branco) c.material.color.setScalar(1.9);
+    function heroiEmCena(c, dt, doOutro) { // desenha a pessoa no lugar da luta; a posição dela no mapa não muda
+      const a = quem(!doOutro), o = quem(doOutro); seguir(a); colocar(a, o, dt); if (a.deNovo) { a.deNovo = false; c.boneco.recomecar(); }
+      Object.assign(c, { x: a.x, z: a.z, olha: a.faz === 'vencer' ? L.vira : giroDe(a, o), anda: false, lugar: 'cidade', faz: a.faz }); desenharCorpo(c, dt); c.faz = null; c.m.rotation.order = 'YXZ'; c.m.rotation.x = -a.tomba; c.m.position.y += a.alto + a.tomba * .12; if (agora() < a.branco) c.material.color.setScalar(1.9);
     }
     function mobEmCena(dt) {
       const a = L.mob; if (a.fim) return; seguir(a); colocar(a, L.heroi, dt); const y = altura(a.x, a.z), corpo = L.corpo; if (a.deNovo) { a.deNovo = false; corpo.deNovo?.(); }
@@ -126,17 +128,17 @@
     function camera(dt) {
       soltos.forEach(f => f()); const quer = L ? 1 : 0; if (!L && !mistura) return false; mistura = calmo ? quer : quer ? Math.min(1, mistura + dt / .75) : Math.max(0, mistura - dt / .6);
       if (L) { const a = L.heroi.casa, b = L.mob.casa; base.set((a.x + b.x) / 2, (altura(a.x, a.z) + altura(b.x, b.z)) / 2 + .95, (a.z + b.z) / 2); }
-      if (L && perto) { L.foco = Math.min(1, (L.foco || 0) + dt); const a = L.heroi.casa, f = suave(L.foco) * .8; base.x += (a.x - base.x) * f; base.z += (a.z - base.z) * f; } // na vitória, quem ganhou vai para o meio
+      if (L && perto) { L.foco = Math.min(1, (L.foco || 0) + dt); const a = (L.campeao || L.heroi).casa, f = suave(L.foco) * (L.campeao ? .1 : .8); base.x += (a.x - base.x) * f; base.z += (a.z - base.z) * f; } // na vitória, quem ganhou vai para o meio
       const w = innerWidth, h = innerHeight, r = L?.area || foto?.area || { x: 0, y: 0, w, h }, tg = Math.tan(cam.fov * Math.PI / 360); if (L && L.area && foto) foto.area = L.area;
       L && (L.zoom = (L.zoom ?? 1) + ((perto ? .8 : 1) - (L.zoom ?? 1)) * Math.min(1, dt * 3)); if (L) foto.dist = Math.max(3.9 * h / (2 * tg * r.w), 3.5 * h / (2 * tg * r.h)) * L.zoom, foto.vira = L.vira;
-      const m = suave(mistura), ang = .36, d = foto.dist, g = foto.vira; olho.set(base.x + Math.sin(g) * Math.cos(ang) * d, base.y + Math.sin(ang) * d, base.z + Math.cos(g) * Math.cos(ang) * d); olho.y = Math.max(olho.y, altura(olho.x, olho.z) + .8);
+      const m = suave(mistura), ang = inclina, d = foto.dist, g = foto.vira; olho.set(base.x + Math.sin(g) * Math.cos(ang) * d, base.y + Math.sin(ang) * d, base.z + Math.cos(g) * Math.cos(ang) * d); olho.y = Math.max(olho.y, altura(olho.x, olho.z) + .8);
       return { olho, mira: mira.copy(base), m, desvio: [(w / 2 - r.x - r.w / 2) * m, (h / 2 - r.y - r.h / 2) * m] };
     }
     function tremor(dt) { treme *= Math.exp(-dt * 7); return treme > .003 ? treme : 0; }
     // retângulo (em pixels da tela) onde cada um fica parado: o jogo põe ali números de dano e efeitos
     function caixas(paraTela) { if (!L) return null; const de = a => { const p = paraTela(a.casa.x, 0, a.casa.z), q = paraTela(a.casa.x, a.alt, a.casa.z), h = Math.max(30, p.y - q.y); return { x: p.x - h * .4, y: q.y, w: h * .8, h }; }; return { heroi: de(L.heroi), mob: de(L.mob) }; }
 
-    return { abrir, fechar, ativa: () => !!L, golpear, golpeDoMob, amparar, reagir, cair, matar, tremer, heroiEmCena, mobEmCena, camera, tremor, caixas, area: r => { if (L) L.area = r; }, recorte: () => L && L.area,
+    return { abrir, fechar, ativa: () => !!L, golpear, golpeDoMob, amparar, reagir, cair, vencer, matar, tremer, heroiEmCena, mobEmCena, camera, tremor, caixas, area: r => { if (L) L.area = r; }, recorte: () => L && L.area,
       noPalco: (x, z) => !!L && Math.hypot(x - (L.heroi.casa.x + L.mob.casa.x) / 2, z - (L.heroi.casa.z + L.mob.casa.z) / 2) < 3.2 }; // quem está ali some enquanto a luta dura, para não tampar a cena
   };
   window.Luta.GOLPES = GOLPES;

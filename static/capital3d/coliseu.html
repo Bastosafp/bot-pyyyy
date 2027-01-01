@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Coliseu de Eldora</title>
+<!-- Duelo dentro do Coliseu. Quem cria, comanda e fecha esta página é static/js/coliseu3d.js. -->
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1d14}
+#tela{position:fixed;inset:0;width:100%;height:100%;display:block}
+#vinheta{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 42%,transparent 58%,rgba(20,10,4,.4))}
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas><div id="vinheta"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script src="construtor.js?v=4"></script>
+<script src="esqueleto.js?v=9"></script>
+<script src="luta.js?v=3"></script>
+<script src="coliseu.js?v=1"></script>
+</body>
+</html>
