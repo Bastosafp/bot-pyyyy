@@ -4683,6 +4683,7 @@ function raidCriarTelaSeNaoExiste() {
                 padding:0 8px 8px 8px;
                 flex:0 0 auto;
             ">
+                <button id="raid-btn-defender" onclick="executarAcaoRaid('defender')" class="raid-btn" style="display:none;grid-column:1/-1;border-color:#facc15;">🛡️ Defender</button>
                 <button onclick="executarAcaoRaid('atacar')" class="raid-btn raid-btn-atacar">⚔️ Atacar</button>
                 <button onclick="abrirMenuSkillsRaid()" class="raid-btn raid-btn-skill">✨ Skill</button>
             </div>
@@ -5115,7 +5116,24 @@ const LEGIAO_PALCO_RAID = {
     ]
 };
 
+// Efeito de cada golpe especial dos chefes, com as folhas que o jogo já tem.
+const RAID_EFEITO_ESPECIAL = {
+    "Esmagamento Real": "golpe_selvagem", "Golpe Sepulcral": "maldicao_decadencia",
+    "Chamado da Horda": "rajada_de_punhos", "Sopro Dracônico": "bola_de_fogo"
+};
+
 function raidAnimarLogVisual(log, pacoteTurno) {
+    if (log?.tipo === "chefe_aviso") {
+        if (window.AudioManager) window.AudioManager.tocarSFX("som_monstro");
+        raidTremerSprite("raid-sprite-mob");
+        raidAnimarNumero("raid-sprite-mob", "⚠️", true);
+        return;
+    }
+    if (log?.acao === "defender") {
+        window.animarMagiaSpriteGrid?.("raid-sprite-heroi", "brilho_dourado_escudo", { semFallback: true });
+        raidAnimarNumero("raid-sprite-heroi", "🛡️", false);
+        return;
+    }
     // 💀 Legião do Necromante. A minha aparece no palco (sobe da terra e ataca);
     // a de outro jogador só faz o monstro tremer e mostra o dano.
     if (log?.tipo === "invocacao") {
@@ -5186,6 +5204,7 @@ function raidAnimarLogVisual(log, pacoteTurno) {
         }
 
         raidAnimarInvestida("raid-sprite-mob");
+        if (log.golpe_nome) window.animarMagiaSpriteGrid?.("raid-sprite-heroi", RAID_EFEITO_ESPECIAL[log.golpe_nome] || "golpe_selvagem");
 
         setTimeout(() => {
             raidTremerSprite("raid-sprite-heroi");
@@ -5337,7 +5356,11 @@ function raidRenderizar() {
     const menu = document.getElementById("raid-menu-botoes");
 
     if (titulo) titulo.innerText = `🛡️ ${metadata.frente_nome || "Frente da Invasão"}`;
-    if (subtitulo) subtitulo.innerText = `Onda ${metadata.onda || "?"} — Grupo contra a horda`;
+    if (subtitulo) subtitulo.innerText = raid.chefe_preparando
+        ? `⚠️ O chefe prepara ${raid.chefe_preparando}!`
+        : `Onda ${metadata.onda || "?"} — Grupo contra a horda`;
+    const defender = document.getElementById("raid-btn-defender");
+    if (defender) defender.style.display = raid.chefe_preparando ? "block" : "none";
 
     const ordem = raid.ordem_turnos || [];
     const idx = Number(raid.turno_index || 0);
@@ -5347,7 +5370,7 @@ function raidRenderizar() {
     raidAvisarTurno();
 
     if (menu) {
-        menu.style.display = minhaVez && !window.bloqueioTurnoRaid ? "grid" : "none";
+        menu.style.display = minhaVez && !window.bloqueioTurnoRaid && !raid.encerrada ? "grid" : "none";
     }
 
     if (listaHerois) {
@@ -5764,6 +5787,7 @@ window.iniciarInterfaceRaid = async function(estadoRaid) {
 
     document.body.classList.add("combate-aberto");
 
+    document.getElementById("raid-botoes-fim").style.display = "none"; // sobrou da luta anterior
     tela.style.display = "block";
     
     if (window.AudioManager) {
@@ -5956,6 +5980,7 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
     setTimeout(() => {
         if (pacoteTurno.proximo_turno_id) {
             raid.proximo_turno_id = String(pacoteTurno.proximo_turno_id);
+            raid.chefe_preparando = pacoteTurno.chefe_preparando;
 
             if (Array.isArray(raid.ordem_turnos)) {
                 const idx = raid.ordem_turnos.findIndex(
@@ -5970,6 +5995,7 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
         window.raidInvasaoAtacanteVisualId = null;
 
         if (pacoteTurno.raid_encerrada) {
+            raid.encerrada = true;
             // A legião é permanente: fica salva para a próxima luta, sem desmoronar.
             const venceu =
                 pacoteTurno.resultado === "vitoria" ||

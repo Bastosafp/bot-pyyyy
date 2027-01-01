@@ -1,4 +1,4 @@
-"""Luta em grupo da Invasão do Reino: magias do Necromante, recarga e relógio do turno."""
+"""Luta em grupo da Invasão do Reino: magias do Necromante, recarga, relógio do turno e golpe especial do chefe."""
 from pathlib import Path
 import sys
 import unittest
@@ -47,6 +47,7 @@ class InvasaoNecromanteTest(unittest.TestCase):
         for alvo, nome, valor in (
             (core, "users_collection", Colecao(self.fichas)), (core, "clear_player_cache", _nada),
             (combat_stats, "get_combat_stats", _stats),
+            (raid_engine, "TURNOS_ATE_O_AVISO", 10**6),
             (raid_engine.random, "uniform", lambda a, b: 1.0), (raid_engine.random, "random", lambda: 0.99),
         ):
             p = patch.object(alvo, nome, valor)
@@ -57,7 +58,7 @@ class InvasaoNecromanteTest(unittest.TestCase):
     def _raid(self, aliado=False, lacaio=False, hp_chefe=90000, mp=500):
         heroi = lambda uid: {"id": uid, "sid": uid, "nome": uid[-3:], "hp": 1000, "max_hp": 1000, "mp": mp, "max_mp": 500,
                              "initiative": 0, "attack": 300, "defense": 0, "magic_attack": 500, "classe": "necromante", "tipo": "player"}
-        mob = lambda mid, hp, chefe: {"id": mid, "nome": mid, "hp": hp, "max_hp": hp, "attack": 200, "defense": 200, "is_boss": chefe, "tipo": "mob"}
+        mob = lambda mid, hp, chefe: {"id": mid, "nome": mid, "hp": hp, "max_hp": hp, "attack": 200, "defense": 200, "is_boss": chefe, "golpe_especial": "Esmagamento Real", "tipo": "mob"}
         herois = [NECRO] + [ALIADO] * aliado
         monstros = {"chefe": mob("chefe", hp_chefe, True), **({"lacaio": mob("lacaio", 90000, False)} if lacaio else {})}
         self.raid = raid_engine.RAIDS_ATIVAS["r"] = {
@@ -187,6 +188,52 @@ class InvasaoNecromanteTest(unittest.TestCase):
         ((_, _, pacote),) = raid_engine.atacar_por_quem_demorou(100)
         self.assertEqual(pacote["resultado"], "vitoria")
         self.assertEqual(raid_engine.atacar_por_quem_demorou(9999), [])
+
+    def test_chefe_avisa_no_quarto_turno_e_acerta_o_grupo_todo_no_quinto(self):
+        raid = self._raid(aliado=True)
+        with patch.object(raid_engine, "TURNOS_ATE_O_AVISO", 4), patch.object(raid_engine.random, "choice", lambda lista: lista[0]):
+            self.assertIn("só serve", self._age("defender")["log"][0]["texto"])
+            self.assertEqual(raid["turno_index"], 0)
+            for turno in range(1, 5):
+                self._age()
+                pacote = self._age(quem=ALIADO)
+                self.assertEqual(pacote["chefe_preparando"], "Esmagamento Real" if turno == 4 else None)
+            self.assertEqual(self._dano(pacote, "ataque_inimigo"), [])
+            self.assertEqual(pacote["log"][-1]["tipo"], "chefe_aviso")
+
+            antes = {h: raid["jogadores"][h]["hp"] for h in (NECRO, ALIADO)}
+            vida_do_chefe = raid["monstros"]["chefe"]["hp"]
+            self._age("defender")
+            self.assertEqual(raid["monstros"]["chefe"]["hp"], vida_do_chefe)
+            pacote = self._age(quem=ALIADO)
+            self.assertEqual({h: antes[h] - raid["jogadores"][h]["hp"] for h in antes}, {NECRO: 150, ALIADO: 300})
+            self.assertIsNone(pacote["chefe_preparando"])
+            self.assertNotIn("defendendo", raid["jogadores"][NECRO])
+            self.assertEqual([log.get("golpe_nome") for log in pacote["log"] if log["is_inimigo"]], ["Esmagamento Real", None])
+
+            self._age()
+            self.assertEqual(self._dano(self._age(quem=ALIADO), "ataque_inimigo"), [200])
+
+    def test_especial_que_derruba_todos_termina_em_derrota(self):
+        raid = self._raid(aliado=True)
+        raid["monstros"]["chefe"]["preparando"] = True
+        for heroi in raid["jogadores"].values():
+            heroi["hp"] = 1
+        self._age()
+        pacote = self._age(quem=ALIADO)
+        self.assertEqual((pacote["raid_encerrada"], pacote["resultado"]), (True, "derrota"))
+
+    def test_os_quatro_chefes_levam_o_proprio_golpe_para_a_luta(self):
+        from modules.game_data.data import WAVE_DEFINITIONS
+
+        nomes = set()
+        for onda in WAVE_DEFINITIONS.values():
+            mob = {"id": "b", "hp": 9, "is_boss": True, "special_attack": onda["special_attack"]}
+            nomes.add(raid_engine.criar_sala_raid("s", [], [mob], None)["monstros"]["b"]["golpe_especial"])
+        tela = (Path(raid_engine.__file__).parents[2] / "static/js/combate.js").read_text(encoding="utf-8")
+        self.assertEqual(len(nomes), 4)
+        for nome in nomes:
+            self.assertIn(f'"{nome}": "', tela)
 
     def _classe_da_praga(self):
         from modules.game_data.class_evolution import EVOLUTIONS
