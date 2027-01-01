@@ -93,7 +93,7 @@
     // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
     function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); const corpo = CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'); return { corpo, arma: armaDe(vestido), roupas: roupasDe(vestido, corpo) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 32, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 33, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -354,7 +354,7 @@
             c.cena.cameras.main.ignore(o);
             const eu = o === cena.player, img = o.frame?.source?.image;
             if (!o.visible || !o.active || o.alpha <= .02 || !img) continue;
-            const [x, z] = eu ? [h.x, h.z] : FIXO.test(o.texture.key) ? para3d(o.x + desvio(o), o.y) : lugarDe(c, o), alt = Math.abs(o.displayHeight) * METRO, larg = Math.abs(o.displayWidth) * METRO;
+            const [x, z] = eu ? [h.x, h.z] : FIXO.test(o.texture.key) ? para3d(o.x + desvio(o), o.y) : lugarDe(c, o), porte = M.porte(o.texture.key), alt = Math.abs(o.displayHeight) * METRO * porte, larg = Math.abs(o.displayWidth) * METRO * porte;
             c.gente.push({ o, x, z, alt, eu });
             if (eu && h.corpo) continue;
             if (c.luta?.o === o && c.figuras.has(o)) { vivos.add(o); continue; } // quem luta é movido por luta.js

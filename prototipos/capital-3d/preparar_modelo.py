@@ -2,7 +2,7 @@
 Uso: python preparar_modelo.py entrada.glb nome [triangulos] [textura]. Monstro sem ossos: nome começando com mob_. Arma (nome em ARMAS): GLB em pé, ponta para cima, lâmina de frente.
 Precisa de: numpy scipy trimesh xatlas pillow fast-simplification
 Saída: modelos/<nome>.json (malha, juntas e pesos) e modelos/<nome>.webp (pintura)."""
-import base64, hashlib, json, os, sys, time
+import base64, hashlib, json, os, subprocess, sys, tempfile, time
 import fast_simplification, numpy as np, trimesh, xatlas
 from PIL import Image
 from scipy.interpolate import RBFInterpolator
@@ -91,7 +91,7 @@ MONSTROS = {'mob_goblin_batedor': {
 # rosto: a IA borra os olhos dos slimes; com o desenho (5º argumento) o rosto é pintado por cima, de frente. 13 pontos iguais nos dois: [x, y no modelo pronto], [x, y no desenho, de 0 a 1]
 # ordem: olho direito dele (fora, embaixo, dentro, em cima), olho esquerdo (dentro, embaixo, fora, em cima), boca (cantos, embaixo), bochechas. corpo = cor do corpo no desenho; faixas = [altura no modelo, cor], quando o corpo muda de cor de baixo para cima; estrelas = quantas pintar fora do rosto
 ROSTO = {
-    'mob_slime_azul': {'corpo': (.2, .54, .84), 'modelo': [(-.307, .4), (-.26, .325), (-.157, .455), (-.255, .545), (.072, .415), (.175, .288), (.283, .44), (.26, .505), (-.145, .372), (.033, .357), (-.07, .212), (-.383, .368), (.34, .305)],
+    'mob_slime_azul': {'corpo': (.2, .54, .84), 'limpo': True, 'modelo': [(-.307, .4), (-.26, .325), (-.157, .455), (-.255, .545), (.072, .415), (.175, .288), (.283, .44), (.26, .505), (-.145, .372), (.033, .357), (-.07, .212), (-.383, .368), (.34, .305)],
                        'desenho': [(.326, .556), (.374, .616), (.422, .549), (.365, .484), (.545, .585), (.608, .648), (.679, .56), (.655, .517), (.419, .605), (.524, .619), (.468, .69), (.302, .597), (.687, .652)]},
     'mob_slime_brilhante': {'faixas': [(0, (.5, .68, .8)), (.2, (.6, .78, .86)), (.4, (.71, .85, .9)), (.6, (.82, .9, .93)), (.8, (.9, .93, .95)), (1, (.93, .95, .96))], 'estrelas': 46,
                             'modelo': [(-.32, .5), (-.2, .402), (-.105, .57), (-.18, .638), (.097, .44), (.165, .337), (.29, .43), (.18, .563), (-.072, .447), (.047, .428), (-.025, .335), (-.285, .388), (.248, .31)],
@@ -129,6 +129,7 @@ def realeza(nor, cor):
 
 def por_rosto(pts, nor, cor, r, desenho):
     img = np.asarray(Image.open(desenho).convert('RGB'), float) / 255; A, B = np.array(r['modelo']), np.array(r['desenho']); cor = cor + np.array(r['corpo']) - np.median(cor, 0) if 'corpo' in r else lava(pts, nor, cor) if 'lava' in r else realeza(nor, cor) if 'realeza' in r else np.stack([np.interp(pts[:, 1], [y for y, _ in r['faixas']], [c[i] for _, c in r['faixas']]) for i in range(3)], 1)  # o corpo fica na cor do desenho
+    if 'limpo' in r: cor[np.abs(cor - r['corpo']).max(1) > .15] = r['corpo']  # a casca de dentro é clara e vaza para fora em pintinhas
     for n, i in enumerate(longe(pts, r.get('estrelas', 0))):  # estrela de 4 pontas deitada na pele: tamanhos e cores alternados
         u = np.cross(nor[i], (0, 0, 1) if abs(nor[i][1]) > .8 else (0, 1, 0)); u /= np.linalg.norm(u); w = np.cross(nor[i], u); d = pts - pts[i]; t = (.075, .035, .05)[n % 3]; cor[(np.sqrt(np.abs(d @ u)) + np.sqrt(np.abs(d @ w)) < np.sqrt(t)) & (np.linalg.norm(d, axis=1) < .1)] = ((1, .8, .5), (1, 1, 1))[n % 2]
     k = np.where((pts[:, 2] > 0) & (nor[:, 2] > 0) & (np.abs(pts[:, 0]) < .6))[0]; onde = RBFInterpolator(A, B, kernel='thin_plate_spline', smoothing=1e-5)(pts[k, :2])
@@ -691,12 +692,27 @@ def monstro(entrada, nome, tri=4000, lado=512, desenho=None):
     if desenho: cor = por_rosto(pts, nor, cor, ROSTO[nome], desenho)
     o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor, MONSTROS.get(nome), tapa=ROSTO.get(nome, {}).get('tapa')))
 
+BLENDER = os.environ.get('BLENDER', 'D:/Programas/Blender/blender-5.3.1-windows-x64/blender.exe')
+LISO = {'mob_slime_azul': (24, 90), 'mob_slime_brilhante': (20, 40), 'mob_slime_venenoso': (10, 25), 'mob_slime_eletrico': (8, 60), 'mob_slime_magma': (4, 8), 'mob_rei_slime': (8, 20)}  # passadas de alisamento da forma e da luz, no Blender
+
+def lisar(s, tri, passadas, luz):
+    """Pele lisa feita no Blender (lisar.py). Devolve vértices, direção da luz em cada um e triângulos."""
+    with tempfile.TemporaryDirectory() as t:
+        np.savez(t + '/e.npz', v=s.vertices, f=s.faces); r = subprocess.run([BLENDER, '-b', '--factory-startup', '-P', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lisar.py'), '--', t + '/e.npz', t + '/s.npz', str(tri), str(passadas), str(luz)], capture_output=True, text=True, errors='replace')
+        if not os.path.exists(t + '/s.npz'): raise RuntimeError('o Blender falhou:\n' + r.stdout[-1500:] + r.stderr[-1500:])
+        with np.load(t + '/s.npz') as d: return d['v'], d['n'], d['f']
+
 def rigido(o, nome, tri, lado, pts, nor, cor, juntas=None, mais=None, tapa=None):
     """Reduz, recorta, pinta e grava uma arma ou um monstro."""
     s = trimesh.Trimesh(*fast_simplification.simplify(np.asarray(o.vertices, np.float32), np.asarray(o.faces, np.int32), target_count=tri, agg=4)); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices()
     if juntas or tapa: s = tapar_furos(s, tapa or juntas['tapa'])
-    atlas = xatlas.Atlas(); atlas.add_mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.uint32), np.asarray(s.vertex_normals, np.float32)); op = xatlas.PackOptions(); op.resolution = lado; op.padding = 3; op.bilinear = True; atlas.generate(pack_options=op)
-    vm, nf, nuv = atlas[0]; P, N = np.asarray(s.vertices)[vm], np.asarray(s.vertex_normals)[vm]; assert np.isfinite(N).all() and len(P) < 65536
+    nv = np.asarray(s.vertex_normals)
+    if nome in LISO:
+        s = trimesh.Trimesh(o.vertices, o.faces, process=False)
+        if tapa: s = tapar_furos(s, tapa)
+        v, nv, f = lisar(s, tri, *LISO[nome]); s = trimesh.Trimesh(v, f, process=False)
+    atlas = xatlas.Atlas(); atlas.add_mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.uint32), np.asarray(nv, np.float32)); op = xatlas.PackOptions(); op.resolution = lado; op.padding = 3; op.bilinear = True; atlas.generate(pack_options=op)
+    vm, nf, nuv = atlas[0]; P, N = np.asarray(s.vertices)[vm], nv[vm]; assert np.isfinite(N).all() and len(P) < 65536
     tex, cheio = assar(P, N, nf, nuv, lado, pts, nor, cor); Image.fromarray((tex * 255).astype(np.uint8)).save(f'modelos/{nome}.webp', quality=92, method=6)
     b64 = lambda x, t: base64.b64encode(np.asarray(x, t).tobytes()).decode(); outra = mais or {}
     if juntas: osso, w, outra = pesos_monstro(np.asarray(s.vertices), s.edges_unique, cor[cKDTree(pts).query(s.vertices, 15)[1]].mean(1), juntas); outra.update(osso=b64(osso[vm], 'u1'), peso=b64(w[vm], '<f4'))
