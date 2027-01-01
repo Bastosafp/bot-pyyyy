@@ -5138,6 +5138,22 @@ function raidAnimarLogVisual(log, pacoteTurno) {
         }
         return;
     }
+    // ☠️ Maldição, Praga e Armadura de Ossos: todo o grupo vê o efeito no lugar certo.
+    if (log?.tipo === "necro_efeito") {
+        const noHeroi = log.necro === "armadura" || log.necro === "absorveu";
+        const palco = noHeroi ? "raid-sprite-heroi" : "raid-sprite-mob";
+        if (log.anim_effect) {
+            if (window.AudioManager) window.AudioManager.tocarSFX("som_magia");
+            window.animarMagiaSpriteGrid?.(palco, log.anim_effect, { semFallback: true });
+        }
+        raidAnimarNumero(palco, noHeroi ? `🦴 ${Number(log.escudo || log.absorvido) || 0}` : (log.necro === "praga" ? "🦠" : "☠️ DEF ↓"), false);
+        return;
+    }
+    if (log?.tipo === "necro_dano") {
+        raidTremerSprite("raid-sprite-mob");
+        raidAnimarNumero("raid-sprite-mob", `🦠 -${raidDanoDoLog(log)}`, false);
+        return;
+    }
     if (log?.is_attack_event === false || (!log?.is_inimigo && !log?.alvo_id)) return;
     const inimigo = !!log.is_inimigo;
     const dano = raidDanoDoLog(log);
@@ -5890,7 +5906,7 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
                     actor: log.autor_nome || log.autor_id || "Sistema",
                     text: mensagem,
                     detail: mensagem,
-                    dano: log.dano,
+                    dano: log.tipo === "necro_efeito" ? undefined : log.dano,
                     golpe: log.golpe,
                     total_hits: log.total_hits,
                     critico: log.critico || mensagem.toLowerCase().includes("crítico"),

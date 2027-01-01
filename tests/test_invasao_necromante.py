@@ -1,0 +1,166 @@
+"""Maldição, Praga e Armadura de Ossos na luta em grupo da Invasão do Reino."""
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+from bson import ObjectId
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import modules.player.combat_stats as combat_stats
+import modules.player.core as core
+from modules.combat import combat_raid_engine as raid_engine
+
+MALDICAO = "necromante_maldicao_decadencia"
+ARMADURA = "necromante_armadura_ossos"
+PRAGA = "evo_necro_praga_necrotica"
+NECRO, ALIADO = str(ObjectId()), str(ObjectId())
+
+
+class Colecao:
+    def __init__(self, fichas):
+        self.fichas = fichas
+
+    def find_one(self, filtro, *_):
+        return dict(self.fichas[str(filtro["_id"])])
+
+    def update_one(self, *_, **__):
+        pass
+
+
+async def _stats(_):
+    return {"attack": 300, "magic_attack": 500, "defense": 50, "max_hp": 1000, "initiative": 0, "luck": 0}
+
+
+async def _nada(*_):
+    pass
+
+
+class InvasaoNecromanteTest(unittest.TestCase):
+    def setUp(self):
+        self.raridade = "comum"
+        self.fichas = {
+            uid: {"_id": ObjectId(uid), "class": "necromante", "level": 40, "inventory": {}, "legiao_necro": [],
+                  "equipped_skills": {"1": MALDICAO, "2": ARMADURA, "3": PRAGA}}
+            for uid in (NECRO, ALIADO)
+        }
+        for alvo, nome, valor in (
+            (core, "users_collection", Colecao(self.fichas)), (core, "clear_player_cache", _nada),
+            (combat_stats, "get_combat_stats", _stats),
+            (raid_engine.random, "uniform", lambda a, b: 1.0), (raid_engine.random, "random", lambda: 0.99),
+        ):
+            p = patch.object(alvo, nome, valor)
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(raid_engine.RAIDS_ATIVAS.clear)
+
+    def _raid(self, aliado=False, lacaio=False, hp_chefe=90000, mp=500):
+        heroi = lambda uid: {"id": uid, "sid": uid, "nome": uid[-3:], "hp": 1000, "max_hp": 1000, "mp": mp, "max_mp": 500,
+                             "initiative": 0, "attack": 300, "defense": 0, "magic_attack": 500, "classe": "necromante", "tipo": "player"}
+        mob = lambda mid, hp, chefe: {"id": mid, "nome": mid, "hp": hp, "max_hp": hp, "attack": 200, "defense": 200, "is_boss": chefe, "tipo": "mob"}
+        herois = [NECRO] + [ALIADO] * aliado
+        monstros = {"chefe": mob("chefe", hp_chefe, True), **({"lacaio": mob("lacaio", 90000, False)} if lacaio else {})}
+        self.raid = raid_engine.RAIDS_ATIVAS["r"] = {
+            "raid_id": "r", "jogadores": {h: heroi(h) for h in herois}, "monstros": monstros, "ordem_turnos": [*herois, *monstros],
+            "turno_index": 0, "ativa": True, "metadata": {}, "cooldowns_raid": {}, "participacao": {}, "legioes": {},
+        }
+        for h in self.raid["jogadores"].values():
+            h["hp"] = h["max_hp"] = 100000
+        return self.raid
+
+    def _age(self, acao="atacar", skill=None, quem=NECRO, alvo="chefe"):
+        skill_base = raid_engine_skill(skill, self.raridade) if skill else None
+        with patch("modules.game_data.skills.get_skill_data_with_rarity", lambda *_: skill_base or {}):
+            return raid_engine.processar_turno_raid("r", quem, acao, alvo, skill)
+
+    def _dano(self, pacote, acao="atacar"):
+        return [log["dano"] for log in pacote["log"] if log.get("acao") == acao]
+
+    def test_maldicao_baixa_a_defesa_para_todo_o_grupo_por_tres_turnos(self):
+        raid = self._raid(aliado=True)
+        pacote = self._age("magia", MALDICAO)
+        log = pacote["log"][0]
+        self.assertEqual((log["tipo"], log["necro"], log["anim_effect"], log["dano"]), ("necro_efeito", "maldicao", "maldicao_decadencia", 0))
+        self.assertEqual(raid["monstros"]["chefe"]["hp"], 90000)
+        self.assertEqual(raid["jogadores"][NECRO]["mp"], 485)
+        normal, amaldicoado = 300 - 200 * 0.85, 300 - 170 * 0.85
+        self.assertEqual(self._dano(self._age(quem=ALIADO)), [int(amaldicoado)])
+        for esperado in (amaldicoado, amaldicoado, amaldicoado, normal):
+            self.assertEqual(self._dano(self._age()), [int(esperado)])
+            self._age(quem=ALIADO)
+
+    def test_maldicao_lendaria_baixa_tambem_o_ataque_do_chefe(self):
+        self._raid()
+        self.assertEqual(self._dano(self._age(), "ataque_inimigo"), [200])
+        self.raridade = "lendaria"
+        self.assertEqual(self._dano(self._age("magia", MALDICAO), "ataque_inimigo"), [180])
+
+    def test_queda_do_necromante_encerra_a_maldicao_dele(self):
+        raid = self._raid(aliado=True)
+        self._age("magia", MALDICAO)
+        raid["jogadores"][NECRO]["hp"] = 1
+        with patch.object(raid_engine.random, "choice", lambda _: raid["jogadores"][NECRO]):
+            self._age(quem=ALIADO)
+        self.assertNotIn("maldicao_necro", raid["monstros"]["chefe"])
+
+    def test_armadura_segura_o_golpe_e_acaba(self):
+        raid = self._raid()
+        pacote = self._age("magia", ARMADURA)
+        self.assertEqual(pacote["log"][0]["escudo"], 15000)
+        self.assertEqual(raid["monstros"]["chefe"]["hp"], 90000)
+        self.assertEqual(raid["jogadores"][NECRO]["hp"], 100000)
+        self.assertEqual([log["absorvido"] for log in pacote["log"] if log.get("necro") == "absorveu"], [200])
+        vidas = []
+        for _ in range(3):
+            self._age()
+            vidas.append(raid["jogadores"][NECRO]["hp"])
+        self.assertEqual(vidas, [100000, 100000, 99800])
+
+    def test_armadura_lendaria_protege_o_aliado(self):
+        raid = self._raid(aliado=True)
+        self.raridade = "lendaria"
+        self._age("magia", ARMADURA)
+        with patch.object(raid_engine.random, "choice", lambda _: raid["jogadores"][ALIADO]):
+            self._age(quem=ALIADO)
+        self.assertEqual(raid["jogadores"][ALIADO]["hp"], 100000)
+
+    def test_praga_fere_por_quatro_turnos_mesmo_trocando_de_alvo(self):
+        raid = self._raid(lacaio=True)
+        self.fichas[NECRO]["class"] = self._classe_da_praga()
+        self._age("magia", PRAGA)
+        self.assertEqual(raid["monstros"]["chefe"]["hp"], 90000 - 60)
+        for _ in range(4):
+            self._age(alvo="lacaio")
+        self.assertEqual(raid["monstros"]["chefe"]["hp"], 90000 - 240)
+        self.assertEqual(raid["participacao"][NECRO]["dano"], 240 + 4 * 130)
+
+    def test_praga_que_derruba_o_chefe_defende_a_frente(self):
+        self._raid(lacaio=True, hp_chefe=100)
+        self.fichas[NECRO]["class"] = self._classe_da_praga()
+        self._age("magia", PRAGA)
+        pacote = self._age(alvo="lacaio")
+        self.assertEqual((pacote["raid_encerrada"], pacote["resultado"]), (True, "vitoria"))
+
+    def test_sem_mana_ou_sem_a_evolucao_nao_gasta_nada(self):
+        raid = self._raid(mp=5)
+        self.assertIn("Mana insuficiente", self._age("magia", MALDICAO)["log"][0]["texto"])
+        self._raid()
+        self.assertIn("evolução", self._age("magia", PRAGA)["log"][0]["texto"])
+        self.assertEqual((raid["jogadores"][NECRO]["mp"], self.raid["jogadores"][NECRO]["mp"], self.raid["turno_index"]), (5, 500, 0))
+
+    def _classe_da_praga(self):
+        from modules.game_data.class_evolution import EVOLUTIONS
+        from modules.skill_progression import skill_is_available_to_class
+
+        return next(e["to"] for lista in EVOLUTIONS.values() for e in lista if skill_is_available_to_class(e["to"], PRAGA))
+
+
+def raid_engine_skill(skill_id, raridade):
+    from modules.game_data.skills import SKILL_DATA
+
+    base = SKILL_DATA[skill_id]
+    return {**base, **base["rarity_effects"][raridade]}
+
+
+if __name__ == "__main__":
+    unittest.main()
