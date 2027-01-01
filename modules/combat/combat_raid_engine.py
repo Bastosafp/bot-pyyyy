@@ -244,6 +244,7 @@ def criar_sala_raid(raid_id, grupo_jogadores, monstros_gerados, socketio, metada
             "is_boss": bool(mob.get("is_boss", False)),
             "golpe_especial": str((mob.get("special_attack") or {}).get("name") or "Golpe Devastador").strip("! "),
             "initiative": int(mob.get("initiative", -100) or -100),
+            "golpe_minimo": float(mob.get("golpe_minimo", 0) or 0),
             "attack": int(mob.get("attack", mob.get("ataque", 10)) or 10),
             "defense": int(mob.get("defense", mob.get("defesa", 3)) or 3),
             "tipo": "mob",
@@ -830,12 +831,11 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
                     })
                     continue
             atk_mob = int(mob.get("attack", 10) or 10)
-            if mob.get("is_boss"):
-                atk_mob = max(atk_mob, 60)
             atk_mob = necro_hab.atacante_amaldicoado({"attack": atk_mob}, None, mob)["attack"]
             for vitima in herois_vivos if especial else [random.choice(herois_vivos)]:
                 bruto = atk_mob * random.uniform(0.90, 1.15)
-                sem_bencao, dano_mob = (max(1, int(bruto - defesa * 0.55)) for defesa in (int(vitima.get("defense", 0) or 0), raid_apoio.defesa_abencoada(vitima)))
+                minimo = max(1, int(int(vitima.get("max_hp", 1) or 1) * mob.get("golpe_minimo", 0)))
+                sem_bencao, dano_mob = (max(minimo, int(bruto - defesa * 0.55)) for defesa in (int(vitima.get("defense", 0) or 0), raid_apoio.defesa_abencoada(vitima)))
                 defendeu = especial and vitima.pop("defendendo", False)
                 if especial:
                     cheio = int(dano_mob * FORCA_DO_ESPECIAL)

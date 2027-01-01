@@ -6,7 +6,7 @@ import threading
 import time
 import asyncio # Caso precises de rodar a função async
 from modules.combat.rewards import processar_recompensa_abate
-from modules.combat import invasao_premio
+from modules.combat import invasao_forca, invasao_premio
 from bson.objectid import ObjectId
 from modules.player.combat_stats import get_combat_stats_sync, aplicar_combat_stats_no_player
 try:
@@ -1076,7 +1076,7 @@ class GerenciadorInvasao:
             raid_state = criar_sala_raid(
                 raid_id,
                 jogadores_na_raid,
-                monstros_na_raid,
+                invasao_forca.ajustar(monstros_na_raid, [int(j.get("level", 1) or 1) for j in jogadores_na_raid], int(getattr(self, "onda_atual", 1) or 1)),
                 self.socketio,
                 metadata={
                     "tipo_evento": "invasao_reino",
