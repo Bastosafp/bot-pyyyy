@@ -191,7 +191,11 @@ window.renderSePvP = async function() {
 // ==========================================
 
 // Esta função será chamada pelo Socket.IO quando o servidor processar a matemática do turno
-window.processarAnimacaoTurnoPvP = async function(pacoteTurno) {
+// um turno de cada vez: se o rival responde antes de a cena acabar, o dele espera
+let filaDeTurnosPvP = Promise.resolve();
+window.processarAnimacaoTurnoPvP = pacoteTurno => filaDeTurnosPvP = filaDeTurnosPvP.then(() => animarTurnoPvP(pacoteTurno)).catch(console.error);
+
+async function animarTurnoPvP(pacoteTurno) {
     await window.Coliseu3D?.pronto(); // o rival pode jogar antes de a arena abrir aqui
     // 👇 ADICIONAR ESTE BLOCO AQUI LOGO NO INÍCIO DA FUNÇÃO 👇
     if (pacoteTurno.atacante_sid === window.eldoraSocket.id) {
@@ -199,16 +203,19 @@ window.processarAnimacaoTurnoPvP = async function(pacoteTurno) {
             window.dadosPvPAtual.meuMpAtual = pacoteTurno.novo_mp;
             atualizarBarraPvP('bar-mp-jogador-pvp', window.dadosPvPAtual.meuMpAtual, window.dadosPvPAtual.meuMpMax);
         }
-        if (pacoteTurno.cooldowns !== undefined && window.perfilDadosGlobais) {
-            window.perfilDadosGlobais.cooldowns = pacoteTurno.cooldowns;
-        }
     }
+    const minhasRecargas = pacoteTurno.recargas?.[window.eldoraSocket.id];
+    if (minhasRecargas && window.perfilDadosGlobais) window.perfilDadosGlobais.cooldowns = minhasRecargas;
     let indexAcao = 0;
     
     // Esconde o painel de "aguardando..." durante a animação
     document.getElementById('pvp-bloqueio-turno').style.display = 'none';
 
-    async function lerProximoLogPvP() {
+    let terminou;
+    const fimDoTurno = new Promise(ok => terminou = ok);
+    const lerProximoLogPvP = () => mostrarLinhaPvP().catch(erro => { console.error(erro); terminou(); });
+
+    async function mostrarLinhaPvP() {
         if (indexAcao >= pacoteTurno.log.length) {
             acertarVidasPvP(pacoteTurno.vidas);
             
@@ -221,6 +228,7 @@ window.processarAnimacaoTurnoPvP = async function(pacoteTurno) {
                 const painelBloqueio = document.getElementById('pvp-bloqueio-turno');
                 if (painelBloqueio) painelBloqueio.textContent = 'Aguardando turno do adversário...';
             }
+            terminou();
             return;
         }
 
@@ -233,7 +241,8 @@ window.processarAnimacaoTurnoPvP = async function(pacoteTurno) {
         const falhaAtacante = txtAcao.includes("FALHOU") || txtAcao.includes("INSUFICIENTE") || acao.tipo_skill === "erro";
         let ehFalha = falhaAtacante || alvoEsquivou;
         let ehDefesa = alvoDefendeu;
-        let ehCura = acao.tipo_skill === "support" || txtAcao.includes("CURA") || txtAcao.includes("CUROU");
+        const ehFeitico = acao.tipo_skill === "debuff"; // Maldição e Praga: o texto fala em cura, mas enfraquece o alvo
+        let ehCura = !ehFeitico && (acao.tipo_skill === "support" || txtAcao.includes("CURA") || txtAcao.includes("CUROU"));
         let ehCritico = !!acao.critico || txtAcao.includes("CRÍTICO");
         let danoCausado = Math.max(0, Number(acao.dano) || 0);
         const arena3d = window.Coliseu3D?.ativa();
@@ -256,10 +265,10 @@ window.processarAnimacaoTurnoPvP = async function(pacoteTurno) {
             actor: nomeAtacante,
             text: acao.texto || "Ação de combate.",
             detail: acao.texto || "Ação de combate.",
-            title: numeroGolpe ? `Golpe ${numeroGolpe}${totalGolpes ? `/${totalGolpes}` : ""}` : ehAtaqueDuplo ? "Ataque duplo" : undefined,
+            title: acao.titulo ? acao.titulo : numeroGolpe ? `Golpe ${numeroGolpe}${totalGolpes ? `/${totalGolpes}` : ""}` : ehAtaqueDuplo ? "Ataque duplo" : undefined,
             golpe: numeroGolpe,
             total_hits: totalGolpes,
-            value: ehInfo || ehFalha || ehDefesa || ehCura ? null : danoCausado,
+            value: (ehInfo && !danoCausado) || ehFeitico || ehFalha || ehDefesa || ehCura ? null : danoCausado,
             unit: "DANO",
             tone: ehDefesa ? "defense" : ehFalha ? "dodge" : ehCritico ? "critical" : ehCura ? "support" : ehAtaqueDuplo || euSouOAtacante ? "player" : "enemy",
             is_inimigo: !euSouOAtacante,
@@ -267,8 +276,10 @@ window.processarAnimacaoTurnoPvP = async function(pacoteTurno) {
         });
 
         if (ehInfo) {
+            if (danoCausado > 0) mostrarNumeroDano(alvoId, `-${danoCausado}`); // praga
+            if (acao.atordoado) mostrarNumeroDano(acao.atordoado === window.eldoraSocket.id ? meuSpriteId : oponenteSpriteId, '💫 ATORDOADO');
             indexAcao++;
-            setTimeout(lerProximoLogPvP, 360);
+            setTimeout(lerProximoLogPvP, danoCausado || acao.atordoado ? 800 : 360);
             return;
         }
 
@@ -316,7 +327,8 @@ window.processarAnimacaoTurnoPvP = async function(pacoteTurno) {
     }
     
     lerProximoLogPvP();
-};
+    return fimDoTurno;
+}
 
 // ==========================================
 // 5. HELPER ANIMATIONS (COM FLIP CORRIGIDO)

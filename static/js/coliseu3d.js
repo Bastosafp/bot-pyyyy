@@ -26,7 +26,7 @@
     window.Coliseu3D = {
         abrir, fechar, ativa: () => !!A, pronto: () => abrindo,
         // devolve a promessa do instante em que o golpe acerta
-        golpear(eu, acao) { if (!A) return null; const cor = CORES[elementoDaHabilidade(null, null, acao.anim_effect)]; return A.luta.golpear(cor ? 'conjurar' : 'arma', cor, !eu); },
+        golpear(eu, acao) { if (!A) return null; const cor = acao.tipo_skill === 'debuff' ? 0x8b5cf6 : CORES[elementoDaHabilidade(null, null, acao.anim_effect)]; return A.luta.golpear(cor ? 'conjurar' : 'arma', cor, !eu); },
         amparar: eu => A?.luta.amparar(undefined, !eu),
         reagir(eu, nome, forte) { if (!A) return false; A.luta.reagir(eu, nome, forte); if (forte || nome !== 'apanhar') A.torcer(forte ? 1 : .5); return true; },
         fim(euVenci) { if (!A) return; A.luta.cair(euVenci); A.luta.vencer(!euVenci); A.torcer(6); }

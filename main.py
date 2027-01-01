@@ -3865,25 +3865,14 @@ def handle_acao_pvp(dados):
         else:
             log_turno.extend(regras_duelo.agir(atacante, alvo, acao, skill_id))
 
-        if alvo['hp'] <= 0:
-            vencedor_sid = atacante['sid']
+        # Praga, atordoar e a ação do espelho seguem no mesmo pacote, para evitar animações concorrentes no navegador.
+        espelho_sid = duelo["jogador_b"]["sid"] if duelo.get("espelho") else None
+        resto, proximo_turno_sid, vencedor_sid = regras_duelo.passar_vez(atacante, alvo, espelho_sid)
+        log_turno.extend(resto)
 
-    if duelo.get("espelho") and not vencedor_sid:
-        # O espelho joga automaticamente depois da ação do jogador; os dois turnos
-        # seguem no mesmo pacote para evitar animações concorrentes no navegador.
-        espelho = duelo["jogador_b"]
-        heroi = duelo["jogador_a"]
-        try:
-            log_turno.extend(regras_duelo.comecar_vez(espelho))
-            log_turno.extend(regras_duelo.agir(espelho, heroi, "atacar"))
-        except Exception:
-            app.logger.exception("Falha na ação automática do espelho do Coliseu")
-            log_turno.append({"autor_sid": espelho["sid"], "texto": "O adversário perdeu a concentração e não conseguiu atacar.", "dano": 0, "tipo_skill": "info", "anim_effect": ""})
-        if heroi["hp"] <= 0:
-            vencedor_sid = espelho["sid"]
-
-    proximo_turno_sid = (duelo["jogador_a"]["sid"] if duelo.get("espelho") else alvo["sid"]) if not vencedor_sid else None
-    if not vencedor_sid:
+    if vencedor_sid:
+        proximo_turno_sid = None
+    else:
         duelo['turno_de'] = proximo_turno_sid
 
     pacote_animacao = {
@@ -3892,7 +3881,8 @@ def handle_acao_pvp(dados):
         "vidas": {lado["sid"]: lado["hp"] for lado in (duelo["jogador_a"], duelo["jogador_b"])},
         "atacante_sid": sid, 
         "novo_mp": atacante['mp'], 
-        "cooldowns": atacante['db'].get('cooldowns', {}), 
+        # dos dois: quem perde a vez atordoado também tem a recarga andando
+        "recargas": {lado["sid"]: lado["db"].get("cooldowns", {}) for lado in (duelo["jogador_a"], duelo["jogador_b"])},
         "proximo_turno_sid": proximo_turno_sid
     }
 
