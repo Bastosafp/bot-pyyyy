@@ -24,6 +24,9 @@ CLASSES = {'necromante': {'cabelo': 1.35, 'marca': [[(.140, 1.345), (.166, 1.345
            'assassino_f': {'base': 'aventureira', 'altura': 2.01, 'anda': (-.012, -.035), 'comprido': True, 'fio': (1.7, .13, .42), 'tinta': (.84, .8, 1), 'pele': (.98, .83, .72), 'cabelo': 1, 'olho': None, 'furos': .16, 'pontinhos': True, 'marca': [], 'cor_marca': (0, 0, 0), 'desenho': {'x': 1000, 'y': (650, 1.441), 'passo': (.00113, .00113), 'livre': True, 'franja': .85, 'todo': (.84, .8, 1)}},
            'curandeiro': {'louro': True, 'fio': (1.66, .25, .85), 'altura': 2.09, 'tinta': (1, .76, .47), 'pele': (.99, .84, .7), 'cabelo': 1, 'olho': None, 'furos': .16, 'gola': True, 'pontinhos': True, 'marca': [], 'cor_marca': (0, 0, 0), 'desenho': {'x': 1000, 'y': (656, 1.441), 'passo': (.00114, .00114), 'livre': True, 'louro': 1.05, 'todo': (1, .76, .47)}},
            'curandeiro_f': {'base': 'aventureira', 'louro': True, 'altura': 1.95, 'anda': (-.012, -.035), 'comprido': True, 'fio': (1.7, .25, .85), 'tinta': (1, .78, .55), 'pele': (.99, .84, .72), 'cabelo': 1, 'olho': None, 'furos': .16, 'pontinhos': True, 'marca': [], 'cor_marca': (0, 0, 0), 'desenho': {'x': 998, 'y': (652, 1.441), 'passo': (.00113, .0011), 'livre': True, 'louro': 1.05, 'todo': (1, .78, .55)}},
+           # lado = [acima desta altura, atrás deste z] tudo é cabelo: a IA inventou a cabeça raspada dos lados e tiras vermelhas; fita = [de, até] a altura em que o vermelho é mesmo a fita do coque
+           'samurai': {'fio': (1.7, .12, .36), 'lado': (1.52, .17), 'fita': (1.9, 2), 'altura': 2.135, 'tinta': (1, .96, 1), 'pele': (.97, .8, .66), 'cabelo': 1, 'olho': None, 'furos': .16, 'gola': True, 'pontinhos': True, 'marca': [], 'cor_marca': (0, 0, 0), 'desenho': {'x': 1000, 'y': (657, 1.441), 'passo': (.00118, .00118), 'livre': True, 'franja': .9, 'todo': (1, .96, 1)}},
+           'samurai_f': {'base': 'aventureira', 'preto': True, 'fio': (1.7, .12, .36), 'fita': (1.86, 1.99), 'altura': 2.08, 'anda': (-.012, -.035), 'comprido': True, 'tinta': (1, .96, 1), 'pele': (.98, .83, .72), 'cabelo': 1, 'olho': None, 'furos': .16, 'pontinhos': True, 'marca': [], 'cor_marca': (0, 0, 0), 'desenho': {'x': 1002, 'y': (671, 1.441), 'passo': (.00113, .00113), 'livre': True, 'franja': .9, 'limpo': 1.38, 'todo': (1, .96, 1)}},
            # moreno = [centro em y, raio em x e em y] do rosto que vem inteiro do desenho, com tatuagem e mechas; só a pele troca de tom, porque aqui ela não é a parte mais clara
            'berserker': {'altura': 2.143, 'cabelo': 1.15, 'olho': None, 'furos': .16, 'gola': True, 'pontinhos': True, 'marca': [], 'cor_marca': (0, 0, 0), 'desenho': {'x': 1001, 'y': (652, 1.441), 'passo': (.00112, .00118), 'moreno': (1.45, .24, .24)}},
            'berserker_f': {'base': 'aventureira', 'altura': 2.135, 'anda': (-.012, -.035), 'comprido': True, 'prata': True, 'cabelo': 1.15, 'olho': None, 'furos': .16, 'pontinhos': True, 'marca': [], 'cor_marca': (0, 0, 0), 'desenho': {'x': 999, 'y': (660, 1.441), 'passo': (.0011, .0012), 'moreno': (1.45, .24, .24)}},  # prata = os brincos e o prendedor vieram verdes, e as pontas do cabelo, roxas
@@ -61,6 +64,10 @@ def eh_louro(p, c, lim=1.17):
     """Amarelo, enquanto a pele é rosada e a regata é quase branca; fora do short verde."""
     return (c[..., 1] > c[..., 2] * lim) & (c[..., 1] < c[..., 0] * .96) & (p[..., 1] > .78)
 
+def eh_preto(p, c):
+    """Preto neutro, que eh_cabelo e eh_castanho não pegam; fora do short verde e do contorno da regata."""
+    return (c.max(-1) < .42) & (c[..., 1] < c[..., 0] * 1.12) & (p[..., 1] > .78) & ((p[..., 1] > 1.2) | (p[..., 2] < .02) | (np.abs(p[..., 0]) > .2))
+
 def cair_mecha(v, x, y, graus):
     """Dobra para baixo, na altura da orelha, a mecha que passa de x para o lado, atrás da cabeça."""
     a = np.radians(graus) * passa(v[:, 0], x - .06, x + .16) * passa(v[:, 2], -.06, -.14) * passa(v[:, 1], y + .12, y - .08) * passa(v[:, 1], .98, 1.08); d = v[:, :2] - [x, y]; r = v.copy()
@@ -73,11 +80,11 @@ def copiar_rosto(p, n, c, foto, m, alisa=True):
     X, Y = m['x'] + p[:, 0] / m['passo'][0], m['y'][0] - (y - m['y'][1]) / m['passo'][1]; q = d[Y.astype(int).clip(0, 1999), X.astype(int).clip(0, 1999)]; roxo = (q[:, 2] > q[:, 1] * 1.15) & (q[:, 0] < .8)
     if m.get('moreno'):
         a, rx, ry = m['moreno']; k = frente & ((x / rx) ** 2 + ((y - a) / ry) ** 2 < 1); k &= ~((claro < .42) & (p[:, 2] > np.median(p[k & (x < .06) & (np.abs(y - 1.55) < .05) & (claro > .55), 2]) + .03)); s = q[k]; carne = passa(s.max(1), .5, .62) * passa(s[:, 0] / s[:, 2], 1.45, 1.6) * passa(s[:, 1] / s[:, 0], .52, .58); c[k] = s * (1 - carne[:, None]) + pele * carne[:, None]; print('rosto inteiro do desenho', k.sum()); return c
-    olho = frente & (((x - .147) / .083) ** 2 + ((y - 1.441) / .08) ** 2 < 1); boca = frente & (x < .06) & (y > 1.262) & (y < 1.31); nariz = frente & (x < .02) & (y > 1.31) & (y < 1.37); marca = frente & (p[:, 0] > .12) & (p[:, 0] < .205) & (y > 1.258) & (y < 1.38) & roxo & (claro > .3)
+    olho = frente & (((x - .147) / .083) ** 2 + ((y - 1.441) / .08) ** 2 < 1); boca = frente & (x < .06) & (y > 1.262) & (y < 1.31); nariz = frente & (x < .02) & (y > 1.31) & (y < 1.37); marca = frente & (p[:, 0] > .12) & (p[:, 0] < .205) & (y > 1.258) & (y < 1.38) & roxo & (claro > .3) & ('limpo' not in m)
     if not alisa and not m.get('livre'): olho &= ~((c[:, 0] > c[:, 2] * 1.8) & (c[:, 0] > c[:, 1] * 1.2) & (claro < .62))  # a franja na frente do olho continua cabelo
     if m.get('livre') and not m.get('todo'): c[frente & (((x - .147) / .14) ** 2 + ((y - 1.441) / .125) ** 2 < 1) & (c[:, 0] < c[:, 2] * 2)] = pele  # sobras do olho borrado em volta do novo
     for k in (olho, boca, nariz, marca): g = (passa(q[k].max(1), .8, .95) * passa(q[k, 0] - q[k, 2], .1, .2))[:, None]; c[k] = q[k] * (1 - g) + pele * g
-    if m.get('todo'): k = frente & ((x / .23) ** 2 + ((y - 1.46) / .2) ** 2 < 1); g = (passa(q[k].max(1), .8, .95) * passa(q[k, 0] - q[k, 2], .1, .2))[:, None]; c[k] = q[k] * (1 - g) + pele * g; k &= ~olho & (q.max(1) < .5) & (y > 1.47); c[k] = np.outer(np.clip(q[k].max(1) * m.get('franja', 1.35), .16, .6), m['todo'])  # franja no tom do cabelo
+    if m.get('todo'): k = frente & ((x / .23) ** 2 + ((y - 1.46) / .2) ** 2 < 1) & ~((q.max(1) < .7) & (y < m.get('limpo', 0)) & ~olho & ~boca & ~nariz); g = (passa(q[k].max(1), .8, .95) * passa(q[k, 0] - q[k, 2], .1, .2))[:, None]; c[k] = q[k] * (1 - g) + pele * g; k &= ~olho & (q.max(1) < .5) & (y > 1.47); c[k] = np.outer(np.clip(q[k].max(1) * m.get('franja', 1.35), .16, .6), m['todo'])  # franja no tom do cabelo
     if m.get('louro'): k = frente & ((x / .23) ** 2 + ((y - 1.46) / .2) ** 2 < 1) & ~olho & (y > 1.44) & (q[:, 0] > q[:, 2] * 1.42); c[k] = np.outer(np.clip(q[k].max(1) * m['louro'], .25, .85), m['todo'])  # a franja do desenho no mesmo tom do resto
     print('rosto do desenho', olho.sum(), boca.sum(), marca.sum()); return c
 
@@ -95,7 +102,7 @@ def sem_pontinhos(p, c, tudo=False):
     k = np.flatnonzero((p[:, 2] > .05) & (p[:, 1] > 1.19) & (p[:, 1] < 1.56) & (np.abs(p[:, 0]) < .3)) if not tudo else np.arange(len(p)); c = c.copy(); velha = c[k]
     c[k] = np.median(velha[cKDTree(p[k]).query(p[k], 24 if tudo else 60, workers=4)[1]], 1); return c
 
-def quem_e_cabelo(c): return eh_louro if c.get('louro') else eh_castanho if c.get('tinta') or c.get('prata') else eh_cabelo
+def quem_e_cabelo(c): return eh_louro if c.get('louro') else eh_preto if c.get('preto') else eh_castanho if c.get('tinta') or c.get('prata') else eh_cabelo
 
 def main(entrada, nome, tri=6000, foto=None):
     c = CLASSES[nome]; base = c.get('base', 'aventureiro'); comprido = c.get('comprido'); d = json.load(open(f'modelos/{base}.json')); le = lambda k, t, n: np.frombuffer(base64.b64decode(d[k]), t).reshape(-1, n)
@@ -113,10 +120,13 @@ def main(entrada, nome, tri=6000, foto=None):
         verm = (cor[:, 1] < cor[:, 0] * .62) & (claro > .2) & (cor[:, 2] > cor[:, 0] * .3) & (pts[:, 1] > 1.1); g = passa(cor[verm, 1] / cor[verm, 0], .62, .52)[:, None]; cor[verm] = cor[verm] * (1 - g) + g * pele * (.78 + .2 * claro[verm, None]); marrom = ~verm & (cor[:, 0] > cor[:, 2] * 1.8) & (cor[:, 1] > cor[:, 0] * .5); cor[marrom] *= 1 + (c['castanho'] - 1) * passa(claro[marrom], .75, .4)[:, None]
     else: cor[cabelo] = np.clip(cor[cabelo] * c['cabelo'], 0, 1)
     if c.get('tinta'):
-        k = pts[:, 1] > .7; cor[k] = sem_pontinhos(pts[k], cor[k], tudo=True); k = eh_castanho(pts, cor) | (eh_louro(pts, cor) if comprido and c.get('louro') else False); cor0 = cor.copy(); topo, escuro, brilho = c.get('fio', (1.74, 0, .85)); fio = k | ((pts[:, 1] > topo) | ((pts[:, 2] < -.05) & (pts[:, 1] > 1.25)) | (np.abs(pts[:, 0]) > .46)) & (pts[:, 1] > 1.2)
+        k = pts[:, 1] > .7; cor[k] = sem_pontinhos(pts[k], cor[k], tudo=True); k = eh_castanho(pts, cor) | (quem_e_cabelo(c)(pts, cor) if comprido else False); cor0 = cor.copy(); topo, escuro, brilho = c.get('fio', (1.74, 0, .85)); fio = k | ((pts[:, 1] > topo) | ((pts[:, 2] < -.05) & (pts[:, 1] > 1.25)) | (np.abs(pts[:, 0]) > .46)) & (pts[:, 1] > 1.2)
         if c.get('fio'): fio |= (pts[:, 1] > 1.5) & (pts[:, 2] < .1) & (cor[:, 2] > cor[:, 0] * .9) | (pts[:, 1] > 1.22) & (cor.max(1) < .16)  # brilho azulado e manchas pretas perto da orelha
         if c.get('louro') and not comprido: fio |= (pts[:, 1] > 1.2) & ((cor[:, 1] > cor[:, 0] * .77) & (cor[:, 2] < cor[:, 0] * .64) | (cor[:, 1] > cor[:, 0] * .84)) & ~(rosto & (((np.abs(pts[:, 0]) - .147) / .085) ** 2 + ((pts[:, 1] - 1.441) / .085) ** 2 < 1))  # cabelo claro: amarelo, enquanto a pele é rosada
+        if c.get('lado'): fio |= (pts[:, 1] > c['lado'][0]) & (pts[:, 2] < c['lado'][1])
         carne = ~fio & (pts[:, 1] > 1.1) & (cor.max(1) > .45); cor[carne] = np.clip(cor[carne] * (np.array(c['pele']) / np.median(cor[carne & (pts[:, 2] > .1) & (np.abs(pts[:, 0]) < .1) & (pts[:, 1] > 1.29) & (pts[:, 1] < 1.4)], 0)), 0, 1); pele = np.array(c['pele']); cor[fio] = np.clip(np.outer(np.clip(cor[fio].max(1) * 1.45, escuro, brilho), c['tinta']), 0, 1)
+        if c.get('lado'): k = (pts[:, 1] > c['lado'][0]) & ((pts[:, 2] < c['lado'][1]) & (cor0.max(1) > .4) | (np.abs(pts[:, 0]) > .2) & (cor0[:, 0] > cor0[:, 1] * 1.8) | (pts[:, 2] < c['lado'][1]) & (cor0[:, 0] > cor0[:, 1] * 1.5)); cor[k] = np.array(c['tinta']) * .15
+        if c.get('fita'): k = (pts[:, 1] > c['fita'][0]) & (pts[:, 1] < c['fita'][1]) & (cor0[:, 0] > cor0[:, 1] * 1.8) & (cor0.max(1) > .15); cor[k] = np.outer(np.clip(cor0[k, 0] * 1.5, .35, .75), (1, .16, .15))
     marca = rosto & (claro > .6) & np.any([dentro(pts, p) for p in c['marca']], 0); cor[marca] = c['cor_marca']; print('olho', olho.sum(), 'marca', marca.sum(), 'pele', pele.round(2))
     if c.get('prata'):
         luz = cor.max(1); k = (pts[:, 1] > 1) & (cor[:, 1] > cor[:, 0] * .82) & (cor[:, 1] > cor[:, 2] * 1.08) & (luz > .17) & (luz < .7); cor[k] = np.outer(np.clip(luz[k] * 1.6, .4, .85), (1, 1, 1.04))
