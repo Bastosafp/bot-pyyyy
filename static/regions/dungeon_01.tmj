@@ -31,12 +31,12 @@
                         {
                          "name":"nasce_x",
                          "type":"int",
-                         "value":57
+                         "value":15
                         }, 
                         {
                          "name":"nasce_y",
                          "type":"int",
-                         "value":8
+                         "value":10
                         }, 
                         {
                          "name":"nome_dungeon",

@@ -56,13 +56,13 @@ MAP_SPAWNS = {
         ("pequeno_slime", 8, 5), 
         ("pequeno_slime", 8, 8), 
         ("pequeno_slime", 12, 7),
-        ("pequeno_slime", 14, 7),    
+        ("pequeno_slime", 12, 11),    
         ("pequeno_slime", 6, 6), 
-        ("pequeno_slime", 11, 3),
-        ("pequeno_slime", 15, 4), 
+        ("pequeno_slime", 9, 3),
+        ("pequeno_slime", 21, 10), 
         ("pequeno_slime", 5, 9), 
-        ("pequeno_slime", 16, 2), 
-        ("pequeno_slime", 18, 6),
+        ("pequeno_slime", 19, 12), 
+        ("pequeno_slime", 22, 8),
         
         # ==========================================
         # 🟩 ZONA CENTRO-OESTE (Mid-Left)
@@ -88,10 +88,10 @@ MAP_SPAWNS = {
         ("slime_azul", 18, 42),
         ("slime_azul", 5, 39), 
         ("slime_azul", 9, 42), 
-        ("slime_azul", 14, 40), 
+        ("slime_azul", 14, 38), 
         ("slime_azul", 16, 46), 
         ("slime_azul", 19, 39), 
-        ("slime_azul", 7, 47),
+        ("slime_azul", 9, 47),
         ("slime_azul", 11, 44), 
         ("slime_azul", 22, 40),
 
@@ -103,9 +103,9 @@ MAP_SPAWNS = {
         ("slime_brilhante", 48, 11),
         ("slime_brilhante", 34, 5),
         ("slime_brilhante", 39, 10), 
-        ("slime_brilhante", 44, 4), 
+        ("slime_brilhante", 42, 6), 
         ("slime_brilhante", 49, 8), 
-        ("slime_brilhante", 53, 5), 
+        ("slime_brilhante", 56, 8), 
         ("slime_brilhante", 55, 10), 
         ("slime_brilhante", 41, 13), 
         ("slime_brilhante", 47, 15),
@@ -126,10 +126,10 @@ MAP_SPAWNS = {
         ("slime_venenoso", 31, 33),
 
         ("slime_eletrico", 48, 25), 
-        ("slime_eletrico", 52, 30), 
-        ("slime_eletrico", 50, 34),  
+        ("slime_eletrico", 49, 30), 
+        ("slime_eletrico", 52, 35),  
         ("slime_eletrico", 47, 21), 
-        ("slime_eletrico", 52, 23), 
+        ("slime_eletrico", 54, 22), 
         ("slime_eletrico", 54, 28), 
         ("slime_eletrico", 47, 32),
         ("slime_eletrico", 53, 35), 
@@ -152,7 +152,7 @@ MAP_SPAWNS = {
         ("slime_escuridao", 41, 56),
         
         ("slime_magma", 48, 46), 
-        ("slime_magma", 54, 50), 
+        ("slime_magma", 52, 50), 
         ("slime_magma", 50, 54),
         ("slime_magma", 47, 43), 
         ("slime_magma", 51, 48), 
@@ -165,7 +165,7 @@ MAP_SPAWNS = {
         # ==========================================
         # 👑 CHEFE DO MAPA
         # ==========================================
-        ("rei_slime", 52, 40)
+        ("rei_slime", 54, 38)
     ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
     
     "floresta_sombria": gerar_spawns("floresta", [
@@ -399,7 +399,7 @@ MAP_SPAWNS = {
     # colisões, portais e transições.
     "pico_grifo": gerar_spawns("pico", [
         ("harpia_saqueadora", 12, 30),
-        ("harpia_saqueadora", 17, 34),
+        ("harpia_saqueadora", 17, 36),
         ("harpia_saqueadora", 8, 42),
         ("harpia_saqueadora", 20, 46),
         ("harpia_saqueadora", 14, 52),
@@ -408,7 +408,7 @@ MAP_SPAWNS = {
         ("grifo_jovem", 40, 34),
         ("grifo_jovem", 46, 36),
         ("grifo_jovem", 50, 32),
-        ("grifo_jovem", 38, 42),
+        ("grifo_jovem", 38, 44),
         ("grifo_jovem", 54, 44),
 
         ("corvo_carniceiro_gigante", 27, 22),

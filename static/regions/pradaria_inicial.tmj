@@ -918,12 +918,12 @@
                         {
                          "name":"nasce_x",
                          "type":"int",
-                         "value":29
+                         "value":50
                         },
                         {
                          "name":"nasce_y",
                          "type":"int",
-                         "value":56
+                         "value":97
                         }],
                  "rotation":0,
                  "type":"",
@@ -1002,7 +1002,7 @@
                         {
                          "name":"nasce_x",
                          "type":"int",
-                         "value":58
+                         "value":57
                         },
                         {
                          "name":"nasce_y",
