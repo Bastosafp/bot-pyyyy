@@ -114,6 +114,8 @@ async def processar_acao_combate(
         merged_skill = _get_player_skill_data_by_rarity(attacker_pdata, skill_id) or SKILL_DATA.get(skill_id, {})
         
         mana_cost = int(merged_skill.get("mana_cost", merged_skill.get("mp_cost", 0)))
+        if (passive_overrides or {}).get("mana_livre"):
+            mana_cost = 0
         
         # 👇 CAPTURA O EFEITO VISUAL PARA MANDAR PRO JS
         anim_effect_to_frontend = merged_skill.get("anim_effect", "")
@@ -232,7 +234,7 @@ async def processar_acao_combate(
         roll_opts["cannot_be_dodged"] = True
 
     # 👇 A CORREÇÃO MÁGICA: Garante que o jogo sabe que a magia usa Inteligência e não Força!
-    if (damage_def and damage_def.get("type") == "magic") or (raw_effects.get("damage_type") == "magic"):
+    if (damage_def and damage_def.get("type") == "magic") or (raw_effects.get("damage_type") == "magic") or po.get("is_magic"):
         roll_opts["is_magic"] = True
 
     # Berserk / low hp do atacante

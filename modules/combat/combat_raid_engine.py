@@ -120,7 +120,7 @@ def _pagar_magia(jogador: dict, player_db: dict, skill_id: str, skill_info: dict
     from modules.skill_progression import is_evolution_skill, skill_is_available_to_class
 
     mp = int(jogador.get("mp", 0) or 0)
-    custo = int(skill_info.get("mana_cost", skill_info.get("mp_cost", 0)) or 0)
+    custo = 0 if raid_apoio.postura(jogador).get("mana_livre") else int(skill_info.get("mana_cost", skill_info.get("mp_cost", 0)) or 0)
     classe = str(player_db.get("class") or player_db.get("class_key") or "")
     pode, aviso = verificar_cooldown(player_db, skill_id)
     if is_evolution_skill(skill_id) and not skill_is_available_to_class(classe, skill_id):
@@ -429,6 +429,14 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
     if acao not in ("atacar", "magia", "defender"):
         return None
 
+    # A postura que vale é a de antes da ação: o golpe que a lança ainda é comum.
+    postura = dict(raid_apoio.postura(jogador))
+    queimando = raid_apoio.dano_da_brasa(jogador, 10**9)
+
+    def _mudou_a_vida(texto):
+        return {"autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": texto, "is_inimigo": False, "is_attack_event": False,
+                "vidas": {str(jogador["id"]): jogador["hp"]}}
+
     if acao == "magia":
         if not skill_id:
             return {"log": [{"autor_id": "Sistema", "autor_nome": "⚠️", "texto": "Escolha uma skill para usar.", "is_inimigo": False}], "raid_encerrada": False}
@@ -475,12 +483,14 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
 
         async def _rodar():
             stats_reais = await get_combat_stats(player_db)
-            forca = raid_apoio.forca_do_ataque(jogador)
-            stats_reais = {**stats_reais, **{k: round(int(stats_reais.get(k, 0) or 0) * forca) for k in ("attack", "magic_attack")}}
+            stats_reais = raid_apoio.atributos_de_ataque(jogador, stats_reais)
             target_stats = {"hp": alvo.get("hp", 1), "max_hp": alvo.get("max_hp", alvo.get("hp", 1)), "attack": alvo.get("attack", 10), "defense": alvo.get("defense", 1), "initiative": alvo.get("initiative", 1), "luck": alvo.get("luck", 1)}
             return await processar_acao_combate(
                 player_db, stats_reais, necro_hab.mob_amaldicoado(target_stats, None, alvo), skill_id, jogador.get("hp", 1), jogador.get("mp", 0),
-                passive_overrides={"damage_mult_add": bonus_explosao} if bonus_explosao else None,
+                passive_overrides={
+                    **raid_apoio.opcoes_do_golpe(jogador, skill_info.get("effects") or {}),
+                    **({"damage_mult_add": bonus_explosao} if bonus_explosao else {}),
+                },
             )
 
         if necro_hab.eh_habilidade_de_efeito(skill_info):
@@ -514,6 +524,11 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         falha_bloqueio = resultado.get("bloqueada") or (dano <= 0 and any(x in texto_resultado for x in ("mana insuficiente", "aguarde", "cooldown", "recarga")))
         if falha_bloqueio:
             return {"log": [{"autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": logs_skill[0] if logs_skill else f"{skill_nome} não pôde ser usada.", "is_inimigo": False, "acao": "falha_skill", "skill_id": skill_id, "skill_nome": skill_nome, "anim_effect": "", "tipo_skill": "erro", "dano": 0}], "raid_encerrada": False, "atacante_id": jogador_id, "novo_mp": jogador.get("mp"), "cooldowns": player_db.get("cooldowns", {})}
+
+        custo_vida = raid_apoio.custo_em_vida(jogador, int(jogador.get("hp", 1) or 1))
+        if custo_vida:
+            jogador["hp"] = int(jogador["hp"]) - custo_vida
+            log_invocacao.append(_mudou_a_vida(f"🔮 Sobrecarga: a magia custou {custo_vida} de vida."))
 
         if detonados and estado_legiao_raid:
             restantes = necro_hab.detonar(estado_legiao_raid, detonados)
@@ -606,28 +621,35 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         def_monstro = necro_hab.mob_amaldicoado({"defense": int(alvo.get("defense", 1) or 1)}, None, alvo)["defense"]
         chance_duplo = min(50.0, max(0.0, int(jogador.get("initiative", 0) or 0) * 0.25 + float(jogador.get("double_attack_chance_flat", 0) or 0)))
         tentativas = 2 if random.random() * 100.0 < chance_duplo else 1
-        hp_restante = int(alvo.get("hp", 0) or 0)
+        if postura.get("sopro"):
+            # 🐉 Sopro do Dragão: pega todos os inimigos e ignora a defesa.
+            atk_heroi, def_monstro = atk_heroi * postura["sopro"], 0
+        atingidos = [alvo] + [m for m in raid["monstros"].values() if postura.get("sopro") and m is not alvo and int(m.get("hp", 0) or 0) > 0]
         golpes = []
         for indice in range(tentativas):
-            if hp_restante <= 0:
-                break
-            dano_bruto = max(1, int((atk_heroi * random.uniform(0.95, 1.15)) - (def_monstro * 0.85)))
-            dano_golpe = min(hp_restante, dano_bruto)
-            hp_restante -= dano_golpe
-            golpes.append({"numero": indice + 1, "dano": dano_golpe, "dano_bruto": dano_bruto, "hp_apos": hp_restante})
+            for ferido in atingidos:
+                hp_restante = int(ferido.get("hp", 0) or 0)
+                if hp_restante <= 0:
+                    continue
+                critico = bool(postura.get("critico")) and random.random() < postura["critico"]
+                dano_bruto = max(1, int((atk_heroi * random.uniform(0.95, 1.15) * (1.6 if critico else 1)) - (def_monstro * 0.85)))
+                dano_golpe = min(hp_restante, dano_bruto)
+                ferido["hp"] = hp_restante - dano_golpe
+                golpes.append({"numero": indice + 1, "dano": dano_golpe, "hp_apos": ferido["hp"], "alvo": ferido, "critico": critico})
 
         dano_real = sum(golpe["dano"] for golpe in golpes)
-        alvo["hp"] = hp_restante
+        raid_apoio.acender_brasa(jogador, atk_heroi / postura.get("sopro", 1))
         raid["participacao"][jogador_id]["dano"] += max(0, dano_real)
-        if len(golpes) > 1:
+        total_golpes = max(golpe["numero"] for golpe in golpes)
+        if total_golpes > 1:
             log_turno.append({"autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": "⚡ Ataque duplo!", "is_inimigo": False, "acao": "ataque_duplo", "dano": 0, "is_attack_event": False})
         for golpe in golpes:
-            total_golpes = len(golpes)
             prefixo = f"Golpe {golpe['numero']}/{total_golpes}: " if total_golpes > 1 else ""
+            prefixo += "Crítico! " if golpe["critico"] else "🐉 " if postura.get("sopro") else ""
             log_turno.append({
                 "autor_id": jogador["id"], "autor_nome": jogador["nome"],
-                "texto": f"{prefixo}atacou {alvo['nome']} causando {golpe['dano']} de dano!",
-                "is_inimigo": False, "alvo_id": alvo["id"], "novo_hp": golpe["hp_apos"],
+                "texto": f"{prefixo}atacou {golpe['alvo']['nome']} causando {golpe['dano']} de dano!",
+                "is_inimigo": False, "alvo_id": golpe["alvo"]["id"], "novo_hp": golpe["hp_apos"],
                 "dano": golpe["dano"], "acao": "atacar", "is_attack_event": True,
                 "golpe": golpe["numero"] if total_golpes > 1 else None,
                 "total_hits": total_golpes if total_golpes > 1 else None
@@ -635,9 +657,25 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
 
     raid.pop("vez_contada", None)  # a ação valeu: a vez foi gasta
 
+    roubado = 0
+    if postura.get("roubo") and acao != "defender":
+        roubado = min(int(dano_real * postura["roubo"]), int(jogador.get("max_hp", 1) or 1) - int(jogador.get("hp", 0) or 0))
+    if roubado > 0:
+        jogador["hp"] = int(jogador["hp"]) + roubado
+        log_turno.append(_mudou_a_vida(f"🩸 Roubou {roubado} de vida."))
+    for ferido in [m for m in raid["monstros"].values() if queimando and int(m.get("hp", 0) or 0) > 0]:
+        dano_brasa = min(int(ferido["hp"]), queimando)
+        ferido["hp"] = int(ferido["hp"]) - dano_brasa
+        raid["participacao"][jogador_id]["dano"] += dano_brasa
+        log_turno.append({
+            "autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": f"🔥 A Queimadura de Ki causou {dano_brasa} de dano em {ferido['nome']}.",
+            "is_inimigo": False, "alvo_id": ferido["id"], "novo_hp": ferido["hp"], "dano": dano_brasa,
+            "tipo": "necro_dano", "necro": "brasa", "is_attack_event": False,
+        })
+
     # 💀 A legião do Necromante ataca junto em toda ação dele.
     log_turno.extend(log_invocacao)
-    alvo_praga, log_praga = _tique_praga(raid, jogador)
+    _, log_praga = _tique_praga(raid, jogador)
     if log_praga:
         log_turno.append(log_praga)
     estado_legiao = (raid.get("legioes", {}) or {}).get(jogador_id)
@@ -657,8 +695,8 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
                 "anim_effect": legiao_necromante.ANIM_LEGIAO,
             })
 
-    # A praga pode derrubar outro monstro que não o alvo do golpe.
-    for alvo in [m for m in (alvo, alvo_praga if alvo_praga is not alvo else None) if m and m["hp"] <= 0]:
+    # Praga, sopro e queimadura podem derrubar outro monstro que não o alvo do golpe.
+    for alvo in [m for m in (alvo, *(o for o in raid["monstros"].values() if o is not alvo)) if int(m.get("hp", 0) or 0) <= 0]:
         alvo_morto_id = str(alvo["id"])
 
         log_turno.append({
@@ -862,6 +900,7 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         "log": log_turno,
         "raid_encerrada": False,
         "chefe_preparando": _golpe_preparado(raid),
+        "mana_livre": [hid for hid, h in raid["jogadores"].items() if raid_apoio.postura(h).get("mana_livre")],
         "proximo_turno_id": raid.get("ordem_turnos", [None])[int(raid.get("turno_index", 0) or 0)],
         "atacante_id": jogador_id,
         "novo_mp": jogador.get("mp"),

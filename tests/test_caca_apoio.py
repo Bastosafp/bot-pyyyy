@@ -51,7 +51,7 @@ async def _nada(*_):
 
 async def _golpear(attacker_stats, attacker_current_mp, skill_id, **_):
     dano = attacker_stats["attack"]
-    return {"total_damage": dano, "attacker_mp_left": attacker_current_mp - (10 if skill_id else 0), "log_messages": [f"causou {dano}"],
+    return {"total_damage": dano, "num_hits": 1, "attacker_mp_left": attacker_current_mp - (10 if skill_id else 0), "log_messages": [f"causou {dano}"],
             "hits": [{"damage": dano, "log_index": 0, "hit_number": 1, "critical": False}]}
 
 

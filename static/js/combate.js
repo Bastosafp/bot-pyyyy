@@ -2023,6 +2023,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
     // Se outro jogador usou skill, o meu grimório não deve entrar em recarga.
     if (pacoteDoMeuTurno && turnoInfo.cooldowns !== undefined && window.perfilDadosGlobais) {
         window.perfilDadosGlobais.cooldowns = turnoInfo.cooldowns;
+        window.perfilDadosGlobais.mana_livre = !!turnoInfo.mana_livre;
     }
     if (pacoteDoMeuTurno && Number.isFinite(Number(turnoInfo.ectoplasma)) && turnoInfo.ectoplasma !== null && window.perfilDadosGlobais) {
         window.perfilDadosGlobais.ectoplasma_qtd = Number(turnoInfo.ectoplasma);
@@ -2133,7 +2134,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             const danoPraga = Math.max(0, Number(acao.dano) || 0);
             registrarEventoLogCombate({
                 actor: souAutorDestaAcao ? "Você" : (acao.autor_nome || "Aliado"),
-                title: acao.tipo === "reflexo" ? "Dano devolvido" : "Praga Necrótica",
+                title: acao.titulo ? acao.titulo : acao.tipo === "reflexo" ? "Dano devolvido" : "Praga Necrótica",
                 detail: acao.texto || "",
                 value: danoPraga,
                 unit: "DANO",
@@ -3749,6 +3750,7 @@ window.abrirMenuMagias = function() {
         // 👇 CÁLCULO DE BLOQUEIOS (MANA E TEMPO) 👇
         const cdRestante = parseInt(cooldownsAtivos[skillId] || 0);
         const emCooldown = cdRestante > 0;
+        if (p.mana_livre) custoMana = 0; // Sobrecarga do Arcanista
         const semMana = manaAtual < custoMana;
         const estaBloqueado = semMana || emCooldown;
         const ehSuporte = skillEhSuporteGrupo(skillId);
@@ -5177,7 +5179,7 @@ function raidAnimarLogVisual(log, pacoteTurno) {
     }
     if (log?.tipo === "necro_dano") {
         raidTremerSprite("raid-sprite-mob");
-        raidAnimarNumero("raid-sprite-mob", `🦠 -${raidDanoDoLog(log)}`, false);
+        raidAnimarNumero("raid-sprite-mob", `${log.necro === "brasa" ? "🔥" : "🦠"} -${raidDanoDoLog(log)}`, false);
         return;
     }
     if (log?.is_attack_event === false || (!log?.is_inimigo && !log?.alvo_id)) return;
@@ -5632,6 +5634,7 @@ window.abrirMenuSkillsRaid = function() {
         }
 
         const cd = Number(cooldowns[skillId] || 0);
+        if (perfil.mana_livre) custoMana = 0; // Sobrecarga do Arcanista
         const semMana = Number(manaAtual) < Number(custoMana);
         const travada = cd > 0 || semMana;
 
@@ -5903,6 +5906,8 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
             raid.jogadores[pacoteTurno.atacante_id].mp = pacoteTurno.novo_mp;
         }
     }
+
+    if (window.perfilDadosGlobais) window.perfilDadosGlobais.mana_livre = (pacoteTurno.mana_livre || []).includes(raidMeuId());
 
     if (
         pacoteTurno.atacante_id &&

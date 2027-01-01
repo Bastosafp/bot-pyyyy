@@ -19,8 +19,87 @@ def _valor(heroi: dict, tipo: str) -> float:
     return ((heroi.get("bencaos") or {}).get(tipo) or {}).get("valor", 0)
 
 
+def postura(heroi: dict) -> dict:
+    """Golpes Impiedosos, Dragão Interior ou Sobrecarga: o que muda no herói enquanto durar."""
+    return ((heroi.get("bencaos") or {}).get("postura") or {}).get("efeito") or {}
+
+
 def forca_do_ataque(heroi: dict) -> float:
-    return 1 + _valor(heroi, "ataque")
+    return 1 + _valor(heroi, "ataque") + postura(heroi).get("ataque", 0)
+
+
+def atributos_de_ataque(heroi: dict, stats: dict) -> dict:
+    """Cópia dos atributos com a bênção de ataque e a postura aplicadas."""
+    forca, efeito = forca_do_ataque(heroi), postura(heroi)
+    return {
+        **stats,
+        "attack": round(int(stats.get("attack", 0) or 0) * forca),
+        "magic_attack": round(int(stats.get("magic_attack", 0) or 0) * (forca + efeito.get("magia", 0))),
+        "crit_chance_flat": float(stats.get("crit_chance_flat", 0) or 0) + efeito.get("critico", 0) * 100,
+        "lifesteal_flat": float(stats.get("lifesteal_flat", 0) or 0) + efeito.get("roubo", 0),
+    }
+
+
+def opcoes_do_golpe(heroi: dict, efeitos_da_magia: dict | None = None) -> dict:
+    """Ajustes para o motor de dano. Sem efeitos_da_magia é ataque básico."""
+    efeito, opcoes = postura(heroi), {}
+    if efeito.get("mana_livre"):
+        opcoes["mana_livre"] = True
+    if efeitos_da_magia is None and efeito.get("sopro"):
+        opcoes.update(damage_mult_add=efeito["sopro"] - 1, armor_pen_add=1.0)
+    if ((efeitos_da_magia or {}).get("apply_self_buff") or {}).get("effect") == "no_mana_cost":
+        opcoes["is_magic"] = True
+    return opcoes
+
+
+def alvo_penetrado(heroi: dict, alvo: dict) -> dict:
+    resistencia, corte = alvo.get("resistance") or {}, postura(heroi).get("penetracao", 0)
+    if not corte or not resistencia.get("magic"):
+        return alvo
+    return {**alvo, "resistance": {**resistencia, "magic": float(resistencia["magic"]) * (1 - corte)}}
+
+
+def custo_em_vida(heroi: dict, hp: int) -> int:
+    """Sobrecarga: a magia custa vida no lugar da mana, mas nunca derruba o herói."""
+    return max(0, min(int(hp) - 1, int(int(heroi.get("max_hp", 0) or 0) * postura(heroi).get("vida", 0))))
+
+
+def acender_brasa(heroi: dict, ataque: int) -> None:
+    """Queimadura de Ki: não acumula, só recomeça a contagem."""
+    brasa = postura(heroi).get("queimadura")
+    if brasa:
+        heroi["bencaos"]["brasa"] = {"valor": max(1, int(ataque * brasa["valor"])), "turnos": brasa["turnos"], "autor": str(heroi["id"]), "novo": True}
+
+
+def dano_da_brasa(heroi: dict, hp_do_alvo: int) -> int:
+    return max(0, min(int(hp_do_alvo), int(_valor(heroi, "brasa"))))
+
+
+def _assumir_postura(heroi: dict, efeitos: dict) -> str | None:
+    buff = efeitos.get("apply_self_buff") or {}
+    turnos = int(buff.get("duration_turns") or efeitos.get("duration_turns") or 1)
+    pct = lambda v: f"{abs(round(v * 100))}%"
+    if buff.get("effect") == "multi_stat_buff":
+        b = buff.get("buffs") or {}
+        efeito = {"ataque": b.get("attack_mult", 0), "defesa": b.get("defense_mult", 0), "critico": b.get("crit_chance_flat", 0), "roubo": b.get("lifesteal_flat", 0)}
+        texto = f"🔥 +{pct(efeito['ataque'])} de ataque, -{pct(efeito['defesa'])} de defesa"
+        texto += f", +{pct(efeito['critico'])} de crítico" if efeito["critico"] else ""
+    elif buff.get("effect") == "transform_attack":
+        dot = buff.get("dot") or {}
+        efeito = {"sopro": float(buff.get("damage_scale", 1) or 1), "roubo": buff.get("lifesteal_flat", 0)}
+        if dot:
+            efeito["queimadura"] = {"valor": dot["value"], "turnos": int(dot.get("duration_turns", 1))}
+        texto = f"🐉 Sopro do Dragão: ataque básico de {str(efeito['sopro']).replace('.', ',')}x que ignora a defesa" + (" e queima" if dot else "")
+    elif buff.get("effect") == "no_mana_cost":
+        efeito = {"mana_livre": True, "vida": buff.get("hp_cost_percent", 0), "magia": buff.get("magic_attack_mult", 0), "penetracao": buff.get("magic_penetration", 0), "roubo": 0}
+        texto = "🔮 Suas magias não gastam mana" + (f", custam {pct(efeito['vida'])} da vida" if efeito["vida"] else "")
+        texto += f", +{pct(efeito['magia'])} de dano mágico" if efeito["magia"] else ""
+    else:
+        return None
+    texto += f", {pct(efeito['roubo'])} de roubo de vida" if efeito["roubo"] else ""
+    # O turno em que ela é lançada não conta: são N ações com o efeito.
+    heroi.setdefault("bencaos", {})["postura"] = {"valor": 1, "turnos": turnos, "autor": str(heroi["id"]), "novo": True, "efeito": efeito}
+    return f"{texto} ({turnos} turnos)."
 
 
 def _abencoar(heroi: dict, tipo: str, valor: float, turnos: int, autor: str, novo: bool = False) -> None:
@@ -76,7 +155,10 @@ def _magia(heroi: dict) -> int:
 
 
 def proteger_a_si(heroi: dict, efeitos: dict, novo: bool = False) -> str | None:
-    """Proteção só de quem lança: Investida Inquebrável, Escudo de Mana e Toque Divino lendário."""
+    """Efeito só em quem lança: posturas, Investida Inquebrável, Escudo de Mana e Toque Divino lendário."""
+    texto = _assumir_postura(heroi, efeitos)
+    if texto:
+        return texto
     for chave in ("self_buff", "apply_self_buff"):
         buff = efeitos.get(chave) or {}
         tipo = {"damage_reduction": "reducao", "mana_shield": "reducao", "magic_resistance": "defesa"}.get(buff.get("effect"))
@@ -197,7 +279,7 @@ def defender(raid: dict, heroi: dict, mob: dict, dano: int, dano_sem_bencao: int
 
 
 def defesa_abencoada(heroi: dict) -> int:
-    return round(int(heroi.get("defense", 0) or 0) * (1 + _valor(heroi, "defesa")))
+    return round(int(heroi.get("defense", 0) or 0) * max(0, 1 + _valor(heroi, "defesa") + postura(heroi).get("defesa", 0)))
 
 
 def passar_turno(raid: dict, autor_id: str) -> list[dict]:

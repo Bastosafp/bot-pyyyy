@@ -1440,8 +1440,10 @@ async def processar_turno_combate(
     luta_apoio = raid_apoio.luta_da_caca(player, user_id, spawn_id, sala_grupo, player_stats)
     eu_apoio = luta_apoio["jogadores"][str(user_id)]
     if not eh_skill_suporte:
-        forca = raid_apoio.forca_do_ataque(eu_apoio)
-        player_stats = {**player_stats, **{k: round(int(player_stats.get(k, 0) or 0) * forca) for k in ("attack", "magic_attack")}}
+        player_stats = raid_apoio.atributos_de_ataque(eu_apoio, player_stats)
+    mana_livre = bool(raid_apoio.postura(eu_apoio).get("mana_livre"))
+    custo_vida = raid_apoio.custo_em_vida(eu_apoio, player_hp) if acao == "magia" else 0
+    queimando = raid_apoio.dano_da_brasa(eu_apoio, mob_hp)
 
     # Estado do Necromante nesta luta (legião, maldição e escudo de ossos).
     from modules.combat import necromante_habilidades as necro_hab
@@ -1576,7 +1578,7 @@ async def processar_turno_combate(
                 "log": [],
             }
 
-        mana_cost = int(skill_data_mesclada.get("mana_cost", skill_data_mesclada.get("mp_cost", 0)) or 0)
+        mana_cost = 0 if mana_livre else int(skill_data_mesclada.get("mana_cost", skill_data_mesclada.get("mp_cost", 0)) or 0)
         if player_mp < mana_cost:
             return {
                 "erro": f"Mana insuficiente! Precisa de {mana_cost} MP.",
@@ -1595,6 +1597,10 @@ async def processar_turno_combate(
         player = aplicar_cooldown(player, skill_id, rarity)
 
         herois_sala = sala_grupo.get("herois", {}) if sala_grupo else {str(user_id): player}
+        if custo_vida:
+            player_hp -= custo_vida
+            player["current_hp"] = player_hp
+            herois_sala[str(user_id)]["current_hp"] = player_hp
 
         membros_vivos = []
         for hid, hdata in (herois_sala or {}).items():
@@ -1728,6 +1734,8 @@ async def processar_turno_combate(
             partes_log.append(protecao_propria.strip("."))
         if not partes_log:
             partes_log.append("a vida já estava cheia")
+        if custo_vida:
+            partes_log.append(f"custou {custo_vida} de vida")
 
         if len(alvos_nome) > 2:
             alvo_txt = "o grupo"
@@ -1751,11 +1759,14 @@ async def processar_turno_combate(
         resultado = await processar_acao_combate(
             attacker_pdata=player,
             attacker_stats=player_stats,
-            target_stats=necro_hab.mob_amaldicoado(mob_status_luta, estado_necro, sala_grupo),
+            target_stats=raid_apoio.alvo_penetrado(eu_apoio, necro_hab.mob_amaldicoado(mob_status_luta, estado_necro, sala_grupo)),
             skill_id=skill_id if acao == "magia" else None,
             attacker_current_hp=player_hp,
             attacker_current_mp=player_mp,
-            passive_overrides={"damage_mult_add": bonus_explosao} if bonus_explosao else None,
+            passive_overrides={
+                **raid_apoio.opcoes_do_golpe(eu_apoio, ((skill_data_mesclada or {}).get("effects") or {}) if acao == "magia" else None),
+                **({"damage_mult_add": bonus_explosao} if bonus_explosao else {}),
+            },
         )
 
         player_mp_apos_skill = int(resultado.get("attacker_mp_left", player_mp))
@@ -1777,10 +1788,17 @@ async def processar_turno_combate(
             resultado, player_stats, player_hp, player_mp, mob_hp
         )
         log_turno.extend(logs_golpes)
+        if acao != "magia" and mob_hp < mob_hp_antes_golpe:
+            raid_apoio.acender_brasa(eu_apoio, int(player_stats.get("attack", 0) or 0))
         mob_vivo["hp_atual"] = mob_hp
 
         if acao == "magia":
-            protecao_propria = player_mp_apos_skill < player_mp_antes_acao and raid_apoio.proteger_a_si(
+            # num_hits zero é magia recusada: não paga vida nem ganha efeito.
+            magia_valeu = int(resultado.get("num_hits", 0) or 0) > 0
+            if custo_vida and magia_valeu:
+                player_hp = max(1, player_hp - custo_vida)
+                log_turno.append({"autor": "player", "texto": f"🔮 Sobrecarga: a magia custou {custo_vida} de vida.", "dano": 0, "is_attack_event": False})
+            protecao_propria = magia_valeu and raid_apoio.proteger_a_si(
                 eu_apoio, (skill_data_mesclada or {}).get("effects") or {}
             )
             if protecao_propria:
@@ -1798,6 +1816,13 @@ async def processar_turno_combate(
                     "dano": 0, "tipo": "necro_efeito", "necro": "vampirico", "cura": cura_vamp,
                     "is_attack_event": False,
                 })
+
+    queimando = min(queimando, mob_hp)
+    if queimando > 0:
+        mob_hp -= queimando
+        mob_vivo["hp_atual"] = mob_hp
+        log_turno.append({"autor": "player", "texto": f"🔥 A Queimadura de Ki causou {queimando} de dano.", "dano": queimando,
+                          "tipo": "reflexo", "titulo": "Queimadura de Ki", "is_attack_event": False})
 
     marcar_fase_combate("resolver ação e dano")
 
@@ -2876,6 +2901,7 @@ async def processar_turno_combate(
         "mob_hp_atual": mob_hp,
         "player_mp": player_mp,
         "cooldowns": cooldowns_finais,
+        "mana_livre": mob_hp > 0 and bool(raid_apoio.postura(eu_apoio).get("mana_livre")),
         "ectoplasma": _qtd_ectoplasma(inventory),
         "legiao_necro": player.get("legiao_necro") if isinstance(player.get("legiao_necro"), list) else None,
         "recompensas": recompensas,
