@@ -435,8 +435,7 @@ window.animarMagiaSpriteGridPvP = function(alvoId, nomeEfeito) {
     const alvo = document.getElementById(alvoId);
     if (!alvo) return;
 
-    const LINK_BASE = "https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/";
-    const urlImagem = `${LINK_BASE}${nomeEfeito}.png`;
+    const urlImagem = window.urlEfeitoMagia(nomeEfeito);
 
     const imgPreload = new Image();
     imgPreload.src = urlImagem;

@@ -1260,7 +1260,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
                 const efeito = dbSk[id] && dbSk[id].anim_effect;
                 if (efeito && !window.__eldoraFolhasCarregadas[efeito]) {
                     const pre = new Image();
-                    pre.src = `https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/${efeito}.png`;
+                    pre.src = window.urlEfeitoMagia(efeito);
                     window.__eldoraFolhasCarregadas[efeito] = pre;
                 }
             });
@@ -1685,7 +1685,7 @@ window.executarAcaoTurno = async function(tipoAcao, skillId = null, skillNome = 
     if (tipoAcao === "magia" && skillId && typeof window.preloadImagemCombate === "function") {
         const skill = window.perfilDadosGlobais?.database_skills?.[skillId] || {};
         const efeito = skill.anim_effect || "corte_perfurante";
-        const urlEfeito = `https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/${efeito}.png`;
+        const urlEfeito = window.urlEfeitoMagia(efeito);
         window.preloadImagemCombate(urlEfeito).catch(erro => {
             console.warn("[COMBATE] Pré-carregamento do efeito falhou; será usada a animação alternativa.", erro);
         });
@@ -2119,6 +2119,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             });
             if (souAutorDestaAcao && window.LegiaoNecro && window.LegiaoNecro.efeito) {
                 window.Luta3D?.conjurar(tipoNecro);
+                if (acao.anim_effect) window.animarMagiaSpriteGrid(tipoNecro === 'armadura' ? 'sprite-player' : 'sprite-mob', acao.anim_effect, { semFallback: true });
                 await window.LegiaoNecro.efeito(tipoNecro, { escudo: acao.escudo, cura: acao.cura });
                 if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
             }
@@ -2352,6 +2353,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             if (ehCura) {
                 let ehMana = txtAcao.includes("MANA");
                 animarEfeitoVisual('sprite-player', 'cura', ehMana ? '#3b82f6' : '#2ecc71');
+                if (acao.anim_effect) window.animarMagiaSpriteGrid('sprite-player', acao.anim_effect, { semFallback: true });
                 if (window.AudioManager) AudioManager.tocarSFX('som_cura'); 
                 
                 if (turnoInfo.player_hp !== undefined) {
@@ -3821,13 +3823,19 @@ window.abrirMenuMagias = function() {
 // ==========================================
 // Folhas de efeito das habilidades: static-img/assets/efeitos/<anim_effect>.png, grade 3x4 de quadros 128 px.
 // opcoes.semFallback: se a folha não existir, não desenha o corte genérico (quem chamou mostra o efeito do elemento).
+const EFEITOS_LOCAIS = new Set(['samurai_aparar_ripostar', 'samurai_estandarte_comando', 'samurai_sombra_demoniaca']);
+const EFEITOS_LOCAIS_WEBP = new Set(['toque_vampirico', 'praga_necrotica', 'explosao_cadaver', 'maldicao_decadencia', 'armadura_ossos', 'brilho_dourado_escudo', 'pilar_luz_sagrada', 'melodia_restauradora']); // feitos por prototipos/efeitos/gerar_efeitos.py
+// Efeitos novos ficam no próprio servidor; os antigos seguem no static-img.
+window.urlEfeitoMagia = nome => EFEITOS_LOCAIS_WEBP.has(nome) ? `/static/efeitos/${nome}.webp?v=1`
+    : EFEITOS_LOCAIS.has(nome) ? `/static/efeitos/${nome}.png?v=1`
+    : `https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/${nome}.png`;
 window.animarMagiaSpriteGrid = function(alvoId, nomeEfeito, opcoes = {}) {
     return new Promise(resolve => {
         const alvo = document.getElementById(alvoId);
-        if (!alvo) { resolve(false); return; }
+        if (!alvo || matchMedia('(prefers-reduced-motion: reduce)').matches) { resolve(false); return; }
         const combate = window.dadosCombateAtual;
         if (!nomeEfeito || nomeEfeito === 'efeito_impacto_padrao') nomeEfeito = 'corte_perfurante';
-        const urlImagem = `https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/${nomeEfeito}.png`;
+        const urlImagem = window.urlEfeitoMagia(nomeEfeito);
         const img = new Image();
         let encerrado = false, anim = null, intervalo = null;
         const alvoValido = () => alvo.isConnected && window.dadosCombateAtual === combate && !combate?.rodadaVisualCancelada;

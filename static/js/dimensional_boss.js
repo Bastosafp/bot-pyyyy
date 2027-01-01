@@ -239,8 +239,6 @@
         return movimento.finished.catch(() => undefined);
     }
 
-        const DIMENSIONAL_URL_EFEITOS_SKILLS = "https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/";
-
     const DIMENSIONAL_CONFIG_EFEITOS_SKILLS = {
         default: {
             frameWidth: 128,
@@ -298,7 +296,7 @@
             return nome;
         }
 
-        return `${DIMENSIONAL_URL_EFEITOS_SKILLS}${encodeURIComponent(nome)}.png`;
+        return window.urlEfeitoMagia(encodeURIComponent(nome));
     }
 
     function dimensionalConfigEfeitoSkill(nomeEfeito) {
@@ -597,10 +595,10 @@
         if (acao === "necro_efeito") {
             if (log.necro === "maldicao" || log.necro === "praga") {
                 dimensionalMostrarAlvoDoLog(log);
-                dimensionalEfeitoElemento(inimigo, log.necro === "praga" ? "veneno" : "sombra", log);
+                dimensionalAnimarSpritesheetSkill(log, inimigo);
                 dimensionalAnimarNumero(inimigo, log.necro === "praga" ? "🦠" : "☠️", false);
             } else if (log.necro === "armadura") {
-                dimensionalEfeitoElemento(heroi, "sombra", log);
+                dimensionalAnimarSpritesheetSkill(log, heroi);
                 dimensionalAnimarNumero(heroi, log.escudo ? `🦴 ${log.escudo}` : "🦴", false);
             } else if (log.necro === "colheita") {
                 dimensionalAnimarNumero(heroi, log.mana ? `+${log.mana} MP` : "", false);
@@ -749,7 +747,7 @@
             dimensionalEfeitoElemento(alvoElementoId, null, log);
         };
 
-        img.src = `${url}?v=2`;
+        img.src = url;
 
         return true;
     }
