@@ -101,6 +101,7 @@ window.iniciarInterfacePvP = function(estado_arena) {
     // Limpa a caixa de scroll se for um novo duelo
     const containerLog = document.getElementById('pvp-caixa-logs-scroll');
     window.EldoraCombatLog?.clear(containerLog, { sessionKey: String(estado_arena.duelo_id || Date.now()), title: "Duelo iniciado", detail: `O duelo contra ${estado_arena.oponente_nome} começou.` });
+    window.adicionarLogPvP?.("No duelo os golpes são mais fracos e a vida recuperada vale metade.");
     
     // Dispara a mensagem inicial usando a nova função
     if (typeof window.adicionarLogPvP === 'function') {
@@ -195,7 +196,6 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
             window.perfilDadosGlobais.cooldowns = pacoteTurno.cooldowns;
         }
     }
-    let db = window.dadosPvPAtual;
     let indexAcao = 0;
     
     // Esconde o painel de "aguardando..." durante a animação
@@ -203,6 +203,7 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
 
     async function lerProximoLogPvP() {
         if (indexAcao >= pacoteTurno.log.length) {
+            acertarVidasPvP(pacoteTurno.vidas);
             
             // 👇 BUG RESOLVIDO: O JavaScript agora procura pelo nome certo (vencedor_sid)
             if (pacoteTurno.vencedor_sid) {
@@ -218,6 +219,7 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
 
         const acao = pacoteTurno.log[indexAcao];
         const euSouOAtacante = (acao.autor_sid === window.eldoraSocket.id);
+        acertarVidasPvP(acao.vidas);
         
         let txtAcao = (acao.texto || "").toUpperCase();
         let ehInfo = acao.is_attack_event === false || acao.tipo_skill === "info";
@@ -249,7 +251,7 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
             title: numeroGolpe ? `Golpe ${numeroGolpe}${totalGolpes ? `/${totalGolpes}` : ""}` : ehAtaqueDuplo ? "Ataque duplo" : undefined,
             golpe: numeroGolpe,
             total_hits: totalGolpes,
-            value: ehInfo || ehFalha || ehDefesa ? null : danoCausado,
+            value: ehInfo || ehFalha || ehDefesa || ehCura ? null : danoCausado,
             unit: "DANO",
             tone: ehDefesa ? "defense" : ehFalha ? "dodge" : ehCritico ? "critical" : ehCura ? "support" : ehAtaqueDuplo || euSouOAtacante ? "player" : "enemy",
             is_inimigo: !euSouOAtacante,
@@ -265,15 +267,6 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
         if (ehCura) {
             animarEfeitoVisualPvP(atacanteId, 'cura', '#2ecc71');
             if (window.AudioManager) AudioManager.tocarSFX('som_cura');
-            
-            if (euSouOAtacante) {
-                db.meuHpAtual = pacoteTurno.novo_hp;
-                atualizarBarraPvP('bar-hp-jogador-pvp', db.meuHpAtual, db.meuHpMax);
-            } else {
-                db.oponenteHpAtual = pacoteTurno.novo_hp;
-                atualizarBarraPvP('bar-hp-oponente', db.oponenteHpAtual, db.oponenteHpMax);
-            }
-            
         } else if (alvoEsquivou || alvoDefendeu) {
             // O atacante avança em cada tentativa; em seguida o alvo mostra
             // a esquiva/defesa daquele golpe, inclusive no ataque duplo.
@@ -287,14 +280,7 @@ window.processarAnimacaoTurnoPvP = function(pacoteTurno) {
             // Ataque Bem Sucedido!
             const movimentoInvestida = animarInvestidaPvP(atacanteId, !euSouOAtacante);
             
-            if (euSouOAtacante) {
-                db.oponenteHpAtual = Math.max(0, db.oponenteHpAtual - danoCausado);
-                atualizarBarraPvP('bar-hp-oponente', db.oponenteHpAtual, db.oponenteHpMax);
-            } else {
-                db.meuHpAtual = Math.max(0, db.meuHpAtual - danoCausado);
-                atualizarBarraPvP('bar-hp-jogador-pvp', db.meuHpAtual, db.meuHpMax);
-                piscarTelaDano();
-            }
+            if (!euSouOAtacante) piscarTelaDano();
 
             if (danoCausado > 0) {
                 mostrarNumeroDano(alvoId, `-${danoCausado}`, ehCritico);
@@ -415,6 +401,20 @@ function piscarTelaDano() {
     if (flash) {
         flash.style.opacity = "1";
         setTimeout(() => { flash.style.opacity = "0"; }, 150);
+    }
+}
+
+// As vidas vêm prontas do servidor: cura, escudo e dano devolvido mexem nos dois lados.
+function acertarVidasPvP(vidas) {
+    const db = window.dadosPvPAtual;
+    for (const [sid, hp] of Object.entries(vidas || {})) {
+        if (sid === window.eldoraSocket.id) {
+            db.meuHpAtual = hp;
+            atualizarBarraPvP('bar-hp-jogador-pvp', hp, db.meuHpMax);
+        } else {
+            db.oponenteHpAtual = hp;
+            atualizarBarraPvP('bar-hp-oponente', hp, db.oponenteHpMax);
+        }
     }
 }
 

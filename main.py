@@ -70,8 +70,7 @@ logging.getLogger("socketio").setLevel(logging.WARNING)
 
 # 👇 IMPORTS CORRETOS DO NOVO SISTEMA DE PARTY 👇
 from modules.combat.party_engine import parties_collection, criar_novo_grupo, adicionar_membro, obter_grupo
-from modules.cooldowns import iniciar_turno, aplicar_cooldown
-from modules.combat.combat_engine import processar_acao_combate
+from modules.combat import duelo as regras_duelo
 from modules.game_data.items_consumables import CONSUMABLES_DATA
 from modules.player.combat_stats import get_combat_stats_sync, aplicar_combat_stats_no_player
 from modules.socket_invites import SocketInviteRegistry
@@ -3830,62 +3829,6 @@ def _retirar_fila_coliseu(sid):
             fila[:] = [item for item in fila if item != sid]
         fila_coliseu_entrada.pop(sid, None)
 
-def _montar_logs_pvp_por_golpe(resultado, autor_sid, alvo_hp, acao):
-    """Converte o resultado comum do motor em eventos visuais golpe a golpe."""
-    mensagens = list(resultado.get("log_messages", []) or [])
-    hits = list(resultado.get("hits", []) or [])
-    hits_por_log = {int(hit.get("log_index", -1)): hit for hit in hits}
-    hp_restante = max(0, int(alvo_hp or 0))
-    planejados = {}
-
-    for indice, _mensagem in enumerate(mensagens):
-        hit = hits_por_log.get(indice)
-        if hit is None or hp_restante <= 0:
-            continue
-        bruto = max(0, int(hit.get("damage", 0) or 0))
-        aplicado = min(hp_restante, bruto)
-        hp_restante -= aplicado
-        planejados[indice] = {"dano": aplicado, "hp": hp_restante, "bruto": bruto, "hit": hit}
-
-    total_golpes = len(planejados)
-    logs = []
-    for indice, mensagem in enumerate(mensagens):
-        golpe = planejados.get(indice)
-        if golpe is None:
-            logs.append({
-                "autor_sid": autor_sid,
-                "texto": str(mensagem),
-                "dano": 0,
-                "tipo_skill": "info",
-                "anim_effect": "",
-                "is_attack_event": False
-            })
-            continue
-
-        hit = golpe["hit"]
-        numero = int(hit.get("hit_number", 1) or 1)
-        texto = str(mensagem)
-        esquivou = golpe["bruto"] <= 0
-        if esquivou and "esquiv" not in texto.lower():
-            texto = f"Golpe {numero}: o alvo esquivou." if total_golpes > 1 else "O alvo esquivou."
-        logs.append({
-            "autor_sid": autor_sid,
-            "texto": texto,
-            "dano": golpe["dano"],
-            "golpe": numero if total_golpes > 1 else None,
-            "total_hits": total_golpes if total_golpes > 1 else None,
-            "critico": bool(hit.get("critical")),
-            "esquivou": esquivou,
-            "anim_effect": resultado.get("anim_effect", ""),
-            "tipo_skill": resultado.get("tipo_skill", ""),
-            "acao": acao,
-            "is_attack_event": True,
-            "hp_alvo_apos_golpe": golpe["hp"]
-        })
-
-    return logs, hp_restante
-
-
 @socketio.on('enviarAcaoPvP')
 def handle_acao_pvp(dados):
     sid = request.sid
@@ -3904,99 +3847,34 @@ def handle_acao_pvp(dados):
     atacante = duelo['jogador_a'] if is_jogador_a else duelo['jogador_b']
     alvo = duelo['jogador_b'] if is_jogador_a else duelo['jogador_a']
 
-    # Usa as funções que já foram importadas no topo!
-    atacante['db'], msgs_cd = iniciar_turno(atacante['db'])
-    
     log_turno = []
-    # Injeta avisos como "Corte Perfurante está pronto!" apenas como texto visual
-    for msg in msgs_cd:
-        log_turno.append({
-            "autor_sid": sid, 
-            "texto": msg, 
-            "dano": 0, 
-            "tipo_skill": "info", # 👈 Mudei de 'suporte' para 'info' para não disparar animação!
-            "anim_effect": ""
-        })
-
     vencedor_sid = None
-    novo_hp = alvo['hp']
 
     if acao == 'render_se':
         log_turno.append({"autor_sid": sid, "texto": f"🏳️ {atacante['db'].get('nome', 'O Herói')} se rendeu!", "dano": 0})
-        alvo['hp'] = 0
+        atacante['hp'] = 0
         vencedor_sid = alvo['sid']
-
-    elif acao == 'item':
-        item_static = CONSUMABLES_DATA.get(skill_id, {})
-        efeitos = item_static.get('effects', {})
-        cura_hp = int(efeitos.get('heal', 0))
-        cura_mp = int(efeitos.get('mana', efeitos.get('mp', 0)))
-
-        atacante['hp'] = min(atacante['stats'].get('max_hp', 100), atacante['hp'] + cura_hp)
-        atacante['mp'] = min(atacante['stats'].get('max_mana', 50), atacante['mp'] + cura_mp)
-        
-        nome_item = item_static.get('display_name', 'Poção')
-        log_turno.append({"autor_sid": sid, "texto": f"🧪 {atacante['db'].get('nome', 'O Herói')} usou {nome_item}!", "dano": 0})
-        novo_hp = atacante['hp']
-
     else:
-        # AQUI O ASYNCIO VOLTA, MAS SEM IMPORTS INTERNOS A ATRAPALHAR!
-        try: loop = asyncio.get_running_loop()
-        except RuntimeError:
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
+        log_turno.extend(regras_duelo.comecar_vez(atacante))
+        if acao == 'item':
+            log_turno.extend(regras_duelo.usar_item(atacante, str(skill_id or ""), CONSUMABLES_DATA.get(skill_id, {})))
+        else:
+            log_turno.extend(regras_duelo.agir(atacante, alvo, acao, skill_id))
 
-        resultado = loop.run_until_complete(processar_acao_combate(
-            attacker_pdata=atacante['db'], attacker_stats=atacante['stats'], target_stats=alvo['stats'],
-            skill_id=skill_id if acao == 'magia' else None,
-            attacker_current_hp=atacante['hp'], attacker_current_mp=atacante['mp']
-        ))
-
-        novos_logs, hp_restante = _montar_logs_pvp_por_golpe(resultado, sid, alvo['hp'], acao)
-        alvo['hp'] = hp_restante
-        atacante['mp'] = resultado.get('attacker_mp_left', atacante['mp'])
-        novo_hp = alvo['hp']
-        log_turno.extend(novos_logs)
-
-    if alvo['hp'] <= 0:
-        vencedor_sid = atacante['sid']
+        if alvo['hp'] <= 0:
+            vencedor_sid = atacante['sid']
 
     if duelo.get("espelho") and not vencedor_sid:
         # O espelho joga automaticamente depois da ação do jogador; os dois turnos
         # seguem no mesmo pacote para evitar animações concorrentes no navegador.
         espelho = duelo["jogador_b"]
         heroi = duelo["jogador_a"]
-        espelho["db"], msgs_espelho = iniciar_turno(espelho["db"])
-        for mensagem in msgs_espelho:
-            log_turno.append({"autor_sid": espelho["sid"], "texto": mensagem, "dano": 0, "tipo_skill": "info", "anim_effect": ""})
-
         try:
-            loop_espelho = asyncio.new_event_loop()
-            try:
-                resultado_espelho = loop_espelho.run_until_complete(processar_acao_combate(
-                    attacker_pdata=espelho["db"],
-                    attacker_stats=espelho["stats"],
-                    target_stats=heroi["stats"],
-                    skill_id=None,
-                    attacker_current_hp=espelho["hp"],
-                    attacker_current_mp=espelho["mp"],
-                ))
-            finally:
-                loop_espelho.close()
+            log_turno.extend(regras_duelo.comecar_vez(espelho))
+            log_turno.extend(regras_duelo.agir(espelho, heroi, "atacar"))
         except Exception:
             app.logger.exception("Falha na ação automática do espelho do Coliseu")
             log_turno.append({"autor_sid": espelho["sid"], "texto": "O adversário perdeu a concentração e não conseguiu atacar.", "dano": 0, "tipo_skill": "info", "anim_effect": ""})
-            resultado_espelho = {"total_damage": 0, "log_messages": [], "attacker_mp_left": espelho["mp"]}
-
-        logs_espelho, hp_heroi_restante = _montar_logs_pvp_por_golpe(
-            resultado_espelho,
-            espelho["sid"],
-            heroi["hp"],
-            "atacar"
-        )
-        heroi["hp"] = hp_heroi_restante
-        espelho["mp"] = resultado_espelho.get("attacker_mp_left", espelho["mp"])
-        log_turno.extend(logs_espelho)
         if heroi["hp"] <= 0:
             vencedor_sid = espelho["sid"]
 
@@ -4007,7 +3885,7 @@ def handle_acao_pvp(dados):
     pacote_animacao = {
         "log": log_turno,
         "vencedor_sid": vencedor_sid,
-        "novo_hp": novo_hp,
+        "vidas": {lado["sid"]: lado["hp"] for lado in (duelo["jogador_a"], duelo["jogador_b"])},
         "atacante_sid": sid, 
         "novo_mp": atacante['mp'], 
         "cooldowns": atacante['db'].get('cooldowns', {}), 
