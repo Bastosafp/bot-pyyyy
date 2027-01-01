@@ -5134,6 +5134,14 @@ function raidAnimarLogVisual(log, pacoteTurno) {
         raidAnimarNumero("raid-sprite-heroi", "🛡️", false);
         return;
     }
+    // ✨ Cura, escudo e bênção: o efeito aparece no herói e o grupo todo vê.
+    if (log?.tipo === "apoio") {
+        const cura = Number(log.cura) || 0;
+        if (window.AudioManager) window.AudioManager.tocarSFX("som_magia");
+        window.animarMagiaSpriteGrid?.("raid-sprite-heroi", log.anim_effect || (cura ? "pilar_luz_sagrada" : "brilho_dourado_escudo"), { semFallback: true });
+        raidAnimarNumero("raid-sprite-heroi", cura ? `+${cura}` : "🛡️", false);
+        return;
+    }
     // 💀 Legião do Necromante. A minha aparece no palco (sobe da terra e ataca);
     // a de outro jogador só faz o monstro tremer e mostra o dano.
     if (log?.tipo === "invocacao") {
@@ -5946,7 +5954,7 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
                     actor: log.autor_nome || log.autor_id || "Sistema",
                     text: mensagem,
                     detail: mensagem,
-                    dano: log.tipo === "necro_efeito" ? undefined : log.dano,
+                    dano: log.tipo === "necro_efeito" || log.tipo === "apoio" ? undefined : log.dano,
                     golpe: log.golpe,
                     total_hits: log.total_hits,
                     critico: log.critico || mensagem.toLowerCase().includes("crítico"),
@@ -5957,6 +5965,13 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
                 raidAdicionarLog(raidFormatarLog(log, pacoteTurno));
             }
             raidAnimarLogVisual(log, pacoteTurno);
+
+            if (log.vidas) {
+                Object.entries(log.vidas).forEach(([id, hp]) => {
+                    if (raid.jogadores?.[id]) Object.assign(raid.jogadores[id], { hp, mp: log.manas?.[id] ?? raid.jogadores[id].mp });
+                });
+                raidRenderizar();
+            }
 
             if (log.alvo_id && log.novo_hp !== undefined) {
                 const alvoId = String(log.alvo_id);

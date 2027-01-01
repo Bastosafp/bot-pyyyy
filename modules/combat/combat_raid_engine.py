@@ -4,7 +4,7 @@ import logging
 import threading
 import time
 
-from modules.combat import legiao_necromante
+from modules.combat import legiao_necromante, raid_apoio
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,8 @@ def atacar_por_quem_demorou(agora=None) -> list:
                 logger.exception("raid %s: falha no ataque automático", raid_id)
                 continue
             if pacote:
+                parte = raid["participacao"][str(jogador["id"])]
+                parte["automaticos"] = parte.get("automaticos", 0) + 1
                 pacote["log"].insert(0, {
                     "autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": "⌛ O tempo acabou: ataque automático.",
                     "is_inimigo": False, "is_attack_event": False,
@@ -111,9 +113,8 @@ def _golpe_preparado(raid: dict) -> str | None:
     return next((m["golpe_especial"] for m in raid.get("monstros", {}).values() if m.get("preparando")), None)
 
 
-def _usar_efeito_necro(raid: dict, jogador: dict, alvo: dict, player_db: dict, skill_id: str, skill_info: dict, esqueletos: int) -> dict:
-    """Maldição, Praga e Armadura de Ossos: gastam o turno e deixam um efeito no lugar do golpe."""
-    from modules.combat import necromante_habilidades as necro_hab
+def _pagar_magia(jogador: dict, player_db: dict, skill_id: str, skill_info: dict) -> tuple[int, dict | None]:
+    """Recarga, mana e evolução das magias que não passam pelo motor de dano. Devolve (mana que sobra, recusa)."""
     from modules.cooldowns import aplicar_cooldown, verificar_cooldown
     from modules.player.stats import _get_skill_rarity
     from modules.skill_progression import is_evolution_skill, skill_is_available_to_class
@@ -127,9 +128,31 @@ def _usar_efeito_necro(raid: dict, jogador: dict, alvo: dict, player_db: dict, s
     elif pode and mp < custo:
         pode, aviso = False, f"Mana insuficiente! Precisa de {custo} MP."
     if not pode:
-        return {"bloqueada": True, "log_messages": [aviso], "attacker_mp_left": mp}
-
+        return mp, {"bloqueada": True, "log_messages": [aviso], "attacker_mp_left": mp}
     aplicar_cooldown(player_db, skill_id, _get_skill_rarity(player_db, skill_id))
+    return mp - custo, None
+
+
+def _usar_apoio(raid: dict, jogador: dict, player_db: dict, skill_id: str, skill_info: dict) -> dict:
+    """Cura, escudo e bênção: gastam o turno e caem no grupo."""
+    from modules.player.stats import _get_skill_data_mesclada, _get_skill_rarity
+
+    mp, recusa = _pagar_magia(jogador, player_db, skill_id, skill_info)
+    if recusa:
+        return recusa
+    jogador["mp"] = mp
+    potencia = float((_get_skill_data_mesclada(player_db, skill_id) or {}).get("skill_level_multiplier", 1.0) or 1.0)
+    texto, extra = raid_apoio.usar(raid, jogador, skill_info, _get_skill_rarity(player_db, skill_id), potencia)
+    return {"log_messages": [texto], "attacker_mp_left": jogador["mp"], "tipo_skill": "support", "extra_log": extra}
+
+
+def _usar_efeito_necro(raid: dict, jogador: dict, alvo: dict, player_db: dict, skill_id: str, skill_info: dict, esqueletos: int) -> dict:
+    """Maldição, Praga e Armadura de Ossos: gastam o turno e deixam um efeito no lugar do golpe."""
+    from modules.combat import necromante_habilidades as necro_hab
+
+    mp, recusa = _pagar_magia(jogador, player_db, skill_id, skill_info)
+    if recusa:
+        return recusa
     estado = jogador.setdefault("necro", {})
     efeitos = necro_hab.efeitos_da_skill(skill_info)
     extra = {"tipo": "necro_efeito", "necro": "armadura", "anim_effect": skill_info.get("anim_effect", "")}
@@ -137,6 +160,9 @@ def _usar_efeito_necro(raid: dict, jogador: dict, alvo: dict, player_db: dict, s
         estado["esqueletos"] = esqueletos
         texto = necro_hab.aplicar_armadura(skill_info, estado, int(jogador.get("max_hp", 1) or 1), _sala_necro(raid), jogador["id"])
         extra["escudo"] = estado["escudo"]["valor"]
+        for heroi in raid["jogadores"].values():
+            if (heroi.get("escudo_ossos") or {}).get("novo"):
+                heroi["escudo_ossos"].setdefault("dono", jogador["id"])
     else:
         extra.update(alvo_id=alvo["id"], novo_hp=alvo["hp"])
         if efeitos.get("necro_maldicao"):
@@ -146,7 +172,7 @@ def _usar_efeito_necro(raid: dict, jogador: dict, alvo: dict, player_db: dict, s
             extra["necro"] = "praga"
             texto = necro_hab.aplicar_praga(skill_info, estado)
             estado["praga"]["alvo"] = str(alvo["id"])
-    return {"log_messages": [texto], "attacker_mp_left": mp - custo, "extra_log": extra}
+    return {"log_messages": [texto], "attacker_mp_left": mp, "extra_log": extra}
 
 
 def _tique_praga(raid: dict, jogador: dict) -> tuple[dict | None, dict | None]:
@@ -178,7 +204,7 @@ def _gastar_turno_dos_efeitos(raid: dict, jogador_id: str) -> list[dict]:
     for monstro in raid.get("monstros", {}).values():
         necro_hab.passar_turno(None, monstro, jogador_id)
     avisos = necro_hab.passar_turno(jogador.get("necro"), _sala_necro(raid), jogador_id)
-    return [{"autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": aviso, "is_inimigo": False, "dano": 0, "is_attack_event": False} for aviso in avisos]
+    return [{"autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": aviso, "is_inimigo": False, "dano": 0, "is_attack_event": False} for aviso in avisos] + raid_apoio.passar_turno(raid, jogador_id)
 
 
 def criar_sala_raid(raid_id, grupo_jogadores, monstros_gerados, socketio, metadata=None):
@@ -418,6 +444,8 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         if not player_db:
             return {"log": [{"autor_id": "Sistema", "autor_nome": "⚠️", "texto": "Ficha do herói não encontrada.", "is_inimigo": False}], "raid_encerrada": False}
 
+        from modules.player.stats import _is_skill_suporte
+
         skills_equipadas = player_db.get("equipped_skills") or player_db.get("skills_equipadas") or {}
         if isinstance(skills_equipadas, list):
             skills_equipadas = {}
@@ -447,6 +475,8 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
 
         async def _rodar():
             stats_reais = await get_combat_stats(player_db)
+            forca = raid_apoio.forca_do_ataque(jogador)
+            stats_reais = {**stats_reais, **{k: int(int(stats_reais.get(k, 0) or 0) * forca) for k in ("attack", "magic_attack")}}
             target_stats = {"hp": alvo.get("hp", 1), "max_hp": alvo.get("max_hp", alvo.get("hp", 1)), "attack": alvo.get("attack", 10), "defense": alvo.get("defense", 1), "initiative": alvo.get("initiative", 1), "luck": alvo.get("luck", 1)}
             return await processar_acao_combate(
                 player_db, stats_reais, necro_hab.mob_amaldicoado(target_stats, None, alvo), skill_id, jogador.get("hp", 1), jogador.get("mp", 0),
@@ -455,6 +485,8 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
 
         if necro_hab.eh_habilidade_de_efeito(skill_info):
             resultado = _usar_efeito_necro(raid, jogador, alvo, player_db, skill_id, skill_info, int(estado_legiao_raid.get("esqueletos", 0) or 0))
+        elif _is_skill_suporte(skill_info):
+            resultado = _usar_apoio(raid, jogador, player_db, skill_id, skill_info)
         else:
             resultado = asyncio.run(_rodar())
 
@@ -546,6 +578,10 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         alvo["hp"] = hp_restante
         raid["participacao"][jogador_id]["dano"] += max(0, dano_real)
 
+        protecao = None if _is_skill_suporte(skill_info) else raid_apoio.proteger_a_si(jogador, skill_info.get("effects") or {})
+        if protecao:
+            log_turno.append({"autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": protecao, "is_inimigo": False, "tipo": "apoio", "is_attack_event": False})
+
         # 🦇 Toque Vampírico: cura parte do dano causado.
         cura_vamp = necro_hab.cura_vampirica(skill_info, dano_real)
         if cura_vamp:
@@ -566,7 +602,7 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         })
 
     else:
-        atk_heroi = int(jogador.get("attack", 10) or 10)
+        atk_heroi = int(int(jogador.get("attack", 10) or 10) * raid_apoio.forca_do_ataque(jogador))
         def_monstro = necro_hab.mob_amaldicoado({"defense": int(alvo.get("defense", 1) or 1)}, None, alvo)["defense"]
         chance_duplo = min(50.0, max(0.0, int(jogador.get("initiative", 0) or 0) * 0.25 + float(jogador.get("double_attack_chance_flat", 0) or 0)))
         tentativas = 2 if random.random() * 100.0 < chance_duplo else 1
@@ -757,12 +793,18 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
                 atk_mob = max(atk_mob, 60)
             atk_mob = necro_hab.atacante_amaldicoado({"attack": atk_mob}, None, mob)["attack"]
             for vitima in herois_vivos if especial else [random.choice(herois_vivos)]:
-                def_vitima = int(vitima.get("defense", 0) or 0)
-                dano_mob = max(1, int((atk_mob * random.uniform(0.90, 1.15)) - (def_vitima * 0.55)))
+                bruto = atk_mob * random.uniform(0.90, 1.15)
+                sem_bencao, dano_mob = (max(1, int(bruto - defesa * 0.55)) for defesa in (int(vitima.get("defense", 0) or 0), raid_apoio.defesa_abencoada(vitima)))
                 defendeu = especial and vitima.pop("defendendo", False)
                 if especial:
-                    dano_mob = max(1, int(dano_mob * FORCA_DO_ESPECIAL * (DANO_DE_QUEM_DEFENDE if defendeu else 1)))
+                    cheio = int(dano_mob * FORCA_DO_ESPECIAL)
+                    fator = FORCA_DO_ESPECIAL * (DANO_DE_QUEM_DEFENDE if defendeu else 1)
+                    sem_bencao, dano_mob = (max(1, int(d * fator)) for d in (sem_bencao, dano_mob))
+                    raid_apoio.creditar(raid, vitima["id"], "protecao", cheio - dano_mob)
+                dano_mob, segurado, devolvido = raid_apoio.defender(raid, vitima, mob, dano_mob, sem_bencao)
+                dono_dos_ossos = vitima["id"] if (vitima.get("necro") or {}).get("escudo") else (vitima.get("escudo_ossos") or {}).get("dono", vitima["id"])
                 dano_mob, absorvido = necro_hab.absorver_dano(dano_mob, vitima.get("necro"), _sala_necro(raid), vitima["id"])
+                raid_apoio.creditar(raid, dono_dos_ossos, "protecao", absorvido)
                 # 🦴 O esqueleto da frente apara metade do golpe.
                 estado_vitima = (raid.get("legioes", {}) or {}).get(str(vitima.get("id")))
                 log_aparo = None
@@ -781,7 +823,12 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
                 texto_golpe = f"atacou {vitima['nome']} e causou {dano_mob} de dano!"
                 if especial:
                     texto_golpe = f"💥 {mob['golpe_especial']} causou {dano_mob} de dano em {vitima['nome']}{', que se defendeu' if defendeu else ''}!"
+                if segurado:
+                    texto_golpe += f" (🛡️ segurou {segurado})"
                 log_turno.append({"autor_id": mob["id"], "autor_nome": mob["nome"], "texto": texto_golpe, "is_inimigo": True, "alvo_id": vitima["id"], "novo_hp": vitima["hp"], "dano": dano_mob, "acao": "ataque_inimigo", "is_attack_event": True, **({"golpe_nome": mob["golpe_especial"]} if especial and vitima is herois_vivos[0] else {})})
+                if devolvido:
+                    log_turno.append({"autor_id": vitima["id"], "autor_nome": vitima["nome"], "texto": f"🔁 Devolveu {devolvido} de dano.", "is_inimigo": False,
+                                      "alvo_id": mob["id"], "novo_hp": mob["hp"], "dano": devolvido, "is_attack_event": False})
                 if absorvido:
                     log_turno.append({"autor_id": vitima["id"], "autor_nome": vitima["nome"], "texto": f"🦴 A Armadura de Ossos absorveu {absorvido} de dano.",
                                       "is_inimigo": False, "tipo": "necro_efeito", "necro": "absorveu", "absorvido": absorvido, "dano": 0, "is_attack_event": False})
@@ -797,6 +844,7 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
                         if perdidos:
                             log_turno.append({"autor_id": vitima["id"], "autor_nome": vitima["nome"], "texto": f"💀 Na queda, {perdidos} esqueleto(s) se desfizeram. Legião: {len(estado_vitima['lista'])}.", "is_inimigo": False, "acao": "legiao", "tipo": "invocacao", "legiao": "perda", "esqueletos": len(estado_vitima["lista"]), "dano": 0})
                     _remover_morto_da_ordem(raid, vitima["id"])
+                    raid_apoio.ao_cair(raid, vitima["id"])
                     # Sem a vez do dono para contar os turnos, a maldição dele acaba na queda.
                     for m in raid["monstros"].values():
                         if str((m.get("maldicao_necro") or {}).get("dono")) == str(vitima["id"]):

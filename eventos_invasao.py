@@ -6,6 +6,7 @@ import threading
 import time
 import asyncio # Caso precises de rodar a função async
 from modules.combat.rewards import processar_recompensa_abate
+from modules.combat import invasao_premio
 from bson.objectid import ObjectId
 from modules.player.combat_stats import get_combat_stats_sync, aplicar_combat_stats_no_player
 try:
@@ -110,6 +111,8 @@ class GerenciadorInvasao:
         self.onda_em_transicao = False
         self.contador_invocacoes = 0
         self.recompensas_raid_entregues = set()
+        self.ondas_jogadas = {}
+        self.lacaios_na_onda = {}
         self.cooldowns_ataque = {}
         self.timer_preparacao = None
         self.lock_ataques = threading.Lock()
@@ -358,7 +361,8 @@ class GerenciadorInvasao:
         self.registro_dano = {}
         self.eliminados = []
         self.recompensas_raid_entregues = set()
-        self.participantes_invasao = set()
+        self.ondas_jogadas = {}   # jogador -> ondas que contam para o baú final
+        self.lacaios_na_onda = {}  # (jogador, onda) -> lacaios derrubados
         self.monstros_vivos = {}
         self.contador_invocacoes = 0
         self.cooldowns_ataque.clear()
@@ -1158,6 +1162,10 @@ class GerenciadorInvasao:
             pass
         else:
             onda_ref = int(getattr(self, 'onda_atual', 1) or 1)
+            chave = (str(player_id), onda_ref)
+            self.lacaios_na_onda[chave] = self.lacaios_na_onda.get(chave, 0) + 1
+            if self.lacaios_na_onda[chave] >= invasao_premio.LACAIOS_POR_ONDA:
+                self._contar_onda(player_id, onda_ref)
             xp_ganho = 15 * onda_ref
             ouro_ganho = 5 * onda_ref
             xp_do_passe = 10
@@ -1287,6 +1295,9 @@ class GerenciadorInvasao:
             })
 
 
+    def _contar_onda(self, player_id, onda):
+        self.ondas_jogadas.setdefault(str(player_id), set()).add(int(onda))
+
     def _entregar_recompensa_raid_invasao(self, raid_state, pacote_resultado):
         from modules.player.core import users_collection
         
@@ -1314,23 +1325,19 @@ class GerenciadorInvasao:
 
         jogadores = raid_state.get("jogadores", {}) or {}
         participacao = raid_state.get("participacao", {}) or {}
+        destaques = invasao_premio.destaques(participacao, jogadores)
 
         for player_id, jogador_raid in jogadores.items():
             dados_part = participacao.get(str(player_id), {}) or {}
-            dano = int(dados_part.get("dano", 0) or 0)
-            turnos = int(dados_part.get("turnos", 0) or 0)
-            participou = dano > 0 or turnos > 0
-
-            xp_ganho = 80 * onda
-            ouro_ganho = 35 * onda
-            fragmentos = 4 * onda
-            xp_passe = 35
-
-            if not participou:
-                xp_ganho = max(5, xp_ganho // 4)
-                ouro_ganho = max(1, ouro_ganho // 4)
-                fragmentos = 0
-                xp_passe = 3
+            destaque = destaques.get(str(player_id))
+            premio = invasao_premio.premio_chefe(onda, dados_part, destaque)
+            xp_ganho, ouro_ganho = premio["xp"], premio["ouro"]
+            fragmentos, xp_passe = premio["fragmentos"], premio["xp_passe"]
+            fator = invasao_premio.fator_chefe(dados_part)
+            aviso = f"⭐ Destaque: {destaque} (+25%)" if destaque else ""
+            if fator < 1:
+                aviso = (f"⌛ Você jogou {invasao_premio.turnos_jogados(dados_part)} de "
+                         f"{int(dados_part.get('turnos', 0) or 0)} turnos: {int(fator * 100)}% do prêmio")
 
             ok, info_level = self._aplicar_recompensa_direta_invasao(
                 player_id=player_id,
@@ -1352,7 +1359,7 @@ class GerenciadorInvasao:
                 "tipo": "invasao_raid",
                 "player_id": str(player_id),
                 "resultado": resultado,
-                "frente": frente_nome,
+                "frente": aviso or frente_nome,
                 "onda": onda,
                 "ouro": int(ouro_ganho),
                 "xp": int(xp_ganho),
@@ -1365,7 +1372,7 @@ class GerenciadorInvasao:
                     f"🌟 +{xp_ganho} XP<br>"
                     f"🎫 +{xp_passe} XP Passe<br>"
                     f"🏅 +{fragmentos} Fragmentos de Bravura"
-                    f"{msg_level}"
+                    f"{'<br>' if aviso else ''}{aviso}{msg_level}"
                 )
             }
 
@@ -1398,11 +1405,6 @@ class GerenciadorInvasao:
             check_and_apply_level_up = None
 
         player_id = str(player_id)
-
-        if not hasattr(self, "participantes_invasao"):
-            self.participantes_invasao = set()
-
-        self.participantes_invasao.add(player_id)
 
         itens_extra = itens_extra or {}
 
@@ -1756,6 +1758,11 @@ class GerenciadorInvasao:
             else:
                 resultado = "derrota"
 
+        onda_da_luta = int(metadata.get("onda") or getattr(self, "onda_atual", 1) or 1)
+        for player_id, dados_part in (raid_state.get("participacao") or {}).items():
+            if invasao_premio.turnos_jogados(dados_part):
+                self._contar_onda(player_id, onda_da_luta)
+
         # Raid de invasão é a única atividade do sistema atual que confirma
         # uma vitória coletiva contra um chefe comunitário.
         if resultado == "vitoria":
@@ -1937,10 +1944,6 @@ class GerenciadorInvasao:
         timer = getattr(self, "timer_evento", None)
         if timer:
             timer.cancel()
-        if not hasattr(self, "participantes_invasao"):
-            self.participantes_invasao = set()
-
-        participantes = list(self.participantes_invasao)
 
         # ==========================================
         # RECOMPENSA FINAL DA INVASÃO
@@ -1949,10 +1952,10 @@ class GerenciadorInvasao:
         xp_final = 400
         xp_passe_final = 80
         fragmentos_finais = 25
-        for player_id in participantes:
-            fator = fator_premio_final(parcial, str(player_id) in set(map(str, getattr(self, "eliminados", []) or [])))
+        for player_id, ondas in self.ondas_jogadas.items():
+            fator = len(ondas) / len(WAVE_DEFINITIONS) * fator_premio_final(parcial, str(player_id) in set(map(str, getattr(self, "eliminados", []) or [])))
             try:
-                self._aplicar_recompensa_direta_invasao(
+                ok, _ = self._aplicar_recompensa_direta_invasao(
                     player_id=player_id,
                     users_collection=users_collection,
                     xp_ganho=int(xp_final * fator),
@@ -1960,6 +1963,18 @@ class GerenciadorInvasao:
                     xp_passe=int(xp_passe_final * fator),
                     fragmentos=int(fragmentos_finais * fator)
                 )
+                if ok:
+                    self.socketio.emit("lootRecebido", {
+                        "tipo": "invasao_bau", "player_id": player_id,
+                        "frente": f"🧰 Baú final: {len(ondas)} de {len(WAVE_DEFINITIONS)} ondas",
+                        "ouro": int(ouro_final * fator), "xp": int(xp_final * fator),
+                        "xp_passe": int(xp_passe_final * fator), "fragmentos": int(fragmentos_finais * fator),
+                        "mensagem": (
+                            f"🧰 Baú da Invasão: você lutou em {len(ondas)} de {len(WAVE_DEFINITIONS)} ondas<br>"
+                            f"💰 +{int(ouro_final * fator)} Ouro<br>🌟 +{int(xp_final * fator)} XP<br>"
+                            f"🎫 +{int(xp_passe_final * fator)} XP Passe<br>🏅 +{int(fragmentos_finais * fator)} Fragmentos de Bravura"
+                        ),
+                    })
             except Exception:
                 traceback.print_exc()
 
