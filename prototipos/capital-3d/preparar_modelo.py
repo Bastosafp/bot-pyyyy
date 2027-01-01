@@ -318,6 +318,7 @@ del PECAS['luvas_linho']['verde']
 PECAS['luvas_placas'] = {**PECAS['luvas_linho'], 'aco': 1.3, 'couro': (.95, .58, .4), 'couro_ate': 5, 'brilho': 1.5,
     'luva': {**PECAS['luvas_linho']['luva'], 'boca': (-.055, -.495), 'mao': (-.055, -.24), 'dedo1': [(.07, .08), (.082, .25), (.093, .42)], 'dedo2': [(-.038, .09), (-.038, .28), (-.038, .475)], 'dedo3': [(-.136, .09), (-.153, .26), (-.165, .43)], 'dedo4': [(-.224, .06), (-.25, .19), (-.274, .31)], 'polegar': [(.152, -.094), (.194, .004), (.27, .117)]}}
 del PECAS['luvas_placas']['linho']
+PECAS['calcas_seda'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.5, .15, .03, .88, .85], [-.41, .2, .03, .8, .72], [-.2, .3, .03, .7, .66], [.1, .46, .04, .7, .74], [.35, .645, .05, .78, .74], [.5, .785, .05, .9, .84]], 'tira': 'calca', 'cobre': [[0, .34, .16, .6], [0, .27, .6, .715]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'brilho': 1.3, 'azul': (.13, .25, .86)}
 PECAS['calcas_linho'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 2, 'niveis': [[-.5, .15, .03, .88, .85], [-.41, .2, .03, .8, .72], [-.2, .3, .03, .7, .66], [.1, .46, .04, .7, .74], [.35, .62, .05, .78, .74], [.5, .74, .055, .92, .85]], 'tira': 'calca', 'cobre': [[0, .34, .16, .6], [0, .27, .6, .715]], 'aperta': [[0, .32, .5, .7, .05, 0]],
     'brilho': 1.25, 'folha': (.8, 1, .56), 'pano': (.93, .88, .77), 'estampa': {'escala': (703, 722), 'pontos': [[(-.225, .2), (.066, .1), (247, 240)]]}, 'limpa': [[(-.215, .17), (.075, .14), 1], [(0, 0), (.36, .41), -1]], 'sombra': [], 'refaz': 2, 'lixa': 60, 'faixa': (-.41, .4, 42)}  # faixa = de que altura a que altura da perna, e meia abertura em graus, vai a lista verde do lado; atrás fica liso
 PECAS['peitoral_placas'] = {**PECAS['peitoral_ferro'], 'escala': (.8, 1, .74), 'lugar': (0, 0, .02), 'alisa': 3, 'niveis': [[-.456, .53, 0], [-.12, .785, 0], [0, .9, 0], [.456, 1.2, 0]],
@@ -329,7 +330,7 @@ PECAS['botas_placas'] = {**PECAS['botas_batedor'], 'escala': (.38, .31, .4), 'lu
 # nuca = [centro, raios] da cúpula lisa que troca as dobras que a IA inventou atrás; pano = cor do linho da veste
 PECAS['capuz_linho'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 1, 'niveis': [[-.484, .95, -.02, .8, .6], [-.28, 1.1, -.02, .85, .62], [-.17, 1.2, -.02, 1.05, .8], [0, 1.48, -.02, 1.3, .92], [.138, 1.7, -.02, 1.35, .95], [.484, 2.13, -.02, 1.35, .95]], 'nuca': [(0, 1.58, 0), (.5, .55, .52)], 'testa': [(0, 1.915), (.24, .125)],
     'brilho': 1.1, 'folha': (.8, 1, .56), 'pano': (.93, .88, .77), 'estampa': {'escala': (745, 745), 'pontos': [[(0, .28), (.156, .12), (305, 184)]]}, 'limpa': [[(0, .32), (.22, .14), 1], [(.36, -.05), (.06, .05), 0], [(-.36, -.05), (.06, .05), 0]], 'sombra': [],
-    'osso': 'cabeca', 'gola': (1.24, 1.08), 'pele': {'ilha': 6000}, 'vaga': ((-.3, 1.2, -.05), (.3, 1.85, .335)), 'tira': 'capuz_batedor', 'guarda': ['curandeiro'], 'cobre': [], 'aperta': []}
+    'osso': 'cabeca', 'gola': (1.24, 1.08), 'pele': {'ilha': 6000}, 'vaga': ((-.3, 1.2, -.05), (.3, 1.85, .335)), 'tira': 'capuz_batedor', 'guarda': ['curandeiro', 'curandeiro_f'], 'cobre': [], 'aperta': []}
 def visto_de_fora(cheio, minimo=1):
     """Cubinhos vazios de onde se sai em linha reta para fora em pelo menos `minimo` das 26 direções."""
     ceu = np.zeros(cheio.shape, np.int8)
