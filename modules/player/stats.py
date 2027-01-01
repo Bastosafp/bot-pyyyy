@@ -1282,6 +1282,8 @@ async def processar_turno_combate(
         mob_vivo
     )
     eh_prova_evolucao = bool(mob_vivo and mob_vivo.get("evolution_trial"))
+    eh_torre = bool(mob_vivo and mob_vivo.get("torre"))
+    resumo_torre = {}
 
     if (
         eh_evento_dungeon
@@ -1302,6 +1304,11 @@ async def processar_turno_combate(
             or prova_personagem.get("status") != "started"
         ):
             return {"erro": "Esta prova de evolução não pertence ao seu personagem ou não está ativa."}
+
+    if eh_torre:
+        from modules import torre
+        if str(user_id) not in mob_vivo["torre"]["membros"]:
+            return {"erro": "Esta luta é de outra subida na Torre."}
 
     mob_hp = int(mob_vivo.get("hp_atual", mob_vivo.get("hp", 0)) or 0)
 
@@ -1441,6 +1448,8 @@ async def processar_turno_combate(
     eu_apoio = luta_apoio["jogadores"][str(user_id)]
     if not eh_skill_suporte:
         player_stats = raid_apoio.atributos_de_ataque(eu_apoio, player_stats)
+        if eh_torre:
+            player_stats = torre.atributos(mob_vivo, player_stats)
     mana_livre = bool(raid_apoio.postura(eu_apoio).get("mana_livre"))
     custo_vida = raid_apoio.custo_em_vida(eu_apoio, player_hp) if acao == "magia" else 0
     queimando = raid_apoio.dano_da_brasa(eu_apoio, mob_hp)
@@ -1978,10 +1987,16 @@ async def processar_turno_combate(
             atacante_mob, defesa_alvo, {"cannot_be_dodged": bool(golpe_mob and golpe_mob.get("certeiro"))}
         )
         dano_mob = dano_do_golpe(dano_mob, golpe_mob)
+        momento_torre = None
+        if eh_torre:
+            dano_mob, momento_torre = torre.golpe(mob_vivo, dano_mob, int(player_stats.get("max_hp", 1) or 1))
         eu_apoio["hp"] = player_hp
         mob_apoio = {"hp": mob_hp}
         dano_mob, segurado, devolvido = raid_apoio.defender(luta_apoio, eu_apoio, mob_apoio, dano_mob, dano_mob)
         mob_hp = mob_vivo["hp_atual"] = mob_apoio["hp"]
+        if eh_torre:
+            dano_mob, aparado_torre = torre.aparar(mob_vivo, user_id, dano_mob)
+            segurado += aparado_torre
         dano_mob, absorvido_ossos = necro_hab.absorver_dano(dano_mob, estado_necro, sala_grupo, user_id)
         log_aparo = _aparar_com_legiao(player, estado_necro, classe_combate, dano_mob)
         if log_aparo:
@@ -1997,6 +2012,8 @@ async def processar_turno_combate(
                 texto_mob += f" (a Armadura de Ossos absorveu {absorvido_ossos})"
             if segurado:
                 texto_mob += f" (🛡️ segurou {segurado})"
+        if momento_torre == "especial":
+            texto_mob = f"💥 Golpe Devastador! {texto_mob}"
         log_mob = {'autor': 'mob', 'texto': texto_mob, 'dano': dano_mob}
         if golpe_mob:
             frase = golpe_mob["log"].format(mob=mob_status_luta.get("name", "O monstro"))
@@ -2011,6 +2028,8 @@ async def processar_turno_combate(
         if dano_mob == 0 and (absorvido_ossos or segurado):
             log_mob['defendeu'] = True
         log_turno.append(log_mob)
+        if momento_torre == "aviso":
+            log_turno.append({"autor": "sistema", "texto": "⚠️ O chefe prepara um Golpe Devastador para o próximo ataque!", "dano": 0, "tipo": "suporte"})
         if devolvido:
             log_turno.append({"autor": "player", "texto": f"🔁 Você devolveu {devolvido} de dano.", "dano": devolvido, "tipo": "reflexo", "is_attack_event": False})
         if log_aparo:
@@ -2032,8 +2051,8 @@ async def processar_turno_combate(
 
         if player_hp <= 0:
             is_derrota = True
-            # Na prova de evolução a derrota não custa nada: a legião fica inteira.
-            log_perda = None if eh_prova_evolucao else _legiao_perde_metade(player, classe_combate)
+            # Na prova de evolução e na Torre a derrota não custa nada: a legião fica inteira.
+            log_perda = None if eh_prova_evolucao or eh_torre else _legiao_perde_metade(player, classe_combate)
             if log_perda:
                 log_turno.append(log_perda)
 
@@ -2050,6 +2069,16 @@ async def processar_turno_combate(
                     sistema_cacada=sistema_cacada,
                     resultado="derrota",
                 )
+
+            elif eh_torre:
+                if not sala_grupo:
+                    resumo = torre.concluir(player, mob_vivo, False)
+                    sistema_cacada.mobs_vivos[regiao_atual].pop(spawn_id, None)
+                    if resumo:
+                        resumo_torre[str(user_id)] = resumo
+                        check_and_apply_level_up(player)
+                        inventory = player.get("inventory", inventory)
+                        inventario_alterado = inventario_alterado or bool(resumo["entregue"]["itens"])
 
             else:
                 xp_perdido = int(mob_status_luta.get("xp_reward", 0)) * 2
@@ -2073,6 +2102,26 @@ async def processar_turno_combate(
                 "dano": 0,
                 "tipo": "dungeon_event",
             })
+
+        elif eh_torre:
+            # O monstro da Torre não é do mapa: sai da memória sem renascer nem contar para eventos.
+            sistema_cacada.mobs_vivos[regiao_atual].pop(spawn_id, None)
+            resumo = torre.concluir(
+                player, mob_vivo, True,
+                player_hp / max(1, int(player_stats.get("max_hp", 1) or 1)), player_mp / max(1, int(player_stats.get("max_mana", 1) or 1)),
+            )
+            if resumo:
+                resumo_torre[str(user_id)] = resumo
+                inventory = player.get("inventory", inventory)
+                inventario_alterado = inventario_alterado or bool((resumo.get("entregue") or {}).get("itens"))
+            if sala_grupo:
+                resumo_torre.update(torre.concluir_aliados(users_collection, mob_vivo, True, {
+                    str(hid): (
+                        max(0, int(h.get("current_hp", 0) or 0)) / max(1, int(h.get("max_hp", 1) or 1)),
+                        max(0, int(h.get("current_mp", 0) or 0)) / max(1, int(h.get("max_mana", 1) or 1)),
+                    )
+                    for hid, h in sala_grupo["herois"].items() if str(hid) != str(user_id)
+                }))
 
         else:
             resultado_morte_mob = (
@@ -2111,7 +2160,7 @@ async def processar_turno_combate(
         # Pontos do evento são derivados somente desta vitória validada pelo motor.
         # O ID é escrito no próprio mob antes de contabilizar para que chamadas
         # repetidas do mesmo resultado não criem uma segunda contribuição.
-        if not eh_evento_dungeon and not eh_prova_evolucao:
+        if not eh_evento_dungeon and not eh_prova_evolucao and not eh_torre:
             try:
                 from modules.events.dynamic_event_service import contribute
                 from uuid import uuid4
@@ -2179,20 +2228,20 @@ async def processar_turno_combate(
                 import logging
                 logging.getLogger(__name__).exception("Falha ao registrar conclusão de dungeon no evento")
 
-        if monster_id_real and not eh_evento_dungeon and not eh_prova_evolucao:
+        if monster_id_real and not eh_evento_dungeon and not eh_prova_evolucao and not eh_torre:
             bestiario[monster_id_real] = bestiario.get(monster_id_real, 0) + 1
             from modules import companions
             companions.record_victory(user_id, monster_id_real)
 
         xp_ganho_base = (
             0
-            if eh_evento_dungeon or eh_prova_evolucao
+            if eh_evento_dungeon or eh_prova_evolucao or eh_torre
             else int(mob_status_luta.get("xp_reward", 0))
         )
 
         ouro_ganho_base = (
             0
-            if eh_evento_dungeon or eh_prova_evolucao
+            if eh_evento_dungeon or eh_prova_evolucao or eh_torre
             else int(mob_status_luta.get("gold_drop", 0))
         )
 
@@ -2202,7 +2251,7 @@ async def processar_turno_combate(
         # =============================================================
         # 👹 EVENTO DE DUNGEON NÃO USA RECOMPENSA DE PARTY
         # =============================================================
-        if eh_evento_dungeon or eh_prova_evolucao:
+        if eh_evento_dungeon or eh_prova_evolucao or eh_torre:
             em_grupo = False
             xp_final = 0
             ouro_final = 0
@@ -2224,7 +2273,7 @@ async def processar_turno_combate(
                 registrar_abate
             )
 
-            if monster_id_real and not eh_evento_dungeon and not eh_prova_evolucao:
+            if monster_id_real and not eh_evento_dungeon and not eh_prova_evolucao and not eh_torre:
 
                 # =====================================================
                 # 👥 DESCOBRE O TIPO REAL DO COMBATE
@@ -2390,7 +2439,7 @@ async def processar_turno_combate(
                 registrar_abate_cla
             )
 
-            if monster_id_real and not eh_evento_dungeon and not eh_prova_evolucao:
+            if monster_id_real and not eh_evento_dungeon and not eh_prova_evolucao and not eh_torre:
 
                 herois_sala_cla = {}
 
@@ -2685,6 +2734,10 @@ async def processar_turno_combate(
             "bestiario": bestiario,
             "passe_batalha": player.get("passe_batalha", {}),
         })
+    if eh_torre:
+        mob_vivo["torre"]["vidas"][str(user_id)] = [hp_banco, mp_banco]
+        if resumo_torre:
+            campos_atualizados.update({k: player[k] for k in ("torre", "titulos") if k in player})
     if eh_prova_evolucao and "evolution_trial" in player:
         campos_atualizados["evolution_trial"] = player.get("evolution_trial")
     # Separa o tempo de preparo do tempo da gravação no banco (só diagnóstico no log).
@@ -2780,6 +2833,9 @@ async def processar_turno_combate(
                         })
 
                 cooldowns_finais = {}
+                if eh_torre and estado_grupo == gcm.ESTADO_DERROTA:
+                    sistema_cacada.mobs_vivos[regiao_atual].pop(spawn_id, None)
+                    resumo_torre = torre.concluir_aliados(users_collection, mob_vivo, False, {i: (0, 0) for i in mob_vivo["torre"]["membros"]})
 
             proximo_turno = None
             if estado_grupo == gcm.ESTADO_EM_ANDAMENTO and mob_hp > 0:
@@ -2807,6 +2863,7 @@ async def processar_turno_combate(
                 "recompensas": recompensas,
                 "ouro_perdido": ouro_perdido,
                 "xp_perdido": xp_perdido,
+                "torre": resumo_torre or None,
                 "log": log_turno,
             }
 
@@ -2914,6 +2971,7 @@ async def processar_turno_combate(
         "turno_atual": sala_retorno.get("turno_atual") if sala_retorno else None,
         "finalizado": estado_grupo in ["vitoria", "derrota"] if estado_grupo else False,
         "durabilidade": durabilidade_resultado,
+        "torre": resumo_torre or None,
     }
 
 async def _sync_all_stats_inplace(pdata: dict) -> bool: return False

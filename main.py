@@ -827,7 +827,8 @@ def _montar_equipe_herois_grupo(grupo, regiao_atual):
             or player_db.get("current_location")
         )
 
-        if regiao_online != regiao_atual:
+        # Na Torre o grupo sobe junto de onde estiver.
+        if regiao_atual != "_torre" and regiao_online != regiao_atual:
             pendentes.append({
                 "char_id": membro_id_str,
                 "nome": player_db.get("character_name", "Herói"),
@@ -941,6 +942,9 @@ def iniciar_combate():
         from modules.prova_evolucao import REGIAO_PROVA, eh_spawn_de_prova
         if eh_spawn_de_prova(spawn_id):
             regiao_atual = REGIAO_PROVA
+        from modules.torre import REGIAO_TORRE, eh_spawn_da_torre
+        if eh_spawn_da_torre(spawn_id):
+            regiao_atual = REGIAO_TORRE
 
         if regiao_atual in sistema_cacada.mobs_vivos and spawn_id in sistema_cacada.mobs_vivos[regiao_atual]:
             mob_vivo = sistema_cacada.mobs_vivos[regiao_atual][spawn_id]
@@ -956,6 +960,10 @@ def iniciar_combate():
             and str(mob_vivo.get("event_owner_id")) != str(user_id)
         ):
             return jsonify({"erro": "Esse encontro pertence a outro aventureiro."}), 403
+
+        luta_torre = (mob_vivo or {}).get("torre")
+        if (regiao_atual == REGIAO_TORRE and not luta_torre) or (luta_torre and str(user_id) not in luta_torre["membros"]):
+            return jsonify({"erro": "Esta luta da Torre já acabou ou é de outro grupo."})
 
         eh_prova_evolucao = bool(mob_vivo and mob_vivo.get("evolution_trial"))
         if eh_prova_evolucao:
@@ -1116,7 +1124,7 @@ def iniciar_combate():
         ambush_log = None
         raw_chance = float(mob_data.get('ambush_chance', 0.0))
         
-        if raw_chance > 0 and player_hp > 0:
+        if raw_chance > 0 and player_hp > 0 and not luta_torre:
             chance_base = raw_chance if raw_chance <= 1.0 else (raw_chance / 100.0)
             
             # Agilidade (Iniciativa) e Sorte reduzem a chance de emboscada
@@ -1161,6 +1169,9 @@ def iniciar_combate():
         ):
             nivel_conhecimento = 3
 
+        elif luta_torre:
+            nivel_conhecimento = 2
+
         else:
             nivel_conhecimento = (
                 3 if abates >= 50
@@ -1187,6 +1198,8 @@ def iniciar_combate():
             if eh_evento_caravana
             else "_evolution_trials"
             if eh_prova_evolucao
+            else mob_vivo["asset_region"]
+            if luta_torre
             else pastas_github.get(regiao_atual, regiao_atual)
         )
         link_imagem_monstro = f"https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/mob/combate/{nome_da_pasta}/{mob_data.get('id')}.png"
@@ -1227,6 +1240,7 @@ def iniciar_combate():
             "evento_dungeon": eh_evento_dungeon,
             "evento_caravana": eh_evento_caravana,
             "prova_evolucao": eh_prova_evolucao,
+            "torre": {k: luta_torre[k] for k in ("modo", "andar", "chefe")} if luta_torre else None,
 
             # ==========================================
             # 👑 IDENTIFICAÇÃO DO BOSS
@@ -1294,7 +1308,7 @@ def iniciar_combate():
 
         grupo = (
             None
-            if eh_evento_dungeon or eh_prova_evolucao
+            if eh_evento_dungeon or eh_prova_evolucao or (luta_torre and luta_torre["modo"] == "solo")
             else obter_grupo_do_jogador(
                 str(user_id)
             )

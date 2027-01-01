@@ -583,6 +583,46 @@ def api_iniciar_prova_evolucao():
         return jsonify({"sucesso": False, "erro": "Não foi possível abrir a prova."}), 500
 
 
+@character_bp.route('/api/torre/<acao>', methods=['POST'])
+def api_torre(acao):
+    """Torre: painel, comecar, bonus e lutar. As regras ficam em modules/torre.py."""
+    from modules import torre
+    from modules.player.core import users_collection
+    from modules.portal_auth import PlayerSessionError, require_csrf, require_player_identity
+    from flask import current_app
+
+    try:
+        require_csrf()
+        data = request.get_json(silent=True) or {}
+        jogador = require_player_identity(str(data.get("user_id") or ""))
+        modo = data.get("modo")
+        if acao == "painel":
+            return jsonify(torre.painel(users_collection, jogador))
+        if modo not in torre.MODOS:
+            return jsonify({"erro": "Escolha Sozinho ou Grupo."}), 400
+        if acao == "comecar":
+            try:
+                andar = int(data.get("andar"))
+            except (TypeError, ValueError):
+                return jsonify({"erro": "Andar inválido."}), 400
+            resultado = torre.comecar(users_collection, jogador, modo, andar, current_app.config["SISTEMA_CACADA"])
+        elif acao == "bonus":
+            resultado = torre.escolher_bonus(users_collection, jogador, modo, str(data.get("bonus") or ""))
+        elif acao == "lutar":
+            resultado = torre.lutar(users_collection, jogador, modo, current_app.config["SISTEMA_CACADA"])
+        else:
+            return jsonify({"erro": "Ação desconhecida."}), 404
+        return jsonify(resultado), (400 if resultado.get("erro") else 200)
+    except PlayerSessionError as exc:
+        return jsonify({"erro": str(exc)}), exc.status_code
+    except ValueError as exc:
+        return jsonify({"erro": str(exc)}), 400
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"erro": "A Torre não respondeu. Tente de novo."}), 500
+
+
 @character_bp.route('/api/personagem/evolucao/finalizar', methods=['POST'])
 def api_finalizar_evolucao_classe():
     import asyncio

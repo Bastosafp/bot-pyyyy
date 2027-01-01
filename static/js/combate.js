@@ -46,7 +46,8 @@ const FUNDOS_ARENAS = {
     "deserto_ancestral":`${LINK_FUNDOS}deserto.png`,
     "dungeon_01":       `${LINK_FUNDOS}fundo_combate_dungeon_01.png`,
     // Arena da prova de evolução (guardião da ascensão de classe).
-    "_prova_evolucao":  `${LINK_FUNDOS}pvp_combate.png`
+    "_prova_evolucao":  `${LINK_FUNDOS}pvp_combate.png`,
+    "_torre":           `${LINK_FUNDOS}pvp_combate.png`
 };
 
 // ==========================================
@@ -1119,8 +1120,10 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         // ==========================================
         // 2. PREENCHENDO OS DADOS DO COMBATE E BESTIÁRIO
         // ==========================================
+        if (est.torre) window.Torre?.fechar();
         window.dadosCombateAtual = {
             spawnId: spawnId,
+            torre: est.torre || null,
             mobNome: est.mob_nome,
             playerHpMax: est.player_stats.max_hp, 
             playerMpMax: est.player_stats.max_mana, 
@@ -1758,6 +1761,7 @@ window.executarAcaoTurno = async function(tipoAcao, skillId = null, skillNome = 
             setTimeout(() => {
                 window.bloqueioDeTurno = false;
                 sairDaArena(true);
+                if (combateDaAcao.torre) window.Torre?.aoTerminar(combateDaAcao.torre);
             }, 1500);
 
             return;
@@ -2777,6 +2781,7 @@ function finalizarAnimacaoCombate(dados) {
     if (typeof window.pararAutoCombateCacada === "function") {
         window.pararAutoCombateCacada("fim da batalha");
     }
+    if (window.dadosCombateAtual?.torre) return encerrarLutaDaTorre(dados);
     
     if (dados.vitoria) {
         registrarEventoLogCombate({ actor: "Sistema", title: "Vitória", detail: `Vitória sobre ${window.dadosCombateAtual.mobNome || "o inimigo"}.`, tone: "support", flag: "Combate encerrado" });
@@ -2866,6 +2871,23 @@ function finalizarAnimacaoCombate(dados) {
             tone: "support"
         });
     }
+}
+
+// Na Torre o resultado aparece na tela da Torre, e cair lá não manda o herói para a catedral.
+function encerrarLutaDaTorre(dados) {
+    const db = window.dadosCombateAtual;
+    if (db.torreEncerrada) return;
+    db.torreEncerrada = true;
+    if (dados.vitoria && !db.morteMonstroAnimada) animarMorteMonstro();
+    window.__eldoraUltimoLoot = null;
+    window.__eldoraUltimoOuro = 0;
+    if (dados.recompensas?.lv_up) { window.subiuDeNivelNestaLuta = true; db.novoNivelConfirmado = dados.recompensas.new_level; }
+    setTimeout(() => {
+        if (window.dadosCombateAtual !== db) return;
+        db.playerHpAtual = Math.max(1, db.playerHpAtual);
+        sairDaArena(true);
+        window.Torre?.aoTerminar(db.torre, dados.torre);
+    }, 900);
 }
 
 function tremerArena() {
@@ -4244,7 +4266,8 @@ function aplicarEstadoCombateGrupo(dados, origem = "socket") {
             derrota: estado === "derrota",
             recompensas: dados.recompensas || { gold: 0, xp: 0, itens: [] },
             ouro_perdido: dados.ouro_perdido || 0,
-            xp_perdido: dados.xp_perdido || 0
+            xp_perdido: dados.xp_perdido || 0,
+            torre: dados.torre
         });
 
         return true;
