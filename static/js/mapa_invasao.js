@@ -315,7 +315,7 @@ class MotorDeInvasao {
                 <div class="inv-titulo">${SVG_INVASAO_ESPADAS}<span><span class="inv-rotulo">Invasão · </span>Onda ${invasaoEscaparTexto(dados.onda || "?")}</span></div>
                 <div class="inv-tempo" id="painel-invasao-tempo"></div>
             </div>
-            <div class="inv-frentes">${frentesHtml}</div>`;
+            <div class="inv-frentes">${frentesHtml}${(dados.bencaos || []).map(b => `<span title="${invasaoEscaparTexto(b.nome)}: ${invasaoEscaparTexto(b.texto)}">${invasaoEscaparTexto(b.icone)}</span>`).join("")}</div>`;
 
         this.atualizarTempoPainelInvasao();
         if (!this.timerPainelInvasao) {
@@ -421,6 +421,11 @@ class MotorDeInvasao {
         this.socket.on('statusInvasaoFrentes', (dados) => {
             if (dados?.ativo) this.esconderAvisoPreparacaoInvasao();
             this.atualizarPainelFrentesInvasao(dados);
+        });
+
+        this.socket.on('votacaoInvasao', (dados) => {
+            if (!this.estaNaCapital()) return;
+            this.hud?.votar(dados, bencao => this.socket.emit('votarBencaoInvasao', { player_id: localStorage.getItem('jogadorEldoraID'), bencao }));
         });
 
         this.socket.on('eventoEncerrado', (dados = {}) => {

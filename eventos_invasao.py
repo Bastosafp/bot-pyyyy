@@ -6,7 +6,7 @@ import threading
 import time
 import asyncio # Caso precises de rodar a função async
 from modules.combat.rewards import processar_recompensa_abate
-from modules.combat import invasao_forca, invasao_premio
+from modules.combat import invasao_bencaos, invasao_forca, invasao_premio
 from bson.objectid import ObjectId
 from modules.player.combat_stats import get_combat_stats_sync, aplicar_combat_stats_no_player
 try:
@@ -111,6 +111,8 @@ class GerenciadorInvasao:
         self.onda_em_transicao = False
         self.contador_invocacoes = 0
         self.recompensas_raid_entregues = set()
+        self.bencaos = []
+        self.votacao = None
         self.ondas_jogadas = {}
         self.lacaios_na_onda = {}
         self.cooldowns_ataque = {}
@@ -306,7 +308,8 @@ class GerenciadorInvasao:
             "defendidas": len(getattr(self, "frentes_concluidas", set())),
             "perdidas": len(getattr(self, "frentes_perdidas", set())),
             "em_raid": len(getattr(self, "frentes_em_raid", set())),
-            "frentes": frentes_payload
+            "frentes": frentes_payload,
+            "bencaos": [invasao_bencaos.para_tela(b) for b in self.bencaos],
         }
 
         if destinatario:
@@ -361,6 +364,8 @@ class GerenciadorInvasao:
         self.registro_dano = {}
         self.eliminados = []
         self.recompensas_raid_entregues = set()
+        self.bencaos = []
+        self.votacao = None
         self.ondas_jogadas = {}   # jogador -> ondas que contam para o baú final
         self.lacaios_na_onda = {}  # (jogador, onda) -> lacaios derrubados
         self.monstros_vivos = {}
@@ -1084,7 +1089,8 @@ class GerenciadorInvasao:
                     "frente_nome": frente_nome,
                     "onda": int(getattr(self, "onda_atual", 1) or 1),
                     "boss_id": boss_id,
-                    "membros_ids": [str(j.get("id")) for j in jogadores_na_raid]
+                    "membros_ids": [str(j.get("id")) for j in jogadores_na_raid],
+                    "bencaos": list(self.bencaos),
                 }
             )
         except Exception:
@@ -1224,8 +1230,8 @@ class GerenciadorInvasao:
                 self.onda_em_transicao = True
                 agora = time.time()
                 restante = int(max(0, getattr(self, 'tempo_final_evento', agora + 1800) - agora))
-                self.socketio.emit('alertaInvasao', {"mensagem": f"⚠️ ONDA {proxima} COMEÇA EM 10 SEGUNDOS!", "tempo_restante": restante, "onda": proxima})
-                threading.Timer(10.0, self.iniciar_onda, args=[proxima]).start()
+                self.socketio.emit('alertaInvasao', {"mensagem": f"⚠️ ONDA {proxima} COMEÇA EM {invasao_bencaos.SEGUNDOS_PARA_VOTAR} SEGUNDOS!", "tempo_restante": restante, "onda": proxima})
+                self._abrir_votacao(proxima)
             else:
                 self.finalizar_invasao_vitoria(parcial=int(getattr(self, "frentes_perdidas_total", 0) or 0) > 0)
 
@@ -1902,12 +1908,12 @@ class GerenciadorInvasao:
             restante = int(max(0, getattr(self, "tempo_final_evento", agora + 1800) - agora))
 
             self.socketio.emit("alertaInvasao", {
-                "mensagem": f"⚠️ TODAS AS FRENTES FORAM RESOLVIDAS!\n🌑 ONDA {proxima} COMEÇA EM 10 SEGUNDOS!",
+                "mensagem": f"⚠️ TODAS AS FRENTES FORAM RESOLVIDAS!\n🌑 ONDA {proxima} COMEÇA EM {invasao_bencaos.SEGUNDOS_PARA_VOTAR} SEGUNDOS!",
                 "tempo_restante": restante,
                 "onda": proxima
             })
 
-            threading.Timer(10.0, self.iniciar_onda, args=[proxima]).start()
+            self._abrir_votacao(proxima)
 
         else:
             # A Capital resistiu até o fim. Se alguma frente caiu em
@@ -1915,6 +1921,55 @@ class GerenciadorInvasao:
             self.finalizar_invasao_vitoria(
                 parcial=int(getattr(self, "frentes_perdidas_total", 0) or 0) > 0
             )
+
+    # ---------- bênçãos votadas entre as ondas ----------
+    def _pode_votar(self, info):
+        return (isinstance(info, dict) and info.get("regiao") == "capital_eldora" and bool(info.get("char_id"))
+                and str(info["char_id"]) not in set(map(str, self.eliminados)))
+
+    def _mostrar_votacao(self, sid=None, vencedora=None):
+        """Manda a votação para quem defende a Capital; cada um recebe o próprio voto."""
+        votacao = self.votacao
+        if not votacao:
+            return
+        votos = list(votacao["votos"].values())
+        pacote = {
+            "opcoes": [{**invasao_bencaos.para_tela(b), "votos": votos.count(b)} for b in votacao["opcoes"]],
+            "segundos": max(0, round(votacao["fim"] - time.time())),
+            "vencedora": vencedora,
+        }
+        online = getattr(self, "jogadores_online_ref", None) or {}
+        for destino, info in list(online.items()):
+            if (sid is None or destino == sid) and self._pode_votar(info):
+                self.socketio.emit("votacaoInvasao", {**pacote, "meu_voto": votacao["votos"].get(str(info["char_id"]))}, to=destino)
+
+    def _abrir_votacao(self, proxima):
+        espera = invasao_bencaos.SEGUNDOS_PARA_VOTAR
+        self.votacao = invasao_bencaos.abrir(self.bencaos, time.time() + espera)
+        self._mostrar_votacao()
+        timer = threading.Timer(espera, self._fechar_votacao, args=[proxima, getattr(self, "geracao_invasao", 0)])
+        timer.daemon = True
+        timer.start()
+
+    def votar_bencao(self, sid, player_id, bencao):
+        with self.lock_frentes:
+            votacao, info = self.votacao, (getattr(self, "jogadores_online_ref", None) or {}).get(sid)
+            if (not self.evento_ativo or not votacao or bencao not in votacao["opcoes"]
+                    or not self._pode_votar(info) or str(info["char_id"]) != str(player_id)):
+                return False
+            votacao["votos"][str(player_id)] = bencao
+        self._mostrar_votacao()
+        return True
+
+    def _fechar_votacao(self, proxima, geracao):
+        if not self.evento_ativo or getattr(self, "geracao_invasao", 0) != geracao:
+            return
+        with self.lock_frentes:
+            vencedora = invasao_bencaos.apurar(self.votacao)
+            self.bencaos = [*self.bencaos, vencedora]
+            self._mostrar_votacao(vencedora=vencedora)
+            self.votacao = None
+        self.iniciar_onda(proxima)
 
     def capital_caiu(self):
         """Todas as frentes de uma onda caíram: derrota imediata."""

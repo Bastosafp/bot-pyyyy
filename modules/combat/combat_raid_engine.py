@@ -232,6 +232,11 @@ def criar_sala_raid(raid_id, grupo_jogadores, monstros_gerados, socketio, metada
             "sid": jog.get("sid"),
         }
 
+    votadas = (metadata or {}).get("bencaos") or []
+    if votadas:
+        from modules.combat import invasao_bencaos
+        jogadores_dict = {jid: invasao_bencaos.entrar_na_luta(h, votadas) for jid, h in jogadores_dict.items()}
+
     monstros_dict = {}
     for mob in monstros_gerados:
         mid = str(mob.get("id"))
@@ -635,7 +640,7 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
                 hp_restante = int(ferido.get("hp", 0) or 0)
                 if hp_restante <= 0:
                     continue
-                critico = bool(postura.get("critico")) and random.random() < postura["critico"]
+                critico = random.random() < postura.get("critico", 0) + raid_apoio.votada(jogador, "critico") / 100
                 dano_bruto = max(1, int((atk_heroi * random.uniform(0.95, 1.15) * (1.6 if critico else 1)) - (def_monstro * 0.85)))
                 dano_golpe = min(hp_restante, dano_bruto)
                 ferido["hp"] = hp_restante - dano_golpe
@@ -662,8 +667,9 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
     raid.pop("vez_contada", None)  # a ação valeu: a vez foi gasta
 
     roubado = 0
-    if postura.get("roubo") and acao != "defender":
-        roubado = min(int(dano_real * postura["roubo"]), int(jogador.get("max_hp", 1) or 1) - int(jogador.get("hp", 0) or 0))
+    roubo = postura.get("roubo", 0) + raid_apoio.votada(jogador, "roubo")
+    if roubo and acao != "defender":
+        roubado = min(int(dano_real * roubo), int(jogador.get("max_hp", 1) or 1) - int(jogador.get("hp", 0) or 0))
     if roubado > 0:
         jogador["hp"] = int(jogador["hp"]) + roubado
         log_turno.append(_mudou_a_vida(f"🩸 Roubou {roubado} de vida."))

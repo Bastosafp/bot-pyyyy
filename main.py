@@ -2847,6 +2847,13 @@ def handle_atacar_monstro(dados):
         app.logger.exception("Falha ao processar ataque na invasão")
         emit('erroGeral', {'mensagem': "Não foi possível iniciar esse combate agora."}, to=request.sid)
 
+@socketio.on('votarBencaoInvasao')
+def handle_votar_bencao_invasao(dados):
+    dados = dados if isinstance(dados, dict) else {}
+    player = _authenticated_socket_player(dados.get('player_id'))
+    if player and not sistema_invasao_mapa.votar_bencao(request.sid, player['char_id'], str(dados.get('bencao') or '')):
+        emit('erroGeral', {'mensagem': "A votação já acabou."}, to=request.sid)
+
 @socketio.on('checarStatusInvasao')
 def handle_check_status():
     if sistema_invasao_mapa.evento_ativo or sistema_invasao_mapa.preparacao_ativa:
@@ -2855,6 +2862,7 @@ def handle_check_status():
             emit('statusInvasaoAtual', {"ativo": True, "onda": sistema_invasao_mapa.onda_atual if sistema_invasao_mapa.evento_ativo else 0, "tempo_restante": restante})
     if sistema_invasao_mapa.evento_ativo:
         sistema_invasao_mapa._emitir_status_frentes(destinatario=request.sid)
+        sistema_invasao_mapa._mostrar_votacao(sid=request.sid)
     else:
         emit('statusInvasaoFrentes', {"ativo": False, "frentes": []}, to=request.sid)
 

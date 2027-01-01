@@ -6,6 +6,8 @@ quando a vez volta para ele, e a bênção acaba se ele cair.
 """
 import re
 
+from modules.torre import BONUS
+
 # A Barreira do Maestro diz só "Escudo": usa os valores da Égide Divina (parte da vida máxima).
 ESCUDO_SEM_NUMERO = {"comum": 0.15, "epica": 0.20, "lendaria": 0.25}
 
@@ -24,8 +26,13 @@ def postura(heroi: dict) -> dict:
     return ((heroi.get("bencaos") or {}).get("postura") or {}).get("efeito") or {}
 
 
+def votada(heroi: dict, bencao: str) -> float:
+    """Valor da bênção votada entre as ondas da Invasão; 0 se o herói não a tem."""
+    return BONUS[bencao]["valor"] if bencao in (heroi.get("votadas") or ()) else 0
+
+
 def forca_do_ataque(heroi: dict) -> float:
-    return 1 + _valor(heroi, "ataque") + postura(heroi).get("ataque", 0)
+    return 1 + votada(heroi, "ataque") + _valor(heroi, "ataque") + postura(heroi).get("ataque", 0)
 
 
 def atributos_de_ataque(heroi: dict, stats: dict) -> dict:
@@ -35,8 +42,8 @@ def atributos_de_ataque(heroi: dict, stats: dict) -> dict:
         **stats,
         "attack": round(int(stats.get("attack", 0) or 0) * forca),
         "magic_attack": round(int(stats.get("magic_attack", 0) or 0) * (forca + efeito.get("magia", 0))),
-        "crit_chance_flat": float(stats.get("crit_chance_flat", 0) or 0) + efeito.get("critico", 0) * 100,
-        "lifesteal_flat": float(stats.get("lifesteal_flat", 0) or 0) + efeito.get("roubo", 0),
+        "crit_chance_flat": float(stats.get("crit_chance_flat", 0) or 0) + efeito.get("critico", 0) * 100 + votada(heroi, "critico"),
+        "lifesteal_flat": float(stats.get("lifesteal_flat", 0) or 0) + efeito.get("roubo", 0) + votada(heroi, "roubo"),
     }
 
 
@@ -245,7 +252,15 @@ def _vidas(herois: list[dict]) -> dict:
 def defender(raid: dict, heroi: dict, mob: dict, dano: int, dano_sem_bencao: int) -> tuple[int, int, int]:
     """Passa o golpe pelas bênçãos. Devolve (dano que passa, quanto foi segurado, quanto voltou no monstro)."""
     bencaos = heroi.get("bencaos") or {}
-    segurado = 0
+    # Bênçãos votadas: são do grupo todo, não contam como proteção de ninguém.
+    corte_votado = votada(heroi, "reducao")
+    segurado = int(dano * corte_votado)
+    dano, dano_sem_bencao = dano - segurado, dano_sem_bencao - int(dano_sem_bencao * corte_votado)
+    parou = min(dano, int(heroi.get("escudo_votado", 0) or 0))
+    if parou:
+        heroi["escudo_votado"] -= parou
+        segurado += parou
+        dano, dano_sem_bencao = dano - parou, max(dano - parou, dano_sem_bencao - parou)
 
     def segurar(tipo, valor):
         nonlocal segurado
