@@ -287,7 +287,10 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
     log_invocacao = []
     jogador_id = str(jogador["id"])
     raid.setdefault("participacao", {}).setdefault(jogador_id, {"dano": 0, "turnos": 0, "vivo_inicio": True})
-    raid["participacao"][jogador_id]["turnos"] += 1
+    # Ação recusada devolve a vez: a mesma vez não conta turno nem recarga de novo.
+    vez_nova = raid.get("vez_contada") != jogador_id
+    raid["vez_contada"] = jogador_id
+    raid["participacao"][jogador_id]["turnos"] += vez_nova
 
     # ✅ Cooldown da raid reduz no começo do turno do jogador,
     # mesmo se ele usar ataque básico.
@@ -301,7 +304,7 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         "cooldowns": dict(raid["cooldowns_raid"].get(jogador_id) or {})
     }
 
-    holder_cd, msgs_cd = iniciar_turno(holder_cd)
+    holder_cd, msgs_cd = iniciar_turno(holder_cd) if vez_nova else (holder_cd, [])
     raid["cooldowns_raid"][jogador_id] = dict(holder_cd.get("cooldowns", {}) or {})
 
     for msg_cd in msgs_cd:
@@ -507,6 +510,8 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
                 "golpe": golpe["numero"] if total_golpes > 1 else None,
                 "total_hits": total_golpes if total_golpes > 1 else None
             })
+
+    raid.pop("vez_contada", None)  # a ação valeu: a vez foi gasta
 
     # 💀 A legião do Necromante ataca junto em toda ação dele.
     log_turno.extend(log_invocacao)

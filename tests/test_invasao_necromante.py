@@ -148,6 +148,20 @@ class InvasaoNecromanteTest(unittest.TestCase):
         self.assertIn("evolução", self._age("magia", PRAGA)["log"][0]["texto"])
         self.assertEqual((raid["jogadores"][NECRO]["mp"], self.raid["jogadores"][NECRO]["mp"], self.raid["turno_index"]), (5, 500, 0))
 
+    def test_tocar_em_magia_recarregando_nao_encurta_a_espera(self):
+        raid = self._raid()
+        self._age("magia", MALDICAO)
+        recarga = lambda: raid["cooldowns_raid"][NECRO].get(MALDICAO, 0)
+        cheia = recarga()
+        for _ in range(6):
+            self.assertIn("Aguarde", self._age("magia", MALDICAO)["log"][-1]["texto"])
+        self.assertEqual((recarga(), raid["participacao"][NECRO]["turnos"]), (cheia - 1, 2))
+        self._age("item")
+        self._age()
+        self.assertEqual((recarga(), raid["participacao"][NECRO]["turnos"]), (cheia - 1, 2))
+        self._age()
+        self.assertEqual((recarga(), raid["participacao"][NECRO]["turnos"]), (cheia - 2, 3))
+
     def _classe_da_praga(self):
         from modules.game_data.class_evolution import EVOLUTIONS
         from modules.skill_progression import skill_is_available_to_class
