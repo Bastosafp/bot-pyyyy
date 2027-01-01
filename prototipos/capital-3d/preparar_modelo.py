@@ -332,6 +332,21 @@ PECAS['suneate_laminado'] = {**PECAS['botas_batedor'], 'escala': (.44, .33, .42)
 PECAS['kote_laminado'] = {**PECAS['luvas_batedor'], 'escala': (1, 1, 1), 'pele': {'lados': True}, 'laca': True, 'brilho': 1.4,
     'luva': {'boca': (-.025, -.48), 'mao': (-.025, -.13), 'dedo1': [(.055, .15, .015), (.073, .29, .015), (.09, .43, .015)], 'dedo2': [(-.027, .16, .015), (-.027, .31, .015), (-.025, .475, .015)], 'dedo3': [(-.112, .15, .015), (-.122, .285, .015), (-.133, .43, .015)], 'dedo4': [(-.178, .1, .015), (-.198, .215, .015), (-.217, .33, .015)], 'polegar': [(.135, -.02, 0), (.17, .09, 0), (.208, .19, 0)],
              'boca_larg': (.17, .15), 'mao_larg': (.13, .11), 'palma': [(.045, .05), (-.03, .055), (-.115, .045), (.07, -.05)], 'palma_larg': (.04, .075), 'dedo_larg': .037}}
+PECAS['gi_iniciado'] = {**PECAS['peitoral_batedor'], 'escala': (.76, 1, .8), 'lugar': (0, 0, 0), 'niveis': [[-.373, .5, .035, 1.16, 1.12], [-.2, .66, .02, 1.1, 1.06], [-.12, .745, .01, 1.03, 1], [-.03, .82, .02, 1, .98], [.1, .96, .03, 1, 1], [.22, 1.08, .05, 1.02, 1], [.37, 1.2, .07, 1, .95]], 'cobre': [[0, .24, .6, 1.02], [0, .19, 1, 1.215], [.17, .36, .93, 1.2]], 'aperta': [[0, .32, .5, .72, .05, 0]], 'pele': {'lados': True}, 'monge': 3.6, 'zona': lambda x, y: (y < -.308) | ((x - y > .2) & (x > .24) & (y > -.2)) | ((y > -.16) & (y < -.06) & (x < .29)), 'brilho': 1.35}
+PECAS['calcas_iniciado'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 2, 'niveis': [[-.443, .15, .02, .8, .9], [-.34, .215, .02, .8, .85], [-.19, .33, .02, .72, .74], [.1, .5, .025, .76, .8], [.28, .63, .015, .72, .72], [.443, .735, .015, .76, .66]], 'longe': 1, 'corta': lambda x, y, z: ((y > .24) & ((x / .29) ** 2 + (z / .23) ** 2 > 1.08) & (x > 0) & (z > -.05)) | ((x > .26) & (y > .13) & (y < .3)) | ((x > .32 + (.3 - y) * .5) & (y > .08)) | ((x > .27) & (z > .1) & (y > .03) & (y < .3)), 'tira': 'calca', 'cobre': [[0, .34, .16, .6], [0, .27, .6, .715]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'monge': 3.6, 'zona': lambda x, y: (y > .3) | (y < -.37), 'brilho': 1.35}
+# a cabeça dela, com o cabelo, é maior que a careca dele: uma bandana para cada um. gira_y = [graus, z do centro do anel]
+PECAS['bandana_iniciado'] = {'gira_y': (-130, -.1), 'escala': (.88, .62, .96), 'lugar': (0, 1.66, 0), 'niveis': [[1.4, 1.4, 0, 1, 1], [1.64, 1.64, 0, 1, 1], [1.787, 1.787, 0, .91, .91]], 'alisa': 2, 'osso': 'cabeca', 'cobre': [], 'aperta': [], 'brilho': 1.1}
+PECAS['bandana_iniciado_f'] = {**PECAS['bandana_iniciado'], 'escala': (1.04, .62, 1.15), 'lugar': (0, 1.66, .015)}
+PECAS['sandalias_iniciado'] = {**PECAS['botas_batedor'], 'escala': (.44, .36, .37), 'lugar': (0, .102, 0), 'par': [.215, .05, 8], 'casca': {'lados': True}, 'brilho': 1.45}
+PECAS['faixas_iniciado'] = {**PECAS['kote_laminado'], 'brilho': 1.25,
+    'luva': {'boca': (-.043, -.48), 'mao': (-.038, -.13), 'dedo1': [(.059, .17), (.068, .3), (.077, .44)], 'dedo2': [(-.031, .185), (-.031, .325), (-.031, .475)], 'dedo3': [(-.108, .17), (-.121, .3), (-.133, .43)], 'dedo4': [(-.166, .125), (-.192, .225), (-.217, .33)], 'polegar': [(.11, -.01), (.16, .07), (.213, .15)],
+             'boca_larg': (.145, .115), 'mao_larg': (.12, .1), 'palma': [(.05, .07), (-.031, .075), (-.115, .065), (.06, -.04)], 'palma_larg': (.04, .09), 'dedo_larg': .036}}
+del PECAS['faixas_iniciado']['laca']
+# arma do Monge: vestida nas duas mãos, por cima das faixas. Larguras menores que as do GLB = a peça sai maior que a mão; boca além da peça = punho curto, com as faixas aparecendo
+PECAS['manoplas_iniciado'] = {**PECAS['faixas_iniciado'], 'brilho': 1.35,
+    'luva': {'boca': (-.046, -.72), 'mao': (-.046, -.27), 'dedo1': [(.095, .215, -.035), (.1, .32, -.035), (.102, .42, -.035)], 'dedo2': [(-.03, .24, -.035), (-.032, .35, -.035), (-.033, .47, -.035)], 'dedo3': [(-.14, .215, -.035), (-.153, .32, -.035), (-.164, .425, -.035)], 'dedo4': [(-.25, .155, -.035), (-.265, .23, -.035), (-.28, .305, -.035)], 'polegar': [(.155, -.1, -.03), (.23, .03, -.03), (.29, .13, -.03)],
+             'boca_larg': (.15, .125), 'mao_larg': (.15, .11), 'palma': [(.08, .08), (-.03, .09), (-.14, .075), (.07, -.06)], 'palma_larg': (.04, .09), 'dedo_larg': .034}}
+PECAS['faixas_iniciado_punho'] = {**PECAS['faixas_iniciado'], 'corta': lambda x, y, z: ((np.stack([np.abs(x), y, z], 1) - LADO['mao']) @ (np.array(LADO['mao']) - LADO['antebraco'])) > -.006, 'tira': 'palma'}  # com a manopla por cima só o punho aparece: as faixas dos dedos furavam o couro
 PECAS['calcas_placas'] = {'escala': (1, 1, 1), 'lugar': (0, 0, 0), 'alisa': 2, 'niveis': [[-.5, .15, 0, .74, .74], [-.225, .33, 0, .72, .72], [.09, .5, .03, .76, .76], [.25, .6, .045, .82, .76], [.5, .73, .055, .8, .74]], 'refaz': 2, 'lixa': 15, 'aco': 1.3, 'felpa': .53,
     'tira': 'calca', 'cobre': [[0, .34, .16, .6], [0, .27, .6, .715]], 'aperta': [[0, .32, .5, .7, .05, 0]], 'brilho': 1.35}  # felpa = desta altura para cima o cinza é pelo, não metal
 PECAS['botas_placas'] = {**PECAS['botas_batedor'], 'escala': (.38, .31, .4), 'lugar': (0, .155, 0), 'par': [-.215, .024, -35], 'casca': {'lados': True}, 'aco': 1.3, 'couro': (.95, .58, .4), 'couro_ate': 5, 'tufo': .23, 'brilho': 1.3}  # tufo = desta altura para cima o que é claro e quente é pelo
@@ -348,6 +363,10 @@ def visto_de_fora(cheio, minimo=1):
         eixo = int(np.flatnonzero(d)[0]); C = np.moveaxis(cheio, eixo, 0)[::d[eixo]]; U = np.moveaxis(ceu, eixo, 0)[::d[eixo]]; passo = tuple(np.delete(d, eixo)); luz = np.ones(C.shape[1:], bool)
         for z in range(len(C)): luz = np.roll(luz, passo, (0, 1)) & ~C[z]; U[z] += luz
     return ceu >= minimo if minimo else ceu
+
+def girar_y(v, graus, cz):
+    """Gira a peça em volta do próprio eixo (que passa em z = cz), para o nó ficar do lado certo, e deixa o eixo na origem."""
+    a = np.radians(graus); x, z = v[:, 0], v[:, 2] - cz; return np.stack([x * np.cos(a) + z * np.sin(a), v[:, 1], z * np.cos(a) - x * np.sin(a)], 1)
 
 def engrossar_lua(v, f, peca):
     """A meia-lua do kabuto é uma lâmina: na redução, a frente se misturava com as costas e saíam cacos escuros. lua = quanto engrossa de cada lado."""
@@ -419,7 +438,7 @@ def limpar_pintura(p, c):
     return c
 
 def main(entrada, nome, tri=14000, lado=1024, foto=None):
-    t0 = time.time(); m = trimesh.load(entrada, force='mesh', process=False); v = np.asarray(m.vertices, float); peca = PECAS.get(nome); esc = 2 / np.ptp(v[:, 1]); f = np.asarray(m.faces); f = so_pele(v, f, **peca.get('casca', {'ilha': 1500})) if peca and 'fina' in peca else f; v = v * peca['escala'] + peca['lugar'] if peca else (v - [0, v[:, 1].min(), 0]) * esc; uv = np.asarray(m.visual.uv)
+    t0 = time.time(); m = trimesh.load(entrada, force='mesh', process=False); v = np.asarray(m.vertices, float); peca = PECAS.get(nome); v = v if not peca or 'gira_y' not in peca else girar_y(v, *peca['gira_y']); esc = 2 / np.ptp(v[:, 1]); f = np.asarray(m.faces); f = so_pele(v, f, **peca.get('casca', {'ilha': 1500})) if peca and 'fina' in peca else f; v = v * peca['escala'] + peca['lugar'] if peca else (v - [0, v[:, 1].min(), 0]) * esc; uv = np.asarray(m.visual.uv)
     img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
     if peca and 'par' in peca:
         x, z, g = peca['par']; g = np.radians(g); v = np.stack([v[:, 0] * np.cos(g) + v[:, 2] * np.sin(g) + x, v[:, 1], v[:, 2] * np.cos(g) - v[:, 0] * np.sin(g) + z], 1)
@@ -433,6 +452,7 @@ def main(entrada, nome, tri=14000, lado=1024, foto=None):
     if peca and 'lua' in peca: v = engrossar_lua(v, f, peca)
     if peca and 'aba' in peca: z0, k, sobe = peca['aba']; v = np.stack([v[:, 0], v[:, 1] + sobe * passa(v[:, 2], z0 - .2, z0) * (1 - passa(np.abs(v[:, 0]), .3, .45)), np.where(v[:, 2] > z0, z0 + (v[:, 2] - z0) * k, v[:, 2])], 1)  # a câmera do jogo olha de cima: a aba recua e sobe para não tapar os olhos
     if peca and 'niveis' in peca: a, b, z, *lar = np.array(peca['niveis']).T; v = np.stack([v[:, 0] * (np.interp(v[:, 1], a, lar[0]) if lar else 1), np.interp(v[:, 1], a, b), v[:, 2] * (np.interp(v[:, 1], a, lar[1]) if len(lar) > 1 else 1) + np.interp(v[:, 1], a, z)], 1)
+    if peca and 'corta' in peca: f = f[~peca['corta'](*cru[f].mean(1).T)]  # laço que furaria a peça de cima
     if peca and 'canela' in peca: cx, cz, de, ate, k = peca['canela']; g = 1 - (1 - k) * passa(v[:, 1], ate, de); v = np.stack([np.sign(v[:, 0]) * (cx + (np.abs(v[:, 0]) - cx) * g), v[:, 1], cz + (v[:, 2] - cz) * g], 1)  # afina cada perna em volta do próprio eixo, para entrar no cano da bota
     inteira = f
     if peca and 'longa' in peca: v, f, manga = moldar_veste(v, f, peca['longa'])
@@ -450,6 +470,10 @@ def main(entrada, nome, tri=14000, lado=1024, foto=None):
     escuro = (cor.max(1) < .12) & ((pts[:, 1] > -.1) | (np.abs(pts[:, 0]) > .2))  # sombra preta que a IA pintou no cordão do colar
     cor = acertar_cores(pts, nor, cor, peca) if peca and 'tinta' in peca else np.clip(cor * peca['brilho'], 0, 1) if peca else limpar_pintura(pts, cor)
     crua = cor.copy()
+    if peca and 'monge' in peca:  # a IA manchou as costas de preto: o que não é dourado, vermelho ou jade vira pano creme
+        luz = crua.max(1); verde = (crua[:, 1] > crua[:, 0] * 1.05) & (luz > .25); rubro = (crua[:, 0] > crua[:, 1] * 2) & (luz > .2); ouro = ~verde & ~rubro & (crua[:, 0] > crua[:, 2] * peca['monge']) & (crua[:, 1] > crua[:, 0] * .58) & (luz > .5); cada = np.arange(0, len(pts), 6); arv = cKDTree(pts[cada]); viz = arv.query(pts, 60, workers=4)[1]; rubro, ouro, verde = [q[cada][viz].mean(1) > .5 for q in (rubro, ouro, verde)]; gx, gy, _ = ((cru[f[fi]] * bar[..., None]).sum(1) / peca['escala']).T; gx = np.abs(gx); rubro &= ~((gx - gy > .2) & (gx > .24) & (gy > -.2) & (luz < .62)) | ('longe' in peca)  # o avesso da manga também é dourado: escuro, ele furava o punho
+        ouro |= ~rubro & ~verde & peca['zona'](gx, gy)  # barra, punhos e cinto inteiros
+        pano = ~(verde | rubro | ouro); m = np.median(luz[pano & (nor[:, 2] > .3)]); cor[pano] = np.outer(np.where(nor[pano, 2] > 0, np.clip(luz[pano] / m, .94, 1.03), 1), (.93, .88, .76)); cor[ouro] = np.outer(np.clip(luz[ouro] * 1.05, .68, .98), (1, .76, .2))
     if peca and 'laca' in peca: luz = cor.max(1); k = cor[:, 0] < cor[:, 1] * 2; ouro = k & (luz > .4) & (cor[:, 0] > cor[:, 2] * 1.3); cor[ouro] = np.outer(np.clip(luz[ouro], 0, .95), (.9, .66, .24)); k &= ~ouro; cor[k] = np.outer(luz[k] * .8, (1, .98, 1.04)); cor[~k & ~ouro] *= .82  # luva do Samurai: o dourado veio rosado e a laca preta, marrom
     if peca and 'aco' in peca: luz = cor.max(1); k = (cor[:, 0] < cor[:, 2] * peca['aco']) & (luz > .25); cor[k] = np.outer(np.clip(luz[k] * .86, 0, .84), (.97, .98, 1)); k = ~k & (cor[:, 0] < cor[:, 2] * 2.3) & (cor[:, 1] > cor[:, 2] * 1.05) & (luz > .5) & (pts[:, 1] > peca.get('pelo', 0)); cor[k] = np.outer(luz[k], (.68, .4, .26))  # a ferrugem veio salmão
     if peca and 'felpa' in peca: k = (pts[:, 1] > peca['felpa']) & (crua[:, 0] < crua[:, 1] * 1.4); cor[k] = np.outer(crua[k].max(1), (1, .84, .7))

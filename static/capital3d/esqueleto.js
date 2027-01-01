@@ -76,7 +76,7 @@
     const geo = new T.BufferGeometry(), por = (n, v, t) => geo.setAttribute(n, new T.BufferAttribute(v, t));
     por('position', ler(d.pos, Float32Array), 3); por('normal', ler(d.nor, Float32Array), 3); por('uv', ler(d.uv, Float32Array), 2); if (d.osso) { por('skinIndex', ler(d.osso, Uint8Array), 4); por('skinWeight', ler(d.peso, Float32Array), 4); } geo.setIndex(new T.BufferAttribute(ler(d.idx, Uint16Array), 1));
     let geoPeito = null; if (d.pos_peito) { geoPeito = geo.clone(); geoPeito.setAttribute('position', new T.BufferAttribute(ler(d.pos_peito, Float32Array), 3)); geoPeito.setAttribute('normal', new T.BufferAttribute(ler(d.nor_peito, Float32Array), 3)); } // caimento por cima do peitoral
-    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { ossos: d.ossos, juntas: d.juntas, soma: d.soma, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, emPe: d.emPe, par: d.par, arco: d.arco, aljava: d.aljava, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
+    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { ossos: d.ossos, juntas: d.juntas, soma: d.soma, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, emPe: d.emPe, par: d.par, liso: d.liso, arco: d.arco, aljava: d.aljava, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
   }
 
   // o corpo por baixo de uma peça: a mesma malha, sem os triângulos que a peça cobre, para a roupa não atravessar o metal
@@ -103,7 +103,8 @@
       const pai = PAI[n], gp = pai ? giroMundo[pai] : new T.Quaternion(), g = MEMBRO[n] ? new T.Quaternion().setFromUnitVectors(baixo, J(MEMBRO[n]).sub(J(n)).normalize()) : /^pe/.test(n) ? new T.Quaternion() : gp.clone(); giroMundo[n] = g;
       O[n].position.copy(pai ? J(n).sub(J(pai)).applyQuaternion(gp.clone().invert()) : J(n)); O[n].quaternion.copy(gp.clone().invert()).multiply(g); if (/^(dedo|polegar)/.test(n)) repouso[n] = O[n].quaternion.clone(); (pai ? O[pai] : grupo).add(O[n]); if (/^pe/.test(n)) solta.push(O[n]);
     }
-    grupo.updateMatrixWorld(true); const esq = new T.Skeleton(bones), corpo = new T.SkinnedMesh(modelo.geo, modelo.material), contorno = new T.SkinnedMesh(modelo.geo, CONTORNO); for (const m of [corpo, contorno]) { m.bind(esq, new T.Matrix4()); m.frustumCulled = false; grupo.add(m); }
+    grupo.updateMatrixWorld(true); const esq = new T.Skeleton(bones), corpo = new T.SkinnedMesh(modelo.geo, modelo.material), contorno = new T.SkinnedMesh(modelo.geo, modelo.liso ? CONTORNO_PECA : CONTORNO); // liso = cabeça careca: o recuo do contorno no rosto virava risco na testa
+     for (const m of [corpo, contorno]) { m.bind(esq, new T.Matrix4()); m.frustumCulled = false; grupo.add(m); }
     const e = new T.Euler(), q = new T.Quaternion(), qt = new T.Quaternion(), eixo = new T.Vector3(0, 1, 0), p = new T.Vector3(), alturaPe = juntas.peE[1]; let relogio = Math.random() * 3, atual = null;
     function chao() { // o pé mais baixo fica sempre no chão, qualquer que seja o tamanho das pernas
       grupo.updateMatrixWorld(true); let y = Infinity; for (const b of solta) y = Math.min(y, grupo.worldToLocal(b.getWorldPosition(p)).y); O.quadril.position.y += alturaPe - y;

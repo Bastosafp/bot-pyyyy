@@ -84,16 +84,16 @@
 
     if (typeof module !== 'undefined' && module.exports) { module.exports = { REGIOES }; return; }
 
-    const CORPOS = { aventureiro: 'aventureiro', aventureiro_m: 'aventureiro', aventureiro_base: 'aventureiro', necromante_m: 'necromante', necromante_f: 'necromante_f', cacador_m: 'cacador', cacador_f: 'cacador_f', guerreiro_m: 'guerreiro', guerreiro_f: 'guerreiro_f', mago_m: 'mago', mago_f: 'mago_f', assassino_m: 'assassino', assassino_f: 'assassino_f', curandeiro_m: 'curandeiro', curandeiro_f: 'curandeiro_f', samurai_m: 'samurai', samurai_f: 'samurai_f', berserker_m: 'berserker', berserker_f: 'berserker_f', aventureiro_f: 'aventureira' }; // aparência do jogo -> corpo 3D
+    const CORPOS = { aventureiro: 'aventureiro', aventureiro_m: 'aventureiro', aventureiro_base: 'aventureiro', necromante_m: 'necromante', necromante_f: 'necromante_f', cacador_m: 'cacador', cacador_f: 'cacador_f', guerreiro_m: 'guerreiro', guerreiro_f: 'guerreiro_f', mago_m: 'mago', mago_f: 'mago_f', assassino_m: 'assassino', assassino_f: 'assassino_f', curandeiro_m: 'curandeiro', curandeiro_f: 'curandeiro_f', samurai_m: 'samurai', samurai_f: 'samurai_f', berserker_m: 'berserker', berserker_f: 'berserker_f', monge_m: 'monge', monge_f: 'monge_f', aventureiro_f: 'aventureira' }; // aparência do jogo -> corpo 3D
     const ARMAS = { cajado_vigilia_necromante: 'cajado_necromante', cajado_aprendiz_mago: 'cajado_aprendiz', arco_batedor_cacador: 'arco_batedor', espada_ferro_guerreiro: 'espada_ferro', adaga_sorrateira_assassino: 'adaga_sorrateira', cajado_esperanca_curandeiro: 'cajado_esperanca', machado_rustico_berserker: 'machado_rustico', katana_laminada_samurai: 'katana_laminada' }; // arma equipada (base_id) -> modelo 3D
     const ROUPAS = { peitoral_batedor_cacador: 'peitoral_batedor', calcas_batedor_cacador: 'calcas_batedor', botas_batedor_cacador: 'botas_batedor', luvas_batedor_cacador: 'luvas_batedor', capuz_batedor_cacador: 'capuz_batedor',
-        peitoral_ferro_guerreiro: 'peitoral_ferro', calcas_ferro_guerreiro: 'calcas_ferro', botas_ferro_guerreiro: 'botas_ferro', luvas_ferro_guerreiro: 'luvas_ferro', elmo_ferro_guerreiro: 'elmo_ferro', veste_vigilia_necromante: 'veste_vigilia', capuz_vigilia_necromante: 'capuz_vigilia', calcas_vigilia_necromante: 'calcas_vigilia', botas_vigilia_necromante: 'botas_vigilia', luvas_vigilia_necromante: 'luvas_vigilia', tunica_seda_mago: 'tunica_seda', chapeu_seda_mago: 'chapeu_seda', calcas_seda_mago: 'calcas_seda', do_laminado_samurai: 'do_laminado', kabuto_laminado_samurai: 'kabuto_laminado', haidate_laminado_samurai: 'haidate_laminado', suneate_laminado_samurai: 'suneate_laminado', kote_laminado_samurai: 'kote_laminado', botas_seda_mago: 'botas_seda', luvas_seda_mago: 'luvas_seda', couraca_sorrateira_assassino: 'couraca_sorrateira', mascara_sorrateira_assassino: 'mascara_sorrateira', calcas_sorrateiras_assassino: 'calcas_sorrateiras', botas_sorrateiras_assassino: 'botas_sorrateiras', luvas_sorrateiras_assassino: 'luvas_sorrateiras', veste_linho_curandeiro: 'veste_linho', capuz_linho_curandeiro: 'capuz_linho', calcas_linho_curandeiro: 'calcas_linho', botas_linho_curandeiro: 'botas_linho', luvas_linho_curandeiro: 'luvas_linho', peitoral_placas_berserker: 'peitoral_placas', elmo_chifres_berserker: 'elmo_chifres', calcas_placas_berserker: 'calcas_placas', botas_couro_berserker: 'botas_placas', luvas_couro_berserker: 'luvas_placas' }; // roupa equipada (base_id) -> modelo 3D
-    const roupasDe = vestido => (vestido || []).map(id => ROUPAS[id]).filter(Boolean);
+        peitoral_ferro_guerreiro: 'peitoral_ferro', calcas_ferro_guerreiro: 'calcas_ferro', botas_ferro_guerreiro: 'botas_ferro', luvas_ferro_guerreiro: 'luvas_ferro', elmo_ferro_guerreiro: 'elmo_ferro', veste_vigilia_necromante: 'veste_vigilia', capuz_vigilia_necromante: 'capuz_vigilia', calcas_vigilia_necromante: 'calcas_vigilia', botas_vigilia_necromante: 'botas_vigilia', luvas_vigilia_necromante: 'luvas_vigilia', tunica_seda_mago: 'tunica_seda', chapeu_seda_mago: 'chapeu_seda', calcas_seda_mago: 'calcas_seda', do_laminado_samurai: 'do_laminado', kabuto_laminado_samurai: 'kabuto_laminado', haidate_laminado_samurai: 'haidate_laminado', suneate_laminado_samurai: 'suneate_laminado', kote_laminado_samurai: 'kote_laminado', botas_seda_mago: 'botas_seda', luvas_seda_mago: 'luvas_seda', couraca_sorrateira_assassino: 'couraca_sorrateira', mascara_sorrateira_assassino: 'mascara_sorrateira', calcas_sorrateiras_assassino: 'calcas_sorrateiras', botas_sorrateiras_assassino: 'botas_sorrateiras', luvas_sorrateiras_assassino: 'luvas_sorrateiras', veste_linho_curandeiro: 'veste_linho', capuz_linho_curandeiro: 'capuz_linho', calcas_linho_curandeiro: 'calcas_linho', botas_linho_curandeiro: 'botas_linho', luvas_linho_curandeiro: 'luvas_linho', peitoral_placas_berserker: 'peitoral_placas', elmo_chifres_berserker: 'elmo_chifres', calcas_placas_berserker: 'calcas_placas', botas_couro_berserker: 'botas_placas', luvas_couro_berserker: 'luvas_placas', gi_iniciado_monge: 'gi_iniciado', bandana_iniciado_monge: 'bandana_iniciado', calcas_iniciado_monge: 'calcas_iniciado', sandalias_iniciado_monge: 'sandalias_iniciado', faixas_iniciado_monge: 'faixas_iniciado', manoplas_iniciado_monge: 'manoplas_iniciado' }; // roupa equipada (base_id) -> modelo 3D
+    const roupasDe = (vestido, corpo) => (vestido || []).map(id => ROUPAS[id]).filter(Boolean).map((r, i, todas) => corpo === 'monge_f' && r === 'bandana_iniciado' ? r + '_f' : r === 'faixas_iniciado' && todas.includes('manoplas_iniciado') ? r + '_punho' : r); // a cabeça dela pede uma bandana maior; debaixo da manopla só aparece o punho das faixas
     const armaDe = vestido => ARMAS[(vestido || []).find(id => ARMAS[id])];
     // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
-    function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); return { corpo: CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'), arma: armaDe(vestido), roupas: roupasDe(vestido) }; }
+    function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); const corpo = CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'); return { corpo, arma: armaDe(vestido), roupas: roupasDe(vestido, corpo) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 29, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 30, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -237,7 +237,7 @@
             x = v.x / VEL_2D; y = v.y / VEL_2D; if (Math.hypot(x, y) > .04) c.depois = null;
         }
         const vestido = window.perfilDadosGlobais?.equipamentos?.map(e => e.base_id);
-        M.corpo3d(CORPOS[cena.skinBaseAtual || cena.skinAtiva], armaDe(vestido), roupasDe(vestido));
+        M.corpo3d(CORPOS[cena.skinBaseAtual || cena.skinAtiva], armaDe(vestido), roupasDe(vestido, CORPOS[cena.skinBaseAtual || cena.skinAtiva]));
         moverNpcs(c);
         const andava = M.heroi.anda;
         M.quadro(tempo, dt / 1000, { x, y, preso: !!preso }, ritmo);
@@ -344,7 +344,7 @@
     function vizinhoEm3d(c, o, x, z) {
         const nome = corpoDoOutro(o); let v = c.vizinhos.get(o);
         if (v?.nome !== nome) { v?.tirar(); c.vizinhos.set(o, v = c.M.vizinho(nome)); }
-        return v.por(x, z, armaDe(o.equip), o.alpha, roupasDe(o.equip));
+        return v.por(x, z, armaDe(o.equip), o.alpha, roupasDe(o.equip, nome));
     }
     function desenharFiguras(c, tempo) {
         const { cena, M } = c, h = M.heroi, giro = M.giro(), vivos = new Set(), perto = escolherVizinhos(c, tempo), juntos = new Set();
