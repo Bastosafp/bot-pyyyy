@@ -370,7 +370,7 @@
 
   // ---------- outros jogadores, criaturas e portais: o desenho do Phaser em pé no mundo 3D ----------
   // Monstros que já têm modelo (modelos/mob_<id>): o desenho do Phaser vale até o modelo chegar, e continua valendo se ele falhar.
-  const MOBS_3D = ['pequeno_slime', 'slime_verde', 'slime_terra', 'slime_escuridao', 'goblin_batedor'], BRILHO = { slime_terra: .08 }, ARMA_MOB = { goblin_batedor: 'faca_goblin' }, modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
+  const MOBS_3D = ['pequeno_slime', 'slime_verde', 'slime_terra', 'slime_escuridao', 'goblin_batedor', 'slime_azul', 'slime_brilhante', 'slime_venenoso', 'slime_eletrico', 'slime_magma', 'rei_slime'], BRILHO = { slime_terra: .08, slime_magma: .12, slime_brilhante: .2, rei_slime: .15 }, ARMA_MOB = { goblin_batedor: 'faca_goblin' }, modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
   const mobDe = nome => /^ss_mob_/.test(nome || '') && MOBS_3D.find(id => nome.endsWith('_' + id));
   function pedirMob(id) { const p = modelosMob[id] = modelosMob[id] || { m: null }; if (!p.pedido) p.pedido = Promise.all([window.Esqueleto.carregar('mob_' + id), ARMA_MOB[id] && window.Esqueleto.carregar(ARMA_MOB[id])]).then(([m, arma]) => { if (arma) m.arma = { ...arma, material: pintura3d(arma) }; if (m.ossos) { m.geo.computeBoundingSphere(); m.geo.boundingSphere.radius *= 1.4; } p.m = m; }).catch(e => { console.error(e); }); return p; }
   // um pulo de gelatina: agacha, salta esticada, bate no chão e treme. t de 0 a 1 → [altura, quanto estica]

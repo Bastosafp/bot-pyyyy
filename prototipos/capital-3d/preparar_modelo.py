@@ -89,17 +89,51 @@ MONSTROS = {'mob_goblin_batedor': {
     'tapa': ((-.4, 1.2, -.6), (.4, 1.95, -.2))}}  # tapa = caixa onde a IA deixou furos (costas do capuz)
 
 # rosto: a IA borra os olhos dos slimes; com o desenho (5º argumento) o rosto é pintado por cima, de frente. 13 pontos iguais nos dois: [x, y no modelo pronto], [x, y no desenho, de 0 a 1]
-# ordem: olho direito dele (fora, embaixo, dentro, em cima), olho esquerdo (dentro, embaixo, fora, em cima), boca (cantos, embaixo), bochechas. corpo = cor do corpo no desenho
+# ordem: olho direito dele (fora, embaixo, dentro, em cima), olho esquerdo (dentro, embaixo, fora, em cima), boca (cantos, embaixo), bochechas. corpo = cor do corpo no desenho; faixas = [altura no modelo, cor], quando o corpo muda de cor de baixo para cima; estrelas = quantas pintar fora do rosto
 ROSTO = {
     'mob_slime_azul': {'corpo': (.2, .54, .84), 'modelo': [(-.307, .4), (-.26, .325), (-.157, .455), (-.255, .545), (.072, .415), (.175, .288), (.283, .44), (.26, .505), (-.145, .372), (.033, .357), (-.07, .212), (-.383, .368), (.34, .305)],
                        'desenho': [(.326, .556), (.374, .616), (.422, .549), (.365, .484), (.545, .585), (.608, .648), (.679, .56), (.655, .517), (.419, .605), (.524, .619), (.468, .69), (.302, .597), (.687, .652)]},
+    'mob_slime_brilhante': {'faixas': [(0, (.5, .68, .8)), (.2, (.6, .78, .86)), (.4, (.71, .85, .9)), (.6, (.82, .9, .93)), (.8, (.9, .93, .95)), (1, (.93, .95, .96))], 'estrelas': 46,
+                            'modelo': [(-.32, .5), (-.2, .402), (-.105, .57), (-.18, .638), (.097, .44), (.165, .337), (.29, .43), (.18, .563), (-.072, .447), (.047, .428), (-.025, .335), (-.285, .388), (.248, .31)],
+                            'desenho': [(.262, .5), (.365, .57), (.424, .44), (.362, .393), (.575, .555), (.64, .627), (.746, .56), (.655, .447), (.438, .548), (.548, .558), (.487, .636), (.268, .578), (.712, .662)]},
+    'mob_slime_venenoso': {'corpo': (.27, .58, .1), 'some': .1, 'tapa': ((-.5, .1, 0), (.5, .7, .9)),  # tapa = a IA deixou um furo no olho e outro na boca
+                           'modelo': [(-0.285, 0.5), (-0.2, 0.4), (-0.105, 0.46), (-0.215, 0.575), (-0.055, 0.5), (-0.3, 0.595), (0.185, 0.395), (0.24, 0.31), (0.345, 0.42), (0.15, 0.42), (0.372, 0.51), (-0.24, 0.265), (0.192, 0.265), (0.01, 0.15), (0.025, 0.385), (-0.088, 0.375), (-0.36, 0.33), (-0.362, 0.43), (0.105, 0.645), (0.2, 0.575), (0.42, 0.36), (0.485, 0.31)],
+                           'desenho': [(0.342, 0.533), (0.41, 0.59), (0.452, 0.557), (0.373, 0.468), (0.473, 0.53), (0.327, 0.458), (0.588, 0.581), (0.635, 0.621), (0.687, 0.542), (0.575, 0.566), (0.692, 0.5), (0.351, 0.65), (0.607, 0.674), (0.5, 0.734), (0.511, 0.594), (0.455, 0.593), (0.284, 0.608), (0.295, 0.536), (0.545, 0.423), (0.601, 0.464), (0.728, 0.584), (0.779, 0.623)]},
+    'mob_slime_eletrico': {'corpo': (.25, .69, .83), 'some': .08,
+        'modelo': [(-0.285, 0.41), (-0.2, 0.337), (-0.115, 0.41), (-0.235, 0.52), (0.065, 0.41), (0.155, 0.318), (0.245, 0.4), (0.205, 0.49), (-0.098, 0.375), (0.04, 0.365), (-0.03, 0.258), (-0.31, 0.345), (0.252, 0.308), (-0.075, 0.515), (-0.255, 0.54), (0.23, 0.505)],
+        'desenho': [(0.307, 0.55), (0.352, 0.597), (0.385, 0.545), (0.335, 0.485), (0.503, 0.58), (0.56, 0.627), (0.642, 0.56), (0.625, 0.512), (0.388, 0.593), (0.48, 0.597), (0.437, 0.674), (0.287, 0.58), (0.623, 0.64), (0.425, 0.52), (0.328, 0.463), (0.637, 0.49)]},
+    'mob_slime_magma': {'lava': True, 'some': .05, 'tapa': ((-.7, .08, -.7), (.7, .95, .7)),
+        'modelo': [(-0.242, 0.5), (-0.155, 0.378), (-0.07, 0.46), (-0.21, 0.58), (0.13, 0.4), (0.215, 0.31), (0.305, 0.41), (0.29, 0.49), (-0.02, 0.365), (0.06, 0.345), (-0.107, 0.33), (0.128, 0.34), (0.01, 0.215), (-0.095, 0.26), (0.125, 0.265)],
+        'desenho': [(0.34, 0.5), (0.385, 0.573), (0.44, 0.525), (0.372, 0.443), (0.553, 0.56), (0.62, 0.625), (0.672, 0.57), (0.672, 0.518), (0.468, 0.582), (0.517, 0.606), (0.41, 0.625), (0.552, 0.6), (0.48, 0.682), (0.418, 0.655), (0.54, 0.655)]},
+    'mob_rei_slime': {'realeza': True, 'some': .06, 'tapa': ((-.3, .4, 0), (.3, .7, .9)),
+        'modelo': [(-0.225, 0.57), (-0.15, 0.513), (-0.095, 0.56), (-0.172, 0.645), (0.075, 0.56), (0.145, 0.513), (0.2, 0.57), (0.148, 0.645), (-0.07, 0.54), (0.045, 0.54), (-0.01, 0.472), (-0.01, 0.56), (-0.255, 0.52), (0.222, 0.51)],
+        'desenho': [(0.367, 0.465), (0.402, 0.502), (0.442, 0.462), (0.388, 0.43), (0.522, 0.46), (0.565, 0.502), (0.6, 0.47), (0.588, 0.432), (0.44, 0.487), (0.52, 0.487), (0.482, 0.533), (0.48, 0.48), (0.34, 0.508), (0.617, 0.512)]},
 }
 
+def longe(pts, n):
+    """n pontos bem espalhados: cada um é o mais longe dos que já saíram."""
+    p = pts[:20000]; d = np.full(len(p), 9.); saem = []
+    for _ in range(n): i = int(d.argmax()) if saem else 0; saem.append(i); d = np.minimum(d, np.linalg.norm(p - p[i], axis=1))
+    return saem
+
+def lava(pts, nor, cor):
+    """A IA entregou lava vermelha e pedra preta: pedra marrom com as faces marcadas, lava laranja, e amarela acesa no fundo das rachaduras (perto das pedras)."""
+    pedra = cor.max(1) < .42; d = cKDTree(pts[pedra]).query(pts)[0]; brasa = (1 - passa(d, .006, .035))[:, None]; quente = passa(cor[:, 1], .1, .5)[:, None]
+    laranja = np.array((.93, .36, .07)) * (1 - quente) + np.array((1, .6, .14)) * quente; faceta = .8 + .45 * np.abs(nor @ (.36, .8, .48))
+    return np.where(pedra[:, None], np.outer(faceta, (.36, .25, .235)), laranja * (1 - brasa) + np.array((1, .74, .16)) * brasa)
+
+def realeza(nor, cor):
+    """Coroa e capa do Rei Slime: o ouro veio marrom, as joias azuis vieram roxas e o corpo escuro."""
+    r, g, a = cor.T; ouro = (r > g * 1.3) & (r < g * 2.6) & (g > a * 1.3); joia = (a > g * 1.5) & (a > r * 1.3) & (a < .7) & (r > g * .7); corpo = (a > r * 1.6) & ~joia; faceta = .78 + .4 * np.abs(nor @ (.36, .8, .48)); cor = cor.copy()
+    cor[ouro] = np.outer(faceta[ouro], (.95, .69, .2)); cor[joia] = np.outer(faceta[joia], (.22, .52, .95)); cor[corpo] = cor[corpo] * .6 + np.array((.27, .4, .42)); return np.clip(cor, 0, 1)
+
 def por_rosto(pts, nor, cor, r, desenho):
-    img = np.asarray(Image.open(desenho).convert('RGB'), float) / 255; A, B = np.array(r['modelo']), np.array(r['desenho']); cor = cor + np.array(r['corpo']) - np.median(cor, 0)  # o corpo fica na cor do desenho
+    img = np.asarray(Image.open(desenho).convert('RGB'), float) / 255; A, B = np.array(r['modelo']), np.array(r['desenho']); cor = cor + np.array(r['corpo']) - np.median(cor, 0) if 'corpo' in r else lava(pts, nor, cor) if 'lava' in r else realeza(nor, cor) if 'realeza' in r else np.stack([np.interp(pts[:, 1], [y for y, _ in r['faixas']], [c[i] for _, c in r['faixas']]) for i in range(3)], 1)  # o corpo fica na cor do desenho
+    for n, i in enumerate(longe(pts, r.get('estrelas', 0))):  # estrela de 4 pontas deitada na pele: tamanhos e cores alternados
+        u = np.cross(nor[i], (0, 0, 1) if abs(nor[i][1]) > .8 else (0, 1, 0)); u /= np.linalg.norm(u); w = np.cross(nor[i], u); d = pts - pts[i]; t = (.075, .035, .05)[n % 3]; cor[(np.sqrt(np.abs(d @ u)) + np.sqrt(np.abs(d @ w)) < np.sqrt(t)) & (np.linalg.norm(d, axis=1) < .1)] = ((1, .8, .5), (1, 1, 1))[n % 2]
     k = np.where((pts[:, 2] > 0) & (nor[:, 2] > 0) & (np.abs(pts[:, 0]) < .6))[0]; onde = RBFInterpolator(A, B, kernel='thin_plate_spline', smoothing=1e-5)(pts[k, :2])
     c = np.array(Image.fromarray((img * 255).astype(np.uint8)).resize((1024, 1024), 1), float) / 255; c = c[np.clip((onde[:, 1] * 1024).astype(int), 0, 1023), np.clip((onde[:, 0] * 1024).astype(int), 0, 1023)]
-    casco = ConvexHull(A); fora = (casco.equations[:, :2] @ pts[k, :2].T + casco.equations[:, 2:]).max(0); peso = (1 - passa(fora, .04, .2))[:, None]; cor[k] = c * peso + cor[k] * (1 - peso); return np.clip(cor, 0, 1)
+    casco = ConvexHull(A); fora = (casco.equations[:, :2] @ pts[k, :2].T + casco.equations[:, 2:]).max(0); peso = ((1 - passa(fora, .04, r.get('some', .2))) * passa(pts[k, 2] / pts[:, 2].max(), .25, .5))[:, None]; cor[k] = c * peso + cor[k] * (1 - peso); return np.clip(cor, 0, 1)
 
 def passa(v, a, b):
     t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -651,13 +685,16 @@ def monstro(entrada, nome, tri=4000, lado=512, desenho=None):
     m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = np.asarray(m.vertices, float), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
     v = (v - [(v[:, 0].min() + v[:, 0].max()) / 2, v[:, 1].min(), (v[:, 2].min() + v[:, 2].max()) / 2]) / np.ptp(v[:, 1]); f = so_pele(v, f, chao=True); v = v * (2 if nome in MONSTROS else 1)
     o = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]
+    if desenho and 'tapa' in ROSTO[nome]:  # o remendo de um furo não tem pintura de onde copiar: ganha pontos com a cor do vizinho, e o desenho pinta por cima
+        u, volta = np.unique(v.round(5), axis=0, return_inverse=True); s = trimesh.Trimesh(u, volta.ravel()[f], process=False); s.update_faces(s.nondegenerate_faces()); n = len(s.faces); t = tapar_furos(s, ROSTO[nome]['tapa'])
+        if len(t.faces) > n: novos, i = trimesh.sample.sample_surface(trimesh.Trimesh(t.vertices, t.faces[n:], process=False), 60000, seed=2); cor = np.concatenate([cor, cor[cKDTree(pts).query(novos)[1]]]); pts = np.concatenate([pts, novos]); nor = np.concatenate([nor, np.tile((0., 0, 1), (len(novos), 1))])
     if desenho: cor = por_rosto(pts, nor, cor, ROSTO[nome], desenho)
-    o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor, MONSTROS.get(nome)))
+    o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor, MONSTROS.get(nome), tapa=ROSTO.get(nome, {}).get('tapa')))
 
-def rigido(o, nome, tri, lado, pts, nor, cor, juntas=None, mais=None):
+def rigido(o, nome, tri, lado, pts, nor, cor, juntas=None, mais=None, tapa=None):
     """Reduz, recorta, pinta e grava uma arma ou um monstro."""
     s = trimesh.Trimesh(*fast_simplification.simplify(np.asarray(o.vertices, np.float32), np.asarray(o.faces, np.int32), target_count=tri, agg=4)); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices()
-    if juntas: s = tapar_furos(s, juntas['tapa'])
+    if juntas or tapa: s = tapar_furos(s, tapa or juntas['tapa'])
     atlas = xatlas.Atlas(); atlas.add_mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces, np.uint32), np.asarray(s.vertex_normals, np.float32)); op = xatlas.PackOptions(); op.resolution = lado; op.padding = 3; op.bilinear = True; atlas.generate(pack_options=op)
     vm, nf, nuv = atlas[0]; P, N = np.asarray(s.vertices)[vm], np.asarray(s.vertex_normals)[vm]; assert np.isfinite(N).all() and len(P) < 65536
     tex, cheio = assar(P, N, nf, nuv, lado, pts, nor, cor); Image.fromarray((tex * 255).astype(np.uint8)).save(f'modelos/{nome}.webp', quality=92, method=6)

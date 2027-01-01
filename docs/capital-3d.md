@@ -30,6 +30,7 @@
 O botão do mapa (abaixo do pergaminho) abre `static/js/mapa_geral.js`: regiões, posição do herói e caminho a pé. Só mostra; ninguém viaja por ele.
 A imagem `static/images/mapa_geral.webp` junta as vistas de cima das regiões nas posições pedidas pelas saídas dos `.tmj`. Ao criar uma região ou saída, acrescente-a em `REGIOES` e `ESTRADAS`; o teste `test_mapa_geral_tem_todas_as_estradas_do_jogo_e_nenhuma_a_mais` acusa o que faltar.
 - Monstros em 3D: `modelos/mob_<id>.json` e `.webp`, gerados com `python preparar_modelo.py entrada.glb mob_<id>` (em `prototipos/capital-3d/`), e o id na lista `MOBS_3D` do `motor.js`. Sem modelo, ou se ele falhar, vale o desenho do Phaser. Hoje só há o movimento de gelatina (pular, tremer, derreter), feito para slimes; a tela de combate continua com o desenho 2D.
+- Rosto do monstro: se a IA borrar os olhos, passe o desenho de frente como 5º argumento (`... mob_<id> 4000 768 desenho.jpg`) e meça os mesmos pontos nos dois em `ROSTO`, no `preparar_modelo.py`.
 
 ## O que o jogador baixa (30/12/2026)
 
