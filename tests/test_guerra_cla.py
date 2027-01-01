@@ -6,6 +6,7 @@ from unittest.mock import patch
 from bson import BSON, ObjectId
 
 from modules.clan import clan_war_luta as luta
+from modules.clan import clan_war_manager as guerras
 from modules.combat import criticals
 
 AGORA = datetime(2027, 1, 3, 23, tzinfo=timezone.utc)
@@ -114,6 +115,31 @@ class LutaDaGuerraTest(unittest.TestCase):
         self.assertEqual(set(tela["combatentes"][0]["stats"]), {"max_hp", "max_mana"})
         self.assertGreater(tela["segundos"], luta.PRAZO_DO_TURNO)
         self.assertEqual(len(tela["log"]), 1)
+
+
+class SobrasDoPareamentoTest(unittest.TestCase):
+    def juntar(self, *tamanhos):
+        grupos = {}
+        for n, tamanho in enumerate(tamanhos):
+            jogadores = [{"user_id": i, "nivel": i, "funcao_guerra": "titular"} for i in range(tamanho)]
+            grupos.setdefault(tamanho, []).append({"rating": 1000 - n, "inscricao": {"_id": n, "clan_id": n, "escalacao": {"jogadores": jogadores, "reservas": [{"user_id": "r"}]}}})
+        with patch.object(guerras, "clan_wars_collection"):
+            return guerras._juntar_sobras(grupos)
+
+    def test_cla_maior_sem_par_luta_com_os_mais_fortes_no_tamanho_do_menor(self):
+        grupos = self.juntar(10, 5)
+        self.assertEqual({c: len(i) for c, i in grupos.items()}, {10: 0, 5: 2})
+        escalacao = grupos[5][-1]["inscricao"]["escalacao"]
+        self.assertEqual([j["nivel"] for j in escalacao["jogadores"]], [9, 8, 7, 6, 5])
+        self.assertEqual((escalacao["categoria"], escalacao["titulares_total"], escalacao["reservas_total"]), (5, 5, 6))
+        self.assertEqual(escalacao["reservas"][0]["funcao_guerra"], "reserva")
+
+    def test_quem_tem_par_do_mesmo_tamanho_nao_muda(self):
+        self.assertEqual({c: len(i) for c, i in self.juntar(10, 10, 5, 5).items()}, {10: 2, 5: 2})
+        self.assertEqual({c: len(i) for c, i in self.juntar(10, 10, 10, 5).items()}, {10: 2, 5: 2})
+
+    def test_junta_os_tamanhos_mais_proximos_e_so_um_pode_sobrar(self):
+        self.assertEqual({c: len(i) for c, i in self.juntar(25, 20, 5).items()}, {25: 0, 20: 2, 5: 1})
 
 
 if __name__ == "__main__":

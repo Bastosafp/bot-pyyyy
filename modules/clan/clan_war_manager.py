@@ -10102,6 +10102,54 @@ def remover_jogador_da_guerra(
 # ⚖️ EXECUTAR PAREAMENTO DA SEMANA
 # ============================================================
 
+def _ordem_de_pareamento(item):
+    return -int(item.get("rating", GUERRA_RATING_INICIAL)), str(item["inscricao"].get("clan_id"))
+
+
+def _reduzir_escalacao(escalacao, categoria):
+    """O clã maior luta com os titulares de maior nível; os outros viram reservas."""
+    por_nivel = sorted(escalacao["jogadores"], key=lambda j: -int(j.get("nivel", 1) or 1))
+    titulares = por_nivel[:categoria]
+    reservas = [{**j, "funcao_guerra": "reserva"} for j in por_nivel[categoria:]] + list(escalacao.get("reservas") or [])
+    return {
+        **escalacao,
+        "categoria": categoria,
+        "categoria_nome": (obter_config_categoria(categoria) or {}).get("nome") or f"{categoria} x {categoria}",
+        "jogadores": titulares,
+        "titulares_total": len(titulares),
+        "reservas": reservas,
+        "reservas_total": len(reservas),
+    }
+
+
+def _juntar_sobras(candidatos_por_categoria):
+    """Quem ficaria sem par na própria categoria enfrenta a sobra de tamanho mais próximo, no tamanho do menor."""
+    grupos = {c: sorted(itens, key=_ordem_de_pareamento) for c, itens in candidatos_por_categoria.items()}
+    sobras = [categoria for categoria in sorted(grupos) if len(grupos[categoria]) % 2]
+    while len(sobras) > 1:
+        i = min(range(len(sobras) - 1), key=lambda n: sobras[n + 1] - sobras[n])
+        menor, maior = sobras[i], sobras[i + 1]
+        sobras = sobras[:i] + sobras[i + 2:]
+        item = grupos[maior][-1]
+        inscricao = item["inscricao"]
+        escalacao = _reduzir_escalacao(inscricao["escalacao"], menor)
+        clan_wars_collection.update_one(
+            {"_id": inscricao["_id"]},
+            {
+                "$set": {"escalacao": escalacao, "atualizado_em": _agora()},
+                "$push": {"historico": {
+                    "tipo": "escalacao_ajustada",
+                    "mensagem": f"Sem rival do mesmo tamanho: o clã luta em {escalacao['categoria_nome']}.",
+                    "autor": "sistema",
+                    "criado_em": _agora(),
+                }},
+            },
+        )
+        grupos[maior] = grupos[maior][:-1]
+        grupos[menor] = [*grupos[menor], {**item, "inscricao": {**inscricao, "escalacao": escalacao}}]
+    return grupos
+
+
 def executar_pareamento_semana(
     semana_id=None,
     executado_por="sistema",
@@ -10328,6 +10376,9 @@ def executar_pareamento_semana(
         })
 
 
+    candidatos_por_categoria = _juntar_sobras(candidatos_por_categoria)
+
+
     guerras_criadas = []
 
 
@@ -10335,7 +10386,7 @@ def executar_pareamento_semana(
 
 
     # ========================================================
-    # ⚖️ PAREIA SOMENTE CLÃS DA MESMA CATEGORIA
+    # ⚖️ PAREIA CLÃS DA MESMA CATEGORIA (AS SOBRAS JÁ FORAM AJUSTADAS)
     # ========================================================
 
     for (
@@ -10343,24 +10394,7 @@ def executar_pareamento_semana(
         candidatos
     ) in candidatos_por_categoria.items():
 
-        candidatos.sort(
-            key=lambda item: (
-                -int(
-                    item.get(
-                        "rating",
-                        GUERRA_RATING_INICIAL,
-                    )
-                ),
-
-                str(
-                    item[
-                        "inscricao"
-                    ].get(
-                        "clan_id"
-                    )
-                ),
-            )
-        )
+        candidatos.sort(key=_ordem_de_pareamento)
 
 
         indice = 0
