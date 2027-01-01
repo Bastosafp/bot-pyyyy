@@ -1,12 +1,75 @@
 # modules/combat/combat_raid_engine.py
 import random
 import logging
+import threading
+import time
 
 from modules.combat import legiao_necromante
 
 logger = logging.getLogger(__name__)
 
 RAIDS_ATIVAS = {}
+
+SEGUNDOS_POR_TURNO = 20
+SEGUNDOS_POR_LINHA = 0.65  # a tela mostra uma linha do turno por vez; o relógio espera
+FOLGA_DE_REDE = 1
+SEGUNDOS_PARA_ABRIR = 5
+# O relógio e os jogadores mexem na mesma luta: um de cada vez.
+TRAVA_RAIDS = threading.RLock()
+
+
+def _dar_prazo(raid: dict, agora: float, espera: float) -> None:
+    raid["prazo_turno"] = agora + espera + SEGUNDOS_POR_TURNO + FOLGA_DE_REDE
+
+
+def _segundos_restantes(raid: dict, agora: float) -> float:
+    return round(max(0.0, raid["prazo_turno"] - FOLGA_DE_REDE - agora), 1)
+
+
+def agir_na_raid(raid_id, sid, acao, alvo_id, skill_id=None, agora=None):
+    """Ação de um herói, com o relógio do turno: ação recusada não renova o prazo."""
+    agora = time.time() if agora is None else agora
+    with TRAVA_RAIDS:
+        raid = RAIDS_ATIVAS.get(raid_id)
+        pacote = processar_turno_raid(raid_id, sid, acao, alvo_id, skill_id=skill_id)
+        if not pacote:
+            return None
+        if pacote.get("raid_encerrada"):
+            raid["prazo_turno"] = None
+            return pacote
+        if "proximo_turno_id" in pacote:
+            _dar_prazo(raid, agora, len(pacote["log"]) * SEGUNDOS_POR_LINHA)
+        pacote["segundos_turno"] = _segundos_restantes(raid, agora)
+        return pacote
+
+
+def atacar_por_quem_demorou(agora=None) -> list:
+    """Quem passou do tempo ataca sozinho. Devolve [(raid_id, raid, pacote)]."""
+    agora = time.time() if agora is None else agora
+    feitos = []
+    with TRAVA_RAIDS:
+        for raid_id, raid in list(RAIDS_ATIVAS.items()):
+            if not raid.get("prazo_turno") or agora < raid["prazo_turno"]:
+                continue
+            _dar_prazo(raid, agora, 0)  # se algo falhar abaixo, tenta de novo só no próximo prazo
+            ordem = raid.get("ordem_turnos") or [""]
+            jogador = raid["jogadores"].get(str(ordem[int(raid.get("turno_index", 0) or 0)]))
+            vivos = [m for m in raid["monstros"].values() if int(m.get("hp", 0) or 0) > 0]
+            if not jogador or not vivos:
+                continue
+            alvo = next((m for m in vivos if m.get("is_boss")), vivos[0])
+            try:
+                pacote = agir_na_raid(raid_id, jogador.get("sid"), "atacar", alvo["id"], agora=agora)
+            except Exception:
+                logger.exception("raid %s: falha no ataque automático", raid_id)
+                continue
+            if pacote:
+                pacote["log"].insert(0, {
+                    "autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": "⌛ O tempo acabou: ataque automático.",
+                    "is_inimigo": False, "is_attack_event": False,
+                })
+                feitos.append((raid_id, raid, pacote))
+    return feitos
 
 
 def _normalizar_jogador_para_raid(jog: dict) -> dict:
@@ -192,6 +255,9 @@ def criar_sala_raid(raid_id, grupo_jogadores, monstros_gerados, socketio, metada
         except Exception:
             logging.getLogger(__name__).exception("legião: falha ao carregar")
 
+    agora = time.time()
+    _dar_prazo(raid_state, agora, SEGUNDOS_PARA_ABRIR)
+    raid_state["segundos_turno"] = _segundos_restantes(raid_state, agora)
     RAIDS_ATIVAS[raid_id] = raid_state
 
     for info in jogadores_dict.values():

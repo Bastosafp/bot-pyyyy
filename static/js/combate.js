@@ -5296,6 +5296,35 @@ function raidFormatarLog(log, pacoteTurno) {
     `;
 }
 
+// ⌛ O relógio que vale é o do servidor; aqui só aparece quanto falta.
+const RAID_SEGUNDOS_TURNO = 20;
+function raidMarcarPrazo(segundos) {
+    window.raidPrazoTurno = segundos === undefined ? null : Date.now() + Number(segundos) * 1000;
+    clearInterval(window.__relogioRaid);
+    if (window.raidPrazoTurno) window.__relogioRaid = setInterval(raidAvisarTurno, 500);
+}
+
+function raidAvisarTurno() {
+    const raid = window.raidInvasaoAtual;
+    const aviso = document.getElementById("raid-aviso-turno");
+    if (!raid || !aviso) { clearInterval(window.__relogioRaid); return; }
+
+    const ordem = raid.ordem_turnos || [];
+    const turnoAtual = String(raid.proximo_turno_id || ordem[Number(raid.turno_index || 0)] || "");
+    const minhaVez = raidEhMinhaVez();
+    const falta = window.raidPrazoTurno
+        ? Math.max(0, Math.min(RAID_SEGUNDOS_TURNO, Math.ceil((window.raidPrazoTurno - Date.now()) / 1000)))
+        : null;
+    const dono = raid.jogadores?.[turnoAtual]?.nome || raid.monstros?.[turnoAtual]?.nome || raid.monstros?.[turnoAtual]?.name || "aliado";
+    const [cor, brilho] = minhaVez && falta !== null && falta <= 5 ? ["#f87171", "rgba(248,113,113,.35)"]
+        : minhaVez ? ["#22c55e", "rgba(34,197,94,.25)"] : ["#facc15", "rgba(250,204,21,.20)"];
+
+    aviso.innerText = (minhaVez ? "✅ Sua vez de agir!" : `⏳ Turno de ${dono}`) + (falta === null ? "" : ` ${falta}s`);
+    aviso.style.color = cor;
+    aviso.style.borderColor = cor;
+    aviso.style.boxShadow = `0 0 16px ${brilho}`;
+}
+
 function raidRenderizar() {
     const raid = window.raidInvasaoAtual;
     if (!raid) return;
@@ -5305,7 +5334,6 @@ function raidRenderizar() {
     const subtitulo = document.getElementById("raid-invasao-subtitulo");
     const listaHerois = document.getElementById("raid-lista-herois");
     const listaMobs = document.getElementById("raid-lista-mobs");
-    const avisoTurno = document.getElementById("raid-aviso-turno");
     const menu = document.getElementById("raid-menu-botoes");
 
     if (titulo) titulo.innerText = `🛡️ ${metadata.frente_nome || "Frente da Invasão"}`;
@@ -5316,25 +5344,7 @@ function raidRenderizar() {
     const turnoAtual = String(raid.proximo_turno_id || ordem[idx] || "");
     const minhaVez = raidEhMinhaVez();
 
-    if (avisoTurno) {
-        if (minhaVez) {
-            avisoTurno.innerText = "✅ Sua vez de agir!";
-            avisoTurno.style.color = "#22c55e";
-            avisoTurno.style.borderColor = "#22c55e";
-            avisoTurno.style.boxShadow = "0 0 16px rgba(34,197,94,.25)";
-        } else {
-            const donoTurno =
-                raid.jogadores?.[turnoAtual]?.nome ||
-                raid.monstros?.[turnoAtual]?.nome ||
-                raid.monstros?.[turnoAtual]?.name ||
-                "aliado";
-
-            avisoTurno.innerText = `⏳ Turno de ${donoTurno}`;
-            avisoTurno.style.color = "#facc15";
-            avisoTurno.style.borderColor = "#facc15";
-            avisoTurno.style.boxShadow = "0 0 16px rgba(250,204,21,.20)";
-        }
-    }
+    raidAvisarTurno();
 
     if (menu) {
         menu.style.display = minhaVez && !window.bloqueioTurnoRaid ? "grid" : "none";
@@ -5704,6 +5714,7 @@ window.iniciarInterfaceRaid = async function(estadoRaid) {
     window.raidInvasaoAtual = estadoRaid;
     window.raidInvasaoAlvoSelecionado = null;
     window.bloqueioTurnoRaid = false;
+    raidMarcarPrazo(estadoRaid.segundos_turno);
 
     try {
         const charId = localStorage.getItem("jogadorEldoraID");
@@ -5829,7 +5840,9 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
 
     const agora = Date.now();
 
+    // Ação recusada (sem atacante_id) sempre passa: ela devolve os botões a quem tocou de novo.
     if (
+        pacoteTurno.atacante_id &&
         window.__ultimaAssinaturaPacoteRaid === assinaturaPacote &&
         agora - (window.__ultimoPacoteRaidMs || 0) < 1500
     ) {
@@ -5839,6 +5852,9 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
 
     window.__ultimaAssinaturaPacoteRaid = assinaturaPacote;
     window.__ultimoPacoteRaidMs = agora;
+    raidMarcarPrazo(pacoteTurno.segundos_turno);
+    if (pacoteTurno.atacante_id) window.bloqueioTurnoRaid = true; // no ataque automático ninguém tocou no botão
+    if (String(pacoteTurno.atacante_id || "") === raidMeuId()) window.fecharMenuSkillsRaid();
     
     // Remove mensagens temporárias antigas tipo "Enviando ação..."
     const logBox = document.getElementById("raid-log");

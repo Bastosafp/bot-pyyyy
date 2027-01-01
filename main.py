@@ -4022,11 +4022,11 @@ def handle_acao_raid(dados):
     alvo_id = dados.get('alvo_id')
     skill_id = dados.get('skill_id')
 
-    from modules.combat.combat_raid_engine import processar_turno_raid, RAIDS_ATIVAS
+    from modules.combat.combat_raid_engine import agir_na_raid, RAIDS_ATIVAS
 
     raid_antes = RAIDS_ATIVAS.get(raid_id)
 
-    pacote = processar_turno_raid(
+    pacote = agir_na_raid(
         raid_id,
         sid,
         acao,
@@ -4042,10 +4042,17 @@ def handle_acao_raid(dados):
     if not raid:
         return
 
+    _entregar_turno_raid(raid_id, raid, pacote)
+
+
+def _entregar_turno_raid(raid_id, raid, pacote):
+    """Mostra o turno ao grupo e, se a luta acabou, fecha a frente e entrega os prêmios."""
+    from modules.combat.combat_raid_engine import RAIDS_ATIVAS
+
     for jogador in raid.get('jogadores', {}).values():
         sid_destino = jogador.get('sid')
         if sid_destino:
-            emit('animarTurnoRaid', pacote, to=sid_destino)
+            socketio.emit('animarTurnoRaid', pacote, to=sid_destino)
 
     if pacote.get('raid_encerrada'):
         if not raid.get("desgaste_durabilidade_concluido"):
@@ -4088,6 +4095,19 @@ def handle_acao_raid(dados):
                 jogadores_online[sid_jogador]['em_combate'] = False
 
         RAIDS_ATIVAS.pop(raid_id, None)
+
+def loop_turnos_raid():
+    """Relógio dos turnos da Invasão: quem passa do tempo ataca sozinho."""
+    from modules.combat.combat_raid_engine import atacar_por_quem_demorou
+
+    while True:
+        time.sleep(1)
+        try:
+            for raid_id, raid, pacote in atacar_por_quem_demorou():
+                _entregar_turno_raid(raid_id, raid, pacote)
+        except Exception:
+            app.logger.exception("Falha no relógio dos turnos da Invasão")
+
 
 def loop_agendamento_invasao():
     """Fica em segundo plano checando o relógio para rodar a invasão sozinho"""
@@ -4173,6 +4193,7 @@ if __name__ == "__main__":
     # 👇 2. NOVO: Inicia o Relógio Automático de Invasões 👇
     cron_invasao_thread = Thread(target=loop_agendamento_invasao, daemon=True)
     cron_invasao_thread.start()
+    Thread(target=loop_turnos_raid, daemon=True).start()
 
     # Recompensas e reinícios do PvP continuam funcionando sem jogadores online.
     cron_coliseu_thread = Thread(target=loop_agendamento_coliseu, daemon=True)

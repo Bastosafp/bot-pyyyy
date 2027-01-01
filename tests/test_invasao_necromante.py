@@ -1,4 +1,4 @@
-"""Maldição, Praga e Armadura de Ossos na luta em grupo da Invasão do Reino."""
+"""Luta em grupo da Invasão do Reino: magias do Necromante, recarga e relógio do turno."""
 from pathlib import Path
 import sys
 import unittest
@@ -161,6 +161,32 @@ class InvasaoNecromanteTest(unittest.TestCase):
         self.assertEqual((recarga(), raid["participacao"][NECRO]["turnos"]), (cheia - 1, 2))
         self._age()
         self.assertEqual((recarga(), raid["participacao"][NECRO]["turnos"]), (cheia - 2, 3))
+
+    def test_quem_passa_do_tempo_ataca_o_chefe_sozinho(self):
+        raid = self._raid(aliado=True, lacaio=True)
+        raid["prazo_turno"] = 100
+        self.assertEqual(raid_engine.atacar_por_quem_demorou(99.9), [])
+        ((_, _, pacote),) = raid_engine.atacar_por_quem_demorou(100)
+        self.assertIn("ataque automático", pacote["log"][0]["texto"])
+        self.assertEqual((pacote["atacante_id"], pacote["proximo_turno_id"]), (NECRO, ALIADO))
+        self.assertEqual((raid["monstros"]["chefe"]["hp"], raid["monstros"]["lacaio"]["hp"]), (90000 - 130, 90000))
+        self.assertGreaterEqual(pacote["segundos_turno"], raid_engine.SEGUNDOS_POR_TURNO)
+        self.assertEqual(raid_engine.atacar_por_quem_demorou(101), [])
+
+    def test_acao_recusada_nao_ganha_mais_tempo(self):
+        raid = self._raid(mp=5)
+        raid["prazo_turno"] = 121
+        pacote = raid_engine.agir_na_raid("r", NECRO, "item", "chefe", agora=110)
+        self.assertEqual((raid["prazo_turno"], pacote["segundos_turno"]), (121, 10))
+        raid_engine.agir_na_raid("r", NECRO, "atacar", "chefe", agora=110)
+        self.assertGreater(raid["prazo_turno"], 130)
+
+    def test_luta_encerrada_para_o_relogio(self):
+        raid = self._raid(hp_chefe=10)
+        raid["prazo_turno"] = 100
+        ((_, _, pacote),) = raid_engine.atacar_por_quem_demorou(100)
+        self.assertEqual(pacote["resultado"], "vitoria")
+        self.assertEqual(raid_engine.atacar_por_quem_demorou(9999), [])
 
     def _classe_da_praga(self):
         from modules.game_data.class_evolution import EVOLUTIONS
