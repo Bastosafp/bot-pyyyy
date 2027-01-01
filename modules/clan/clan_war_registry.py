@@ -373,6 +373,13 @@ CALENDARIO_GUERRA_SEMANAL = {
         "minuto": 0,
     },
 
+    # Hora marcada: as frentes que ainda não lutaram começam, com quem faltou no automático.
+    "batalha_marcada": {
+        "dia_semana": 6,
+        "hora": 20,
+        "minuto": 0,
+    },
+
     "guerra_fecha": {
         "dia_semana": 6,
         "hora": 22,

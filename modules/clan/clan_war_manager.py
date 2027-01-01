@@ -1030,6 +1030,9 @@ def obter_estado_calendario(
 
         "guerra_fecha":
             guerra_fecha,
+
+        "batalha_marcada":
+            _momento_calendario("batalha_marcada", local),
     }
 
 # ============================================================
@@ -3884,6 +3887,20 @@ def _criar_frentes_guerra(
 # 🎁 CALCULAR RECOMPENSAS DA GUERRA
 # ============================================================
 
+def _titulares_que_jogaram(guerra):
+    from modules.clan.clan_war_luta import _presentes
+
+    jogaram = set()
+    for frente in guerra.get("frentes") or []:
+        combatentes = (frente.get("batalha") or {}).get("combatentes")
+        jogaram |= (
+            {str(c["user_id"]) for c in combatentes if c.get("agiu")}
+            if combatentes
+            else _presentes(frente, "a") | _presentes(frente, "b")
+        )
+    return jogaram
+
+
 def calcular_recompensas_guerra(
     guerra_id,
 ):
@@ -4188,6 +4205,9 @@ def calcular_recompensas_guerra(
 
         recompensas_jogadores = []
 
+        # titular que não jogou nenhum turno recebe o prêmio de reserva
+        jogaram = _titulares_que_jogaram(guerra)
+
 
         for (
             papel,
@@ -4275,6 +4295,8 @@ def calcular_recompensas_guerra(
                 )
 
 
+                premio = regra_jogador if papel != "titular" or str(player_id) in jogaram else regra.get("reserva", {})
+
                 recompensas_jogadores.append({
 
                     "user_id":
@@ -4295,7 +4317,7 @@ def calcular_recompensas_guerra(
 
                     "ouro":
                         int(
-                            regra_jogador.get(
+                            premio.get(
                                 "ouro",
                                 0,
                             )
@@ -4304,7 +4326,7 @@ def calcular_recompensas_guerra(
 
                     "medalhas_cla":
                         int(
-                            regra_jogador.get(
+                            premio.get(
                                 "medalhas_cla",
                                 0,
                             )
@@ -5590,6 +5612,11 @@ def consolidar_resultado_guerra(
             frentes_finalizadas += 1
 
 
+        elif resultado_frente.get("sem_vencedor"):
+
+            frentes_finalizadas += 1
+
+
         else:
 
             return {
@@ -5719,6 +5746,19 @@ def consolidar_resultado_guerra(
         perdedor_clan_id = (
             clan_a_id
         )
+
+
+    # Placar igual: vale o desempate oficial (CRITERIOS_DESEMPATE_GUERRA).
+    if empate:
+        from modules.clan.clan_war_luta import quem_esta_melhor
+
+        melhor = quem_esta_melhor([f.get("batalha") for f in frentes])
+
+        if melhor:
+            empate = False
+            vencedor_clan_id, perdedor_clan_id = (
+                (clan_a_id, clan_b_id) if melhor == "a" else (clan_b_id, clan_a_id)
+            )
 
 
     nome_a = str(
@@ -7167,6 +7207,22 @@ def serializar_calendario(
 # 👤 ESTADO DA GUERRA PARA O JOGADOR
 # ============================================================
 
+def _guerra_para_tela(guerra):
+    """Sem as batalhas: são pesadas e trazem a ficha dos rivais."""
+    return _json_seguro(guerra and {
+        **guerra,
+        "frentes": [{k: v for k, v in f.items() if k != "batalha"} for f in guerra.get("frentes") or []],
+    })
+
+
+def _frente_para_tela(frente):
+    if not (frente or {}).get("batalha"):
+        return _json_seguro(frente)
+    from modules.clan.clan_war_luta import para_tela
+
+    return _json_seguro({**frente, "batalha": para_tela(frente["batalha"], _agora())})
+
+
 def obter_estado_guerra_jogador(
     user_id,
 ):
@@ -8054,9 +8110,7 @@ def obter_estado_guerra_jogador(
             ),
 
         "guerra":
-            _json_seguro(
-                guerra
-            ),
+            _guerra_para_tela(guerra),
 
         "adversario":
             _json_seguro(
@@ -8070,9 +8124,7 @@ def obter_estado_guerra_jogador(
             sou_reserva_guerra,
 
         "minha_frente":
-            _json_seguro(
-                minha_frente
-            ),
+            _frente_para_tela(minha_frente),
 
         "pode_entrar_guerra":
             pode_entrar_guerra,
@@ -9042,9 +9094,31 @@ def inscrever_jogador_na_guerra(
 # 👑 LÍDER — CONFIRMAR ESCALAÇÃO
 # ============================================================
 
+def escalar_quem_esqueceu(semana_id, calendario):
+    """O líder não confirmou a tempo: entram os inscritos de maior nível, para o clã não ficar sem guerra."""
+    for inscricao in clan_wars_collection.find({
+        "tipo_documento": WAR_DOC_INSCRICAO,
+        "semana_id": semana_id,
+        "status": {"$ne": GUERRA_STATUS_CANCELADA},
+        "escalacao.travada": {"$ne": True},
+    }):
+        quorum = _avaliar_quorum_inscricao(inscricao, calendario) or {}
+        if quorum.get("status") != QUORUM_STATUS_APROVADO:
+            continue
+        vagas = int(_recalcular_categoria_inscricao(inscricao).get("categoria_efetiva") or 0)
+        melhores = sorted(inscricao["participantes"], key=lambda p: -int(p.get("nivel", 1) or 1))[:vagas]
+        cla = clan_manager.clans_collection.find_one({"_id": inscricao["clan_id"]}, {"lider_id": 1}) or {}
+        confirmar_escalacao_cla(
+            cla.get("lider_id"),
+            [str(p["user_id"]) for p in melhores],
+            {**calendario, "fase": GUERRA_STATUS_ESCALACAO},
+        )
+
+
 def confirmar_escalacao_cla(
     user_id,
     titulares_ids,
+    calendario=None,
 ):
     """
     Confirma e trava a escalação oficial
@@ -9123,7 +9197,8 @@ def confirmar_escalacao_cla(
     # ========================================================
 
     calendario = (
-        obter_estado_calendario()
+        calendario
+        or obter_estado_calendario()
     )
 
 

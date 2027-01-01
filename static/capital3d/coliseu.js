@@ -96,6 +96,14 @@
   }
   function desenhar(c, dt) { const r = c.olha - c.giro; c.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 14); c.m.position.set(c.x, .04, c.z); c.m.rotation.y = c.giro; c.pe.position.x = c.x; c.pe.position.z = c.z; c.boneco.mover(c.faz || 'guarda', dt); c.tintas.forEach(t => t.color.copy(ATOR)); }
 
+  // na guerra de clãs os dois da cena mudam a cada golpe: guarda os últimos prontos e joga fora a memória dos outros
+  const ELENCO = leve ? 4 : 6, elenco = new Map();
+  function chamar(lado, quem) {
+    const chave = lado + JSON.stringify(quem), pronto = elenco.get(chave) || duelista(quem); elenco.delete(chave); elenco.set(chave, pronto); pronto.catch(() => elenco.delete(chave));
+    for (const [k, velho] of elenco) { if (elenco.size <= ELENCO) break; elenco.delete(k); velho.then(c => { cena.remove(c.m, c.pe); c.m.traverse(o => o.geometry?.dispose()); c.tintas.forEach(t => { t.map?.dispose(); t.dispose(); }); }, () => {}); }
+    return pronto.then(c => { if (c !== heroi.corpo && c !== rival) c.m.visible = c.pe.visible = false; return c; });
+  }
+
   const heroi = { x: -.8, z: .95, corpo: null }, luta = window.Luta({ T, cena, cam, heroi, altura: () => 0, livre: () => true, tBrilho, calmo, desenharCorpo: desenhar, pintar: () => {}, inclina: .12 });
   let rival = null, chegada = 0, antes = 0; const olho = new T.Vector3(), mira = new T.Vector3();
   function medir() { render.setPixelRatio(Math.min(devicePixelRatio, leve ? 1.4 : 1.75)); render.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
@@ -112,9 +120,13 @@
   const A = window.Arena = {
     luta, caixas: () => luta.caixas(paraTela), torcer: f => { festa = Math.max(festa, f); },
     async abrir(eu, ele) {
-      const corpos = Promise.all([duelista(eu), duelista(ele)]); corpos.catch(() => {}); const fotos = fotografar(); fotos.catch(() => {}); await respiro();
+      const corpos = Promise.all([chamar('eu', eu), chamar('ele', ele)]); corpos.catch(() => {}); const fotos = fotografar(); fotos.catch(() => {}); await respiro();
       const t = O.TEX, p = t.pedra(); t.pedra = t.tijolo = t.telha = () => p; O.criarMateriais(); await respiro(); areia(); volta(); O.fechar(cena); if (leve) cena.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && o.material.isMeshStandardMaterial) o.material = O.barato(o.material); else if (Array.isArray(o.material)) o.material = O.barato(MAT.liso); }); await respiro(); publico(await fotos); ceuAberto();
-      [heroi.corpo, rival] = await corpos; luta.abrir({ corpo: rival, pe: rival.pe, x: 99, z: 99, alt: 2.1, larg: 1.2 }, 0); medir(); render.shadowMap.needsUpdate = true; festa = 1; antes = performance.now(); requestAnimationFrame(quadro);
+      [heroi.corpo, rival] = await corpos; for (const c of [heroi.corpo, rival]) c.m.visible = c.pe.visible = true; luta.abrir({ corpo: rival, pe: rival.pe, x: 99, z: 99, alt: 2.1, larg: 1.2 }, 0); medir(); render.shadowMap.needsUpdate = true; festa = 1; antes = performance.now(); requestAnimationFrame(quadro);
+    },
+    async trocar(eu, ele) {
+      const novos = await Promise.all([chamar('eu', eu), chamar('ele', ele)]), area = luta.recorte(); for (const c of [heroi.corpo, rival]) c.m.visible = c.pe.visible = false; [heroi.corpo, rival] = novos; for (const c of novos) c.m.visible = c.pe.visible = true;
+      luta.abrir({ corpo: rival, pe: rival.pe, x: 99, z: 99, alt: 2.1, larg: 1.2 }, 0); luta.area(area);
     }
   };
 })();

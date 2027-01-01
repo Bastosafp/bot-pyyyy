@@ -3152,7 +3152,7 @@
                     (
                         `✅ Prontos: ${
                             prontos.size
-                        }/${jogadoresTotal}`
+                        }/${jogadoresTotal}. A luta começa quando todos estiverem prontos ou domingo às 20h, com quem veio. Quem faltar luta no automático.`
                     );
             }
         }
@@ -8362,6 +8362,20 @@
 
         }
     );
+
+
+    // a batalha da minha frente começou: avisa quem está em outra tela e atualiza a sala de espera
+    document.addEventListener("DOMContentLoaded", function () {
+        window.eldoraSocket?.on("guerra_cla_turno", function (pacote) {
+            if (pacote?.batalha?.versao !== 0) {
+                return;
+            }
+            window.mostrarNotificacaoRPG?.("A batalha do seu clã começou! Abra a Central, aba Guerra.", "⚔️");
+            if (estadoGuerraCentral) {
+                carregarEstadoGuerraCentral();
+            }
+        });
+    });
 
 
     // ========================================================

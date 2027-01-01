@@ -4642,54 +4642,21 @@ def api_clan_guerra_frente_pronto():
 # 🎯 GUERRA DE CLÃS — ESTADO DO TURNO
 # ============================================================
 
-@webapp_bp.route(
-    '/api/clan/guerra/batalha/turno/<user_id>',
-    methods=['GET']
-)
-def api_clan_guerra_batalha_turno(
-    user_id
-):
+def _resposta_guerra(acao, *args):
+    """Chama o motor da luta. A identidade já foi conferida em enforce_selected_character_for_player_apis."""
     try:
+        from modules.clan import clan_war_luta
 
-        from modules.clan import (
-            clan_war_battle_engine,
-        )
-
-
-        resultado = (
-            clan_war_battle_engine
-            .obter_estado_turno_jogador(
-                user_id=
-                    user_id
-            )
-        )
-
-
-        return jsonify(
-            resultado
-        ), (
-            200
-            if resultado.get(
-                "success"
-            )
-            else 400
-        )
-
-
-    except Exception as e:
-
+        resultado = getattr(clan_war_luta, acao)(*args)
+    except Exception:
         traceback.print_exc()
+        return jsonify({"success": False, "error": "Erro na batalha da Guerra de Clãs."}), 500
+    return jsonify(resultado), 200 if resultado.get("success") else 400
 
 
-        return jsonify({
-            "success": False,
-
-            "error": (
-                "Erro ao consultar turno "
-                "da Guerra de Clãs: "
-                f"{str(e)}"
-            ),
-        }), 500
+@webapp_bp.route('/api/clan/guerra/batalha/turno/<user_id>', methods=['GET'])
+def api_clan_guerra_batalha_turno(user_id):
+    return _resposta_guerra("estado_da_batalha", user_id)
         
 # ============================================================
 # ⚔️ GUERRA DE CLÃS — INSCREVER CLÃ
@@ -4699,192 +4666,28 @@ def api_clan_guerra_batalha_turno(
 # ⚔️ GUERRA DE CLÃS — ATAQUE BÁSICO
 # ============================================================
 
-@webapp_bp.route(
-    '/api/clan/guerra/batalha/ataque',
-    methods=['POST']
-)
+@webapp_bp.route('/api/clan/guerra/batalha/ataque', methods=['POST'])
 def api_clan_guerra_batalha_ataque():
-    try:
-
-        from modules.clan import (
-            clan_war_battle_engine,
-            clan_war_manager,
-        )
-
-
-        dados = (
-            request.get_json(
-                silent=True
-            )
-            or {}
-        )
-
-
-        user_id = dados.get(
-            "user_id"
-        )
-
-
-        resultado = _run_async(
-            clan_war_battle_engine
-            .executar_ataque_basico(
-
-                user_id=
-                    user_id,
-
-                alvo_id=
-                    dados.get(
-                        "alvo_id"
-                    ),
-            )
-        )
-
-
-        # Se o ataque funcionou, devolvemos também
-        # o estado já atualizado para o jogador.
-        if resultado.get(
-            "success"
-        ):
-
-            estado_atual = (
-                clan_war_manager
-                .obter_estado_guerra_jogador(
-                    user_id
-                )
-            )
-
-
-            if estado_atual.get(
-                "success"
-            ):
-
-                resultado[
-                    "estado_guerra"
-                ] = estado_atual
-
-
-        return jsonify(
-            resultado
-        ), (
-            200
-            if resultado.get(
-                "success"
-            )
-            else 400
-        )
-
-
-    except Exception as e:
-
-        traceback.print_exc()
-
-
-        return jsonify({
-            "success": False,
-
-            "error": (
-                "Erro ao atacar na "
-                "Guerra de Clãs: "
-                f"{str(e)}"
-            ),
-        }), 500
+    dados = request.get_json(silent=True) or {}
+    return _resposta_guerra("agir", dados.get("user_id"), dados.get("alvo_id"))
 
 # ============================================================
 # ✨ GUERRA DE CLÃS — SKILL OFENSIVA
 # ============================================================
 
-@webapp_bp.route(
-    '/api/clan/guerra/batalha/skill',
-    methods=['POST']
-)
+@webapp_bp.route('/api/clan/guerra/batalha/skill', methods=['POST'])
 def api_clan_guerra_batalha_skill():
-    try:
-
-        from modules.clan import (
-            clan_war_battle_engine,
-            clan_war_manager,
-        )
-
-
-        dados = (
-            request.get_json(
-                silent=True
-            )
-            or {}
-        )
+    dados = request.get_json(silent=True) or {}
+    skill_id = str(dados.get("skill_id") or "")
+    if not skill_id:
+        return jsonify({"success": False, "error": "Escolha uma magia."}), 400
+    return _resposta_guerra("agir", dados.get("user_id"), dados.get("alvo_id"), skill_id)
 
 
-        user_id = dados.get(
-            "user_id"
-        )
-
-
-        resultado = _run_async(
-            clan_war_battle_engine
-            .executar_skill_ofensiva(
-
-                user_id=
-                    user_id,
-
-                alvo_id=
-                    dados.get(
-                        "alvo_id"
-                    ),
-
-                skill_id=
-                    dados.get(
-                        "skill_id"
-                    ),
-            )
-        )
-
-
-        if resultado.get(
-            "success"
-        ):
-
-            estado_atual = (
-                clan_war_manager
-                .obter_estado_guerra_jogador(
-                    user_id
-                )
-            )
-
-
-            if estado_atual.get(
-                "success"
-            ):
-
-                resultado[
-                    "estado_guerra"
-                ] = estado_atual
-
-
-        return jsonify(
-            resultado
-        ), (
-            200
-            if resultado.get(
-                "success"
-            )
-            else 400
-        )
-
-
-    except Exception as e:
-
-        traceback.print_exc()
-
-
-        return jsonify({
-            "success": False,
-
-            "error": (
-                "Erro ao usar skill "
-                "na Guerra de Clãs: "
-                f"{str(e)}"
-            ),
-        }), 500
+@webapp_bp.route('/api/clan/guerra/batalha/automatico', methods=['POST'])
+def api_clan_guerra_batalha_automatico():
+    dados = request.get_json(silent=True) or {}
+    return _resposta_guerra("ligar_automatico", dados.get("user_id"), bool(dados.get("ligado")))
         
 @webapp_bp.route(
     '/api/clan/guerra/inscrever',

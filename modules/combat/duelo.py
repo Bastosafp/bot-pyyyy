@@ -41,22 +41,27 @@ def _maldito(lutador: dict, chave: str) -> float:
     return float(maldicao.get(chave, 0) or 0) if int(maldicao.get("turnos", 0) or 0) > 0 else 0
 
 
-def _cura(lutador: dict) -> float:
-    return CURA_NO_DUELO * (1 - _maldito(lutador, "cura"))
+def _cortar_curas(lutadores: list[dict], antes: dict) -> list[dict]:
+    """A maldição leva parte do que cada um acabou de recuperar."""
+    log = []
+    for lutador in lutadores:
+        corte = round((lutador["hp"] - antes[lutador["sid"]]) * _maldito(lutador, "cura"))
+        if corte > 0:
+            lutador["hp"] -= corte
+            log.append(_linha(lutador["sid"], f"☠️ A maldição levou {corte} da vida recuperada.", {lutador["sid"]: lutador["hp"]}))
+    return log
 
 
-def _com_cura_do_duelo(skill: dict, fracao: float = CURA_NO_DUELO) -> dict:
+def _com_cura_do_duelo(skill: dict) -> dict:
     """Cópia da magia com as curas reduzidas; escudos e mana ficam iguais."""
     def menor(efeito):
-        return {k: v * fracao if k in ("heal_scale", "self_heal_percent", "amount_flat", "amount_percent_max_hp", "amount_based_on_def") else v
+        return {k: v * CURA_NO_DUELO if k in ("heal_scale", "self_heal_percent", "amount_flat", "amount_percent_max_hp", "amount_based_on_def") else v
                 for k, v in efeito.items()}
 
     efeitos = menor(skill.get("effects") or {})
-    if isinstance(efeitos.get("party_heal"), dict):
-        efeitos["party_heal"] = menor(efeitos["party_heal"])
-    if isinstance(efeitos.get("party_buff"), dict):
-        fracao = CURA_NO_DUELO  # a regeneração sente a maldição a cada turno, não ao ser lançada
-        efeitos["party_buff"] = menor(efeitos["party_buff"])
+    for chave in ("party_heal", "party_buff"):
+        if isinstance(efeitos.get(chave), dict):
+            efeitos[chave] = menor(efeitos[chave])
     return {**skill, "effects": efeitos}
 
 
@@ -64,23 +69,20 @@ def _linha(sid, texto: str, vidas: dict, **extra) -> dict:
     return {"autor_sid": sid, "texto": texto, "dano": 0, "tipo_skill": "info", "anim_effect": "", "is_attack_event": False, "vidas": vidas, **extra}
 
 
-def comecar_vez(lutador: dict) -> list[dict]:
-    """A vez chegou: a recarga anda, a regeneração cura e as bênçãos gastam 1 turno."""
+def comecar_vez(lutador: dict, grupo: list[dict] | None = None) -> list[dict]:
+    """A vez chegou: a recarga anda, a regeneração cura e as bênçãos que ele deu (ao grupo, na guerra de clãs) gastam 1 turno."""
     from modules.cooldowns import iniciar_turno
 
     lutador["db"], avisos = iniciar_turno(lutador["db"])
     lutador.pop("firme", None)
-    eu, sid = _heroi(lutador), lutador["sid"]
-    cura = eu["bencaos"].get("regeneracao")
-    cheia = cura and cura["valor"]
-    if cura:
-        cura["valor"] = int(cheia * (1 - _maldito(lutador, "cura")))
-    regeneracao = raid_apoio.passar_turno({"jogadores": {eu["id"]: eu}}, eu["id"])
-    if cura:
-        cura["valor"] = cheia
-    lutador["hp"] = eu["hp"]
+    sid, grupo = lutador["sid"], grupo or [lutador]
+    antes, herois = {l["sid"]: l["hp"] for l in grupo}, {str(l["sid"]): _heroi(l) for l in grupo}
+    regeneracao = raid_apoio.passar_turno({"jogadores": herois}, str(sid))
+    for l in grupo:
+        l["hp"] = herois[str(l["sid"])]["hp"]
     return [_linha(sid, aviso, {}) for aviso in avisos] + [
-        _linha(sid, linha["texto"].replace(" do grupo", ""), {sid: eu["hp"]}) for linha in regeneracao]
+        _linha(sid, linha["texto"] if len(grupo) > 1 else linha["texto"].replace(" do grupo", ""), {l["sid"]: l["hp"] for l in grupo}) for linha in regeneracao
+    ] + _cortar_curas(grupo, antes)
 
 
 def _quantos_tem(db: dict, item_id: str) -> int:
@@ -96,16 +98,18 @@ def usar_item(lutador: dict, item_id: str, item: dict) -> list[dict]:
         return [_linha(sid, "O item falhou: você não tem mais desse.", {}, tipo_skill="erro", is_attack_event=True)]
     usados[item_id] = usados.get(item_id, 0) + 1
     eu = _heroi(lutador)
-    lutador["hp"] = max(eu["hp"], min(eu["max_hp"], eu["hp"] + int(int(efeitos.get("heal", 0) or 0) * _cura(lutador))))
+    lutador["hp"] = max(eu["hp"], min(eu["max_hp"], eu["hp"] + int(int(efeitos.get("heal", 0) or 0) * CURA_NO_DUELO)))
     lutador["mp"] = max(eu["mp"], min(eu["max_mp"], eu["mp"] + int(efeitos.get("mana", efeitos.get("mp", 0)) or 0)))
     texto = f"🧪 {eu['nome']} usou {item.get('display_name', 'Poção')}!"
-    return [_linha(sid, texto, {sid: lutador["hp"]}, tipo_skill="support", is_attack_event=True)]
+    return [_linha(sid, texto, {sid: lutador["hp"]}, tipo_skill="support", is_attack_event=True)] + _cortar_curas([lutador], {sid: eu["hp"]})
 
 
-def _apoiar(atacante: dict, eu: dict, skill_id: str, skill: dict) -> list[dict]:
-    """Cura, escudo e bênção: gastam o turno e caem só em quem lança."""
+def _apoiar(atacante: dict, eu: dict, skill_id: str, skill: dict, grupo: list[dict]) -> list[dict]:
+    """Cura, escudo e bênção: gastam o turno e caem no grupo; no duelo, o grupo é só quem lança."""
     from modules.combat import combat_raid_engine as raid_engine
 
+    antes, herois = {l["sid"]: l["hp"] for l in grupo}, {str(l["sid"]): _heroi(l) for l in grupo}
+    herois[eu["id"]] = eu
     sid, armadura = atacante["sid"], (skill.get("effects") or {}).get("necro_armadura")
     if armadura:
         eu["mp"], recusa = raid_engine._pagar_magia(eu, atacante["db"], skill_id, skill)
@@ -115,11 +119,13 @@ def _apoiar(atacante: dict, eu: dict, skill_id: str, skill: dict) -> list[dict]:
             raid_apoio._abencoar(eu, "escudo", escudo, armadura.get("turns", 1), eu["id"])
             resultado = {"log_messages": [f"🦴 {skill.get('display_name') or 'Armadura de Ossos'}: escudo de {escudo}."]}
     else:
-        resultado = raid_engine._usar_apoio({"jogadores": {eu["id"]: eu}}, eu, atacante["db"], skill_id, _com_cura_do_duelo(skill, _cura(atacante)))
-    atacante.update(hp=eu["hp"], mp=eu["mp"])
+        resultado = raid_engine._usar_apoio({"jogadores": herois}, eu, atacante["db"], skill_id, _com_cura_do_duelo(skill))
+    for l in grupo:
+        l.update(hp=herois[str(l["sid"])]["hp"], mp=herois[str(l["sid"])]["mp"])
     tipo = "erro" if resultado.get("bloqueada") else "support"
-    return [_linha(sid, texto, {sid: eu["hp"]}, tipo_skill=tipo, is_attack_event=True, anim_effect=skill.get("anim_effect") or "")
-            for texto in resultado["log_messages"]]
+    vidas = {l["sid"]: l["hp"] for l in grupo}
+    return [_linha(sid, texto, vidas, tipo_skill=tipo, is_attack_event=True, anim_effect=skill.get("anim_effect") or "")
+            for texto in resultado["log_messages"]] + _cortar_curas(grupo, antes)
 
 
 def _enfeiticar(atacante: dict, alvo: dict, eu: dict, skill_id: str, skill: dict, vidas) -> list[dict]:
@@ -135,8 +141,10 @@ def _enfeiticar(atacante: dict, alvo: dict, eu: dict, skill_id: str, skill: dict
     if skill["effects"].get("necro_maldicao"):
         texto = necro_hab.aplicar_maldicao(skill, estado)
         alvo["maldito"] = estado["maldicao"]
+        estado["maldicao"]["alvo"] = alvo["sid"]
     else:
         texto = necro_hab.aplicar_praga(skill, estado)
+        estado["praga"]["alvo"] = alvo["sid"]
     return [_linha(sid, texto, vidas(), tipo_skill="debuff", titulo=skill.get("display_name") or "Feitiço", is_attack_event=True, anim_effect=skill.get("anim_effect") or "")]
 
 
@@ -253,8 +261,11 @@ def _golpes(atacante: dict, alvo: dict, eu: dict, ele: dict, resultado: dict, vi
     return log, causado
 
 
-def agir(atacante: dict, alvo: dict, acao: str, skill_id: str | None = None) -> list[dict]:
-    """Ataque ou magia de quem tem a vez (depois de comecar_vez). Atualiza os dois lutadores e devolve o log da tela."""
+def agir(atacante: dict, alvo: dict, acao: str, skill_id: str | None = None, grupo: list[dict] | None = None) -> list[dict]:
+    """Ataque ou magia de quem tem a vez (depois de comecar_vez). Atualiza os lutadores e devolve o log da tela.
+
+    grupo: os aliados vivos, com o próprio atacante, que recebem as magias de apoio na guerra de clãs.
+    """
     from modules.combat import necromante_habilidades as necro_hab
     from modules.combat.combat_engine import processar_acao_combate
     from modules.game_data.skills import get_skill_data_with_rarity
@@ -271,7 +282,7 @@ def agir(atacante: dict, alvo: dict, acao: str, skill_id: str | None = None) -> 
             return [_linha(sid, "A magia falhou: ela não está equipada.", vidas(), tipo_skill="erro", is_attack_event=True)]
     efeitos = skill.get("effects") or {}
     if efeitos.get("necro_armadura") or _is_skill_suporte(skill):
-        return _apoiar(atacante, eu, skill_id, skill)
+        return _apoiar(atacante, eu, skill_id, skill, grupo or [atacante])
     if efeitos.get("necro_maldicao") or efeitos.get("necro_praga"):
         return _enfeiticar(atacante, alvo, eu, skill_id, skill, vidas)
 
@@ -294,7 +305,7 @@ def agir(atacante: dict, alvo: dict, acao: str, skill_id: str | None = None) -> 
         log.append(_linha(sid, f"🔮 Sobrecarga: a magia custou {pago} de vida.", vidas()))
     antes = eu["hp"]
     roubo = _recuperar_recursos_combate({**stats, "max_hp": 10**9}, 1, 0, causado)[0] - 1 + necro_hab.cura_vampirica(skill, causado)
-    eu["hp"] = max(antes, min(eu["max_hp"], antes + int(roubo * _cura(atacante))))
+    eu["hp"] = max(antes, min(eu["max_hp"], antes + int(roubo * CURA_NO_DUELO * (1 - _maldito(atacante, "cura")))))
     if eu["hp"] > antes:
         log.append(_linha(sid, f"🩸 Roubou {eu['hp'] - antes} de vida.", vidas()))
     protecao = raid_apoio.proteger_a_si(eu, efeitos) if skill and valeu else None

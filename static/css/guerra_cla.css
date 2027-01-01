@@ -1,0 +1,49 @@
+/* Batalha da Guerra de Clãs: 5 contra 5 por cima da arena em 3D. Feita primeiro para o celular. */
+#tela-guerra-clans { position:fixed; inset:0; z-index:1000000; display:none; flex-direction:column; gap:6px; box-sizing:border-box; overflow:hidden; color:#f5ead2; font-family:Arial, sans-serif; background:#1a1210;
+    padding:calc(8px + env(safe-area-inset-top, 0px)) 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+#tela-guerra-clans.aberta { display:flex; }
+#tela-guerra-clans * { box-sizing:border-box; }
+#tela-guerra-clans #coliseu3d { position:absolute; inset:0; width:100%; height:100%; border:0; pointer-events:none; }
+#tela-guerra-clans > :not(#coliseu3d):not(#guerra-menu):not(#guerra-fim) { position:relative; width:100%; max-width:620px; margin:0 auto; }
+#guerra-topo { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 4px 4px 12px; border-radius:10px; background:rgba(12, 8, 6, .8); }
+#guerra-topo strong { font:900 15px Cinzel, serif; color:#f4dc91; }
+#guerra-topo span { font-size:12px; }
+#tela-guerra-clans button { min-height:44px; border:1px solid #d9ab4a; border-radius:10px; color:#fff6de; font-weight:900; font-size:14px; background:linear-gradient(#5b3a1c, #33200f); cursor:pointer; }
+#tela-guerra-clans button:disabled { opacity:.45; cursor:default; }
+#tela-guerra-clans button:focus-visible { outline:3px solid #fde047; outline-offset:2px; }
+#guerra-topo button { min-width:44px; }
+.guerra-time { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:5px; }
+#tela-guerra-clans .guerra-lutador { display:block; min-height:0; padding:5px 5px 6px; text-align:left; font-weight:400; border:1px solid rgba(217, 171, 74, .35); border-radius:9px; background:rgba(20, 13, 9, .86); opacity:1; }
+#tela-guerra-clans .guerra-time.rival .guerra-lutador { border-color:rgba(239, 68, 68, .45); }
+#tela-guerra-clans .guerra-lutador.vez { border-color:#fde047; box-shadow:0 0 10px rgba(253, 224, 71, .55); }
+#tela-guerra-clans .guerra-lutador.alvo { border-color:#ff5d4d; background:rgba(110, 20, 14, .9); box-shadow:0 0 0 2px #ff5d4d; }
+#tela-guerra-clans .guerra-time .guerra-lutador.caiu { opacity:1; color:#8f8579; border-color:#4a423a; background:rgba(16, 13, 11, .92); }
+.guerra-nome { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:800; }
+.guerra-lutador.eu .guerra-nome { color:#fde047; }
+.guerra-vida, .guerra-mana { display:block; height:7px; margin-top:4px; border-radius:4px; overflow:hidden; background:#000; }
+.guerra-mana { height:4px; margin-top:2px; }
+.guerra-vida i, .guerra-mana i { display:block; height:100%; transform-origin:left; transition:transform .35s; background:linear-gradient(#6fe07f, #25913a); }
+.guerra-vida.baixa i { background:linear-gradient(#ff8a7a, #c0261a); }
+.guerra-mana i { background:#4aa3ff; }
+.guerra-estado { display:flex; justify-content:space-between; margin-top:3px; font-size:11px; line-height:14px; height:14px; color:#dccfb4; }
+#guerra-palco { flex:1; min-height:150px; }
+#guerra-palco img { position:absolute; bottom:4%; height:78%; max-width:46%; object-fit:contain; }
+#guerra-sprite-eu { left:4%; }
+#guerra-sprite-rival { right:4%; transform:scaleX(-1); }
+#guerra-aviso { position:absolute; left:50%; top:4px; transform:translateX(-50%); z-index:2; padding:5px 12px; border-radius:99px; white-space:nowrap; font-size:13px; font-weight:800; background:rgba(12, 8, 6, .8); }
+#guerra-aviso.minha { color:#14230d; background:#a7e06a; }
+#guerra-log { min-height:42px; padding:6px 10px; border-radius:9px; font-size:13px; line-height:15px; background:rgba(12, 8, 6, .84); }
+#guerra-botoes { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+#guerra-botoes #guerra-atacar { background:linear-gradient(#a83a26, #6a1c12); }
+#guerra-botoes [aria-pressed="true"] { background:linear-gradient(#3b6d8f, #1d3c52); }
+#guerra-menu, #guerra-fim { position:absolute; inset:0; z-index:5; display:flex; align-items:flex-end; justify-content:center; padding:10px 10px calc(10px + env(safe-area-inset-bottom, 0px)); background:rgba(5, 3, 2, .55); }
+#guerra-fim { background:linear-gradient(transparent 45%, rgba(5, 3, 2, .7)); }
+.guerra-quadro { width:100%; max-width:440px; max-height:80%; overflow:auto; padding:12px; border:1px solid #d9ab4a; border-radius:14px; background:#21150d; }
+.guerra-quadro h3 { margin:0 0 8px; text-align:center; font:900 18px Cinzel, serif; color:#f4dc91; }
+.guerra-quadro p { margin:0 0 12px; text-align:center; font-size:14px; line-height:20px; }
+.guerra-quadro > button { width:100%; margin-top:8px; }
+#tela-guerra-clans .guerra-magia { display:flex; align-items:center; gap:10px; text-align:left; }
+.guerra-magia img { width:40px; height:40px; border-radius:8px; flex:none; }
+.guerra-magia span { flex:1; }
+.guerra-magia small { display:block; margin-top:2px; font-weight:400; font-size:12px; color:#e5d6b4; }
+@media (prefers-reduced-motion: reduce) { .guerra-vida i, .guerra-mana i { transition:none; } }

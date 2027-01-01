@@ -71,6 +71,7 @@ logging.getLogger("socketio").setLevel(logging.WARNING)
 # 👇 IMPORTS CORRETOS DO NOVO SISTEMA DE PARTY 👇
 from modules.combat.party_engine import parties_collection, criar_novo_grupo, adicionar_membro, obter_grupo
 from modules.combat import duelo as regras_duelo
+from modules.player.aparencia import equip_visivel as _equip_visivel, skin_do_personagem as _skin_personagem_salvo
 from modules.game_data.items_consumables import CONSUMABLES_DATA
 from modules.player.combat_stats import get_combat_stats_sync, aplicar_combat_stats_no_player
 from modules.socket_invites import SocketInviteRegistry
@@ -2196,11 +2197,6 @@ def handle_pedir_amigos():
             
         emit('receberListaAmigos', amigos_enriquecidos, to=meu_sid)
                     
-def _equip_visivel(personagem):
-    """base_id de cada peça vestida, para os outros jogadores verem."""
-    inventario = personagem.get('inventory') or {}
-    vestidos = (inventario.get(uid) for uid in (personagem.get('equipment') or {}).values() if uid)
-    return [str(item['base_id']) for item in vestidos if isinstance(item, dict) and item.get('base_id')]
 
 @socketio.on('entrarRegiao')
 def handle_entrar_regiao(data):
@@ -3511,15 +3507,6 @@ def _elo_points(player):
     return max(0, _safe_int((player or {}).get("pvp_points"), 0))
 
 
-def _skin_personagem_salvo(player):
-    skin = player.get("equipped_skin") or player.get("skin_equipada")
-    if skin and skin != "padrao":
-        return str(skin)
-    classe = str(player.get("class") or player.get("class_key") or "aventureiro").strip().lower()
-    if classe in ("aprendiz", "aventureiro"):
-        classe = "aventureiro"
-    genero = "f" if str(player.get("gender", "masculino")).lower() == "feminino" else "m"
-    return f"{classe}_{genero}"
 
 
 @socketio.on("buscarAdversariosColiseu")
@@ -3995,6 +3982,14 @@ def loop_turnos_raid():
             app.logger.exception("Falha no relógio dos turnos da Invasão")
 
 
+def _avisar_guerra_cla(ids, pacote):
+    """Entrega o turno da Guerra de Clãs a quem estiver conectado."""
+    ids = set(ids)
+    for sid, jogador in list(jogadores_online.items()):
+        if str(jogador.get('char_id')) in ids:
+            socketio.emit('guerra_cla_turno', pacote, to=sid)
+
+
 def loop_agendamento_invasao():
     """Fica em segundo plano checando o relógio para rodar a invasão sozinho"""
     print("⏰ Cronômetro de Invasões ativado! Monitorando os horários do Reino...")
@@ -4080,6 +4075,9 @@ if __name__ == "__main__":
     cron_invasao_thread = Thread(target=loop_agendamento_invasao, daemon=True)
     cron_invasao_thread.start()
     Thread(target=loop_turnos_raid, daemon=True).start()
+    from modules.clan import clan_war_luta
+    clan_war_luta.avisar = _avisar_guerra_cla
+    Thread(target=clan_war_luta.relogio, daemon=True).start()
 
     # Recompensas e reinícios do PvP continuam funcionando sem jogadores online.
     cron_coliseu_thread = Thread(target=loop_agendamento_coliseu, daemon=True)
