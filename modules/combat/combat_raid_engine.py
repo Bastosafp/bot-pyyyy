@@ -5,6 +5,7 @@ import threading
 import time
 
 from modules.combat import legiao_necromante, raid_apoio
+from modules.player.aparencia import equip_visivel
 
 logger = logging.getLogger(__name__)
 
@@ -218,6 +219,7 @@ def criar_sala_raid(raid_id, grupo_jogadores, monstros_gerados, socketio, metada
             "id": jid,
             "nome": jog.get("character_name") or jog.get("nome") or jog.get("name") or "Herói",
             "skin": jog.get("skin", "aventureiro_m"),
+            "equip": equip_visivel(jog),
             "hp": int(jog.get("current_hp", jog.get("max_hp", 100)) or 1),
             "max_hp": int(jog.get("max_hp", 100) or 100),
             "mp": int(jog.get("current_mp", jog.get("max_mana", 50)) or 0),

@@ -93,7 +93,7 @@
     // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
     function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); return { corpo: CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'), arma: armaDe(vestido), roupas: roupasDe(vestido) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 28, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 29, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -159,7 +159,7 @@
     function calarAviso() { clearInterval(vigia); el('c3d-aviso')?.remove(); }
     function fechar(c) {
         if (!c || C !== c) return;
-        C = null; clearTimeout(c.prazo); if (c.luta) window.Luta3D?.cair(); // a luta segue na tela antiga
+        C = null; clearTimeout(c.prazo); if (c.luta) (c.luta.grupo ? window.Invasao3D : window.Luta3D)?.cair(); // a luta segue na tela antiga
         c.ouvintes.forEach(f => f()); c.ouvintes.length = 0; c.quadro.remove();
         el('c3d-acao')?.remove(); el('c3d-fala')?.remove(); calarAviso();
     }
@@ -249,7 +249,7 @@
         if (tempo - (c.minuto || -1e9) > 30000) { c.minuto = tempo; M.hora(horaDoDia(new Date())); }
         espelharEstatua(c); atualizarBotao(c, preso); perseguir(c, tempo, Math.min(.1, dt / 1000), oculto, preso);
         if (oculto && !c.luta && !M.luta.ativa()) return;
-        desenharFiguras(c, tempo); M.pintar(); if (c.luta) window.Luta3D.arrumar(M);
+        desenharFiguras(c, tempo); M.pintar(); if (c.luta) (c.luta.grupo ? window.Invasao3D : window.Luta3D).arrumar(M);
     }
     function horaDoDia(d) { const h = d.getHours() + d.getMinutes() / 60; return h >= 19.6 || h < 5.5 ? 'noite' : h >= 16.5 || h < 7.5 ? 'tarde' : 'dia'; }
 
@@ -566,7 +566,12 @@
             const o = C.cena.motorCacada?.mobsNoMapa?.getChildren().find(m => m.active && m.spawn_id === spawnId), f = o && C.figuras.get(o)?.lutador(); if (!f) return null;
             C.luta = { o }; C.M.parar(); C.M.luta.abrir(f, C.M.giro()); C.cena.game.canvas.style.visibility = 'hidden'; return C.M.luta;
         },
-        pararLuta() { if (!C?.luta) return; C.luta = null; C.M.luta.fechar(); C.cena.game.canvas.style.visibility = ''; },
+        // luta em grupo na frente do portão (x, y: ponto do mapa 2D). A câmera olha da cidade para fora.
+        lutarEmGrupo(herois, mobs, x, y) {
+            if (!ativa() || C.M.lugar() !== 'cidade' || C.M.viajando() || C.luta) return null;
+            const [a, b] = para3d(x, y); C.luta = { grupo: true }; C.M.parar(); C.M.abrirGrupo(herois, mobs, a, b, b > 0 ? Math.PI : 0); C.cena.game.canvas.style.visibility = 'hidden'; return C.M.luta;
+        },
+        pararLuta() { if (!C?.luta) return; if (C.luta.grupo) C.M.fecharGrupo(); C.luta = null; C.M.luta.fechar(); C.cena.game.canvas.style.visibility = ''; },
         teste: () => C && Object.assign(C, { para2d, ritmo })
     };
 })();

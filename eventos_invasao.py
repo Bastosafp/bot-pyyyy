@@ -1156,6 +1156,7 @@ class GerenciadorInvasao:
                     "tipo_evento": "invasao_reino",
                     "frente_id": frente_id,
                     "frente_nome": frente_nome,
+                    "palco": next(([f["x"], f["y"]] for f in FRENTES_INVASAO if f["id"] == frente_id), None),
                     "onda": int(getattr(self, "onda_atual", 1) or 1),
                     "boss_id": boss_id,
                     "membros_ids": [str(j.get("id")) for j in jogadores_na_raid],

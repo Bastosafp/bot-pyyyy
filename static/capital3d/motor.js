@@ -458,6 +458,37 @@
   }
   const TINTA = new T.Color();
 
+  // ---------- luta em grupo (Invasão): corpos próprios, soltos no fim ----------
+  const sombraPe = () => { const pe = new T.Mesh(new T.PlaneGeometry(1, .62).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tBrilho, color: 0x05060c, transparent: true, opacity: .6, depthWrite: false })); cena.add(pe); return pe; };
+  async function lutadorHeroi({ corpo, arma, roupas }) {
+    const c = ator3d(await modelo3d(corpo + '_leve').catch(() => modelo3d('aventureiro_leve')), 0, 0); atores.splice(atores.indexOf(c), 1); c.longe = true; if (leve) baratear(c.m, true); c.boneco.contorno.visible = !leve; armar(c, arma); trajar(c, roupas);
+    c.soltar = () => { cena.remove(c.m, c.pe); c.arma = null; trajar(c); c.boneco.soltar(); c.material.dispose(); (c.pinturaArma || []).forEach(p => p.dispose()); c.pe.geometry.dispose(); c.pe.material.dispose(); }; return c;
+  }
+  // monstro: corpo 3D quando já existe; senão o desenho de combate em pé, virado para a câmera
+  async function lutadorMob(nome, imagem, reserva) {
+    const id = MOBS_3D.find(k => nome.endsWith('_' + k)), p = id && pedirMob(id); if (p) await p.pedido; let c;
+    if (p?.m) { c = p.m.ossos ? gente(p.m) : gelatina(p.m, BRILHO[id]); c.soltar = () => { cena.remove(c.m, c.pe); c.pe.material.dispose(); if (!c.morto) c.material.dispose(); }; } else c = desenho(await carregarImagem(imagem).catch(() => carregarImagem(reserva)));
+    c.pe = sombraPe(); c.larg = c.larg || 1.3; return c;
+  }
+  const carregarImagem = url => new Promise((ok, erro) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => erro(new Error('sem imagem ' + url)); i.src = url; });
+  function desenho(img) {
+    const n = 96, g = document.createElement('canvas').getContext('2d'); g.canvas.width = g.canvas.height = n; g.drawImage(img, 0, 0, n, n); const px = g.getImageData(0, 0, n, n).data; let x0 = n, x1 = 0, y0 = n, y1 = 0; // só a parte pintada, para o pé encostar no chão
+    for (let i = 3; i < px.length; i += 4) if (px[i] > 60) { const k = i >> 2, x = k % n, y = k / n | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); } if (x1 <= x0) { x0 = y0 = 0; x1 = y1 = n; }
+    const t = new T.Texture(img), prop = (x1 - x0) * (img.width || 1) / ((y1 - y0) * (img.height || 1)), geo = new T.PlaneGeometry(1, 1).translate(0, .5, 0); t.encoding = T.sRGBEncoding; if (!render.capabilities.isWebGL2) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } t.needsUpdate = true;
+    geo.attributes.uv.array.set([x0 / n, 1 - y0 / n, x1 / n, 1 - y0 / n, x0 / n, 1 - y1 / n, x1 / n, 1 - y1 / n]); const material = new T.MeshBasicMaterial({ map: t, alphaTest: .35, transparent: true, toneMapped: false, side: T.DoubleSide }), m = new T.Mesh(geo, material); cena.add(m); const fase = rnd(0, 6);
+    return {
+      m, material, larg: 1.3 * prop,
+      posar(x, y, z, tam, ang, p) { const vira = luta.grupo()?.vira ?? giro, lado = Math.sin(ang - vira) < 0 ? -1 : 1, e = (p.acao || calmo ? p.estica : 1 + .02 * Math.sin(agora() * 2.6 + fase)), w = tam * prop / Math.sqrt(e); this.larg = tam * prop; m.position.set(x, y + p.alto, z); m.rotation.set(0, vira, lado * p.inclina, 'YXZ'); m.scale.set(w * lado, tam * e, 1); },
+      morrer() { const t1 = agora(), sx = m.scale.x, sy = m.scale.y; morrendo.add(function passo() { const k = (agora() - t1) / (calmo ? .01 : .7); if (k >= 1) { m.visible = false; morrendo.delete(passo); return; } m.scale.set(sx * (1 + k * .15), sy * (1 - k * .8), 1); material.opacity = 1 - k; }); },
+      soltar() { cena.remove(m, this.pe); geo.dispose(); t.dispose(); material.dispose(); this.pe.material.dispose(); }
+    };
+  }
+  function abrirGrupo(herois, mobs, x, z, vira) { // cada corpo entra em cena quando chega
+    luta.abrirGrupo(herois, mobs, x, z, vira); const dela = luta.grupo(), chegar = (d, pedido) => pedido.then(c => { if (luta.grupo() !== dela) return c.soltar(); dela.corpos.push(c); luta.vestirAtor(luta.achar(d.id), c); }).catch(e => { console.error(e); }); dela.corpos = []; ancora.set(1e9, 0);
+    return Promise.all([...herois.map(d => chegar(d, lutadorHeroi(d))), ...mobs.map(d => chegar(d, lutadorMob(d.nome, d.imagem, d.reserva)))]);
+  }
+  function fecharGrupo() { const g = luta.grupo(); if (!g) return; luta.fechar(); g.corpos.forEach(c => c.soltar()); ancora.set(1e9, 0); }
+
   // corpo 3D do herói: cada classe pronta tem o seu, baixado só quando alguém usa; as outras aparências usam o desenho do jogo
   const corpos = {}, modelos = {};
   const modelo3d = nome => modelos[nome] = modelos[nome] || window.Esqueleto.carregar(nome);
@@ -506,7 +537,7 @@
   const LONGE = 14; let miudezas = null;
   function esconderMiudezas() {
     miudezas = miudezas || cidade.children.filter(o => o.userData.miudo);
-    for (const o of miudezas) { const e = o.geometry.boundingSphere; o.visible = !leve || Math.hypot(e.center.x - heroi.x, e.center.z - heroi.z) - e.radius < LONGE; }
+    for (const o of miudezas) { const e = o.geometry.boundingSphere; o.visible = !leve || Math.hypot(e.center.x - ancora.x, e.center.z - ancora.y) - e.radius < LONGE; }
   }
   function medir() {
     const w = innerWidth, h = innerHeight; render.setPixelRatio(Math.min(devicePixelRatio, leve ? (lutando ? 1.4 : 1) : toque ? 1.6 : 1.75) * escala); render.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
@@ -551,13 +582,14 @@
     const dist = (la ? 16 : 20) * zoom * (cam.aspect < 1 ? 1.25 : 1); focar(Math.min(1, dt * 7));
     cam.position.set(alvo.x + Math.sin(giro) * Math.cos(ang) * dist, alvo.y + Math.sin(ang) * dist, alvo.z + Math.cos(giro) * Math.cos(ang) * dist); if (!la && window.Rio.chaoEm) cam.position.y = Math.max(cam.position.y, window.Rio.chaoEm(cam.position.x, cam.position.z) + 2.5); cam.lookAt(alvo); camaraDaLuta(dt); cam.updateMatrixWorld();
     cena.fog.near = dist + (leve ? 6 : 12); cena.fog.far = dist + (leve ? 32 : W.longe || 78); if (cam.far !== cena.fog.far + 6) { cam.far = cena.fog.far + 6; cam.updateProjectionMatrix(); }
-    v3.set(heroi.x, 1.2 + (la ? 0 : window.Rio.altura(heroi.x, heroi.z)), heroi.z).applyMatrix4(cam.matrixWorldInverse); const prof = -v3.z; v3.applyMatrix4(cam.projectionMatrix); const pr = render.getPixelRatio();
-    U.heroi.value.set((v3.x * .5 + .5) * innerWidth * pr, (v3.y * .5 + .5) * innerHeight * pr, prof); if (W.muroPerto) U.frente.value.set(heroi.x, heroi.z, Math.sin(giro), Math.cos(giro)); U.raio.value = innerHeight * pr * 3.4 / (prof * .65);
+    const palco = luta.grupo()?.centro, fx = palco ? palco[0] : heroi.x, fz = palco ? palco[1] : heroi.z; // na luta em grupo, luz, sombra e transparência acompanham o palco
+    v3.set(fx, 1.2 + (la ? 0 : window.Rio.altura(fx, fz)), fz).applyMatrix4(cam.matrixWorldInverse); const prof = -v3.z; v3.applyMatrix4(cam.projectionMatrix); const pr = render.getPixelRatio();
+    U.heroi.value.set((v3.x * .5 + .5) * innerWidth * pr, (v3.y * .5 + .5) * innerHeight * pr, prof); if (W.muroPerto) { const g = luta.grupo()?.vira ?? giro; U.frente.value.set(fx, fz, Math.sin(g), Math.cos(g)); } U.raio.value = innerHeight * pr * 3.4 / (prof * .65);
 
-    if (la) perto = sala.luzes; else perto = C.LAMPADAS.map(l => [l, (l.x - heroi.x) ** 2 + (l.z - heroi.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(a => a[0]);
-    pontos.slice(0, 3).forEach((p, i) => { const l = perto[i]; if (!l) { p.intensity = 0; return; } p.position.copy(l); p.color.setHex(l.cor || 0xffa050).convertSRGBToLinear(); p.distance = la ? 14 : 11; p.intensity = (la ? (i ? .75 : 1.7) : luz.noite * 1.7 * Math.max(0, 1 - Math.hypot(l.x - heroi.x, l.z - heroi.z) / 13)) * (calmo ? 1 : .94 + .06 * Math.sin(t * 9 + i * 2)); });
+    if (la) perto = sala.luzes; else perto = C.LAMPADAS.map(l => [l, (l.x - fx) ** 2 + (l.z - fz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(a => a[0]);
+    pontos.slice(0, 3).forEach((p, i) => { const l = perto[i]; if (!l) { p.intensity = 0; return; } p.position.copy(l); p.color.setHex(l.cor || 0xffa050).convertSRGBToLinear(); p.distance = la ? 14 : 11; p.intensity = (la ? (i ? .75 : 1.7) : luz.noite * 1.7 * Math.max(0, 1 - Math.hypot(l.x - fx, l.z - fz) / 13)) * (calmo ? 1 : .94 + .06 * Math.sin(t * 9 + i * 2)); });
     if (mudando > 0) { mudando -= dt * .55; misturarLuz(Math.min(1, dt * 3.4)); if (mudando <= 0) misturarLuz(1); }
-    renasce?.quadro(dt); morrendo.forEach(f => f()); atores.forEach(a => desenharAtor(a, dt, giro)); if (luta.ativa()) { luta.mobEmCena(dt); if (heroi.corpo) luta.heroiEmCena(heroi.corpo, dt); } else if (heroi.corpo) { heroi.corpo.m.rotation.x = 0; Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar: heroi.sumido ? null : lugar }); desenhar3d(heroi.corpo, dt); }
+    renasce?.quadro(dt); morrendo.forEach(f => f()); atores.forEach(a => desenharAtor(a, dt, giro)); if (luta.grupo()) { if (heroi.corpo) { heroi.corpo.lugar = null; desenhar3d(heroi.corpo, dt); } luta.grupoEmCena(dt); } else if (luta.ativa()) { luta.mobEmCena(dt); if (heroi.corpo) luta.heroiEmCena(heroi.corpo, dt); } else if (heroi.corpo) { heroi.corpo.m.rotation.x = 0; Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar: heroi.sumido ? null : lugar }); desenhar3d(heroi.corpo, dt); }
     for (const c of cristais) { c.o.rotation.y = t * c.v; const a = (c.a || 0) + t * .5; c.o.position.set(Math.cos(a) * c.r, c.y + Math.sin(t * 1.3 + (c.a || 0)) * .13, Math.sin(a) * c.r); }
     if (espiral) espiral.rotation.z = -t * .9; moverEstatua(dt, giro); if (!la) { window.Rio.mover(dt, t, heroi); window.Marcos.mover?.(dt, t); }
     for (const p of portas) { const d = Math.hypot(heroi.x - p.c.x, heroi.z - p.c.z) < 2.9 ? -1.75 : 0; p.a += (d - p.a) * Math.min(1, dt * 5); p.m.rotation.y = p.a; }
@@ -568,7 +600,7 @@
       const k = t * .5 + a.f, x = a.x + Math.sin(k) * 1.3 + Math.sin(k * 2.7) * .4, z = a.z + Math.cos(k * 1.2) * 1.1, bate = Math.sin(t * 13 + a.f * 4) * 1.05; a.g.position.set(x, window.Rio.altura(x, z) + .75 + .3 * Math.sin(k * 2.1), z); a.g.rotation.y = k * 1.4; a.a.rotation.z = bate; a.b.rotation.z = -bate;
     }
     fumaca.uniforms.forca.value = .34 - .16 * luz.noite; ar.uniforms.forca.value = .35 + .6 * luz.noite;
-    if (Math.max(Math.abs(heroi.x - ancora.x), Math.abs(heroi.z - ancora.y)) > (leve ? 6 : 3)) { ancora.set(heroi.x, heroi.z); sombraNova = true; }
+    if (Math.max(Math.abs(fx - ancora.x), Math.abs(fz - ancora.y)) > (leve ? 6 : 3)) { ancora.set(fx, fz); sombraNova = true; }
     if (sombraNova) { if (!la) esconderMiudezas(); sol.target.position.set(ancora.x, W.avesAlto && !la ? window.Rio.altura(ancora.x, ancora.y) : 0, ancora.y); sol.position.copy(sol.target.position).addScaledVector(luz.dir, 65); render.shadowMap.needsUpdate = true; sombraNova = false; }
 
     proximo = null; let menor = 2.6; for (const a of atores) if (a.id && a.lugar === lugar) { const d = Math.hypot(a.x - heroi.x, a.z - heroi.z); if (d < menor) { menor = d; proximo = a; } }
@@ -604,7 +636,7 @@
   if (calmo) U.vento.value = 0;
   const escolhida = new URLSearchParams(location.search).get('qualidade'); escolheu = !!escolhida;
   const M = window.Motor = {
-    passo: () => {}, luta, heroi, atores, estatua, livre, irAte, rota, velocidade: W.passo, maisPerto, figura, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS, renascer,
+    passo: () => {}, luta, abrirGrupo, fecharGrupo, heroi, atores, estatua, livre, irAte, rota, velocidade: W.passo, maisPerto, figura, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS, renascer,
     lugar: () => lugar, acao: () => acao, giro: () => giro, fps: () => fps, leve: () => leve, indo: () => !!caminho, parar: () => { caminho = null; }, viajando: () => viajando,
     falar: id => { falando = id ? atores.find(a => a.id === id && a.lugar === lugar) || null : null; }, golpear: s => { if (falando) falando.golpe = s; },
     por: (x, z) => { const p = maisPerto(x, z); heroi.x = p[0]; heroi.z = p[1]; caminho = null; focar(1); ancora.set(1e9, 0); },

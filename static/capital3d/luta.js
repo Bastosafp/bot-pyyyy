@@ -1,5 +1,6 @@
 // Luta por turnos em cima do mapa 3D. Um motor só: serve para qualquer monstro que já tenha corpo 3D e para o duelo entre jogadores (coliseu.js).
 // doOutro: quem faz a ação é o adversário, que no duelo também é um herói. inclina: altura da câmera.
+// abrirGrupo: vários de cada lado (Invasão). Um par por vez age (par) e os outros ficam em guarda no lugar deles.
 // Aqui não há regra nenhuma: quem decide dano, esquiva e golpe é o servidor. static/js/luta3d.js manda o que encenar.
 (function () {
   'use strict';
@@ -33,7 +34,7 @@
 
     // ---------- lutadores: cada um tem um lugar fixo e faz uma ação por vez; no fim dela volta à guarda ----------
     const ponto = (a, h = .55) => new T.Vector3(a.x, altura(a.x, a.z) + a.alt * h, a.z);
-    const novo = (x, z, alt) => ({ x, z, alt, casa: { x, z }, ida: 0, lado: 0, alto: 0, faz: 'guarda', estica: 1, inclina: 0, tomba: 0, branco: 0, acao: null, fim: false });
+    const novo = (x, z, alt, raio = 0) => ({ x, z, alt, raio, casa: { x, z }, ida: 0, lado: 0, alto: 0, faz: 'guarda', estica: 1, inclina: 0, tomba: 0, branco: 0, acao: null, fim: false });
     function agir(a, dura, fn, faz) { // a ação nova corta a anterior; fn recebe de 0 a 1
       Object.assign(a, { lado: 0, alto: 0, estica: 1, inclina: 0, faz: faz || 'guarda', deNovo: true }); a.acao = { t0: agora(), dura, fn };
     }
@@ -46,7 +47,7 @@
 
     // golpe da pessoa: devolve a promessa do instante em que acerta
     async function golpear(jeito, cor, doOutro) {
-      const a = quem(!doOutro), m = quem(doOutro), corpo = doOutro ? L.corpo : heroi.corpo, dele = L; if (!jeito || jeito === 'arma') jeito = !corpo?.arma ? 'socar' : corpo.boneco.ossos.maoD.children.some(o => o.emPe) ? 'conjurar' : 'atacar'; const arco = corpo?.arma && corpo.boneco.ossos.maoE.children.some(o => o.corda); if (arco) jeito = 'atirar';
+      const a = quem(!doOutro), m = quem(doOutro), corpo = doOutro ? L.corpo : a.corpo || heroi.corpo, dele = L; if (!jeito || jeito === 'arma') jeito = !corpo?.arma ? 'socar' : corpo.boneco.ossos.maoD.children.some(o => o.emPe) ? 'conjurar' : 'atacar'; const arco = corpo?.arma && corpo.boneco.ossos.maoE.children.some(o => o.corda); if (arco) jeito = 'atirar';
       const magia = jeito === 'conjurar', dura = DURA[jeito], bate = { atacar: .42, socar: .37, conjurar: .5, atirar: window.Esqueleto.SOLTA }[jeito];
       agir(a, dura, k => { a.ida = arco ? 0 : magia ? .08 * vaiEVolta(k, .35, .5, .7, 1) : vaiEVolta(k, .02, bate - .06, bate + .25, .98); }, jeito);
       await espera(dura * bate); if (L !== dele) return;
@@ -89,9 +90,9 @@
     }
 
     // ---------- reações ----------
-    const quem = e => L && (e ? L.heroi : L.mob);
+    const quem = e => L && (typeof e === 'object' ? e : e ? L.heroi : L.mob);
     function reagir(eHeroi, nome, forte) {
-      const a = quem(eHeroi); if (!a || a.fim) return; const f = forte ? 1.6 : 1, corpo = eHeroi || L.corpo.gente;
+      const a = quem(eHeroi); if (!a || a.fim) return; const f = forte ? 1.6 : 1, corpo = L.grupo ? a.heroi || a.corpo.gente : eHeroi || L.corpo.gente;
       if (nome === 'apanhar') { a.branco = agora() + .12; agir(a, corpo ? DURA.apanhar : .45, k => { const s = vaiEVolta(k, 0, .2, .3, 1); a.ida = -.14 * f * s; if (!corpo) { a.estica = 1 - .3 * f * Math.sin(k * 16) * (1 - k); a.inclina = -.35 * s; } }, corpo && 'apanhar'); if (forte) tremer(.2); }
       if (nome === 'esquivar') agir(a, DURA.esquivar, k => { a.lado = .75 * L.fuga * vaiEVolta(k, 0, .3, .5, 1); if (!corpo) a.alto = .4 * Math.sin(lim(k * 1.6) * Math.PI); }, corpo && 'esquivar');
       if (nome === 'defender') { agir(a, DURA.defender, k => { if (!corpo) a.estica = 1 - .3 * vaiEVolta(k, 0, .2, .5, 1); }, corpo && 'defender'); estouro(ponto(a), 0x9fd8ff, 6, { forca: 1.4, tam: .24, vida: .35 }); }
@@ -108,38 +109,68 @@
       L = { corpo, pe, larg, tam: alt, vira, fuga: lado, // para que lado se esquiva sem entrar na frente do outro
         heroi: novo(hx, hz, 2.1), mob: novo(alvo[0], alvo[1], Math.max(.7, alt * (corpo.gente ? 1 : .85))), area: null }; if (Math.hypot(x - hx, z - hz) < 9) L.mob.agora = { x, z }; perto = 0; treme = 0; foto = {};
     }
-    function fechar() { if (!L) return; L = null; perto = 0; }
+    function fechar() { if (!L) return; L.alvo && cena.remove(L.alvo); L = null; perto = 0; }
+
+    // ---------- luta em grupo ----------
+    const VAO = 1.15, FUNDO = 5, LADO = -.7, FALTA = { material: { color: new T.Color(), opacity: 1 }, posar() {}, morrer() {} }; // FALTA: corpo que ainda está chegando pela internet
+    // herois e mobs: [{ id, alt, raio }]; perto deste ponto procura o chão mais livre. vira: para que lado a câmera está olhando
+    function abrirGrupo(herois, mobs, x, z, vira) {
+      const a = vira + Math.PI - .42, sx = Math.sin(a), sz = Math.cos(a), por = (c, frente, lado) => [c[0] + sx * frente + sz * lado, c[1] + sz * frente - sx * lado]; let centro = [x, z], menor = Infinity; x += Math.sin(vira) * 7; z += Math.cos(vira) * 7; // um pouco para dentro da cidade: o portão fica de fundo
+      for (let r = 0; r <= 9; r += 1.5) for (let k = 0, n = r ? 12 : 1; k < n; k++) { const c = [x + Math.sin(k / n * 6.283) * r, z + Math.cos(k / n * 6.283) * r]; let ruim = r * .25; for (let f = -3; f <= 5; f += 1) for (let l = -4; l <= 4; l += 1) if (!livre(...por(c, f, l), .3)) ruim++; for (let d = 4; d < 13; d++) for (let l = -3; l <= 3; l += 1.5) if (!livre(c[0] + Math.sin(vira) * d + Math.cos(vira) * l, c[1] + Math.cos(vira) * d - Math.sin(vira) * l, .3)) ruim += .5; // e nada entre a câmera e a luta
+        if (ruim < menor) { menor = ruim; centro = c; } }
+      const fila = (n, i) => (i - (n - 1) / 2) * VAO, chefe = mobs.find(m => m.chefe), resto = mobs.filter(m => m !== chefe), ator = (d, lugar) => Object.assign(novo(...lugar, d.alt, d.raio), { id: d.id, corpo: null });
+      const H = herois.map((d, i) => Object.assign(ator(d, por(centro, -FUNDO / 2 - Math.abs(fila(herois.length, i)) * .18, fila(herois.length, i) + LADO)), { heroi: true }));
+      const M = resto.map((d, i) => { const tras = Math.floor(i / 4), n = Math.min(4, resto.length - tras * 4), j = i % 4, l = (Math.floor(j / 2) + 1) * (j % 2 ? 1 : -1) * 1.35 + (chefe ? (j % 2 ? .35 : -.35) : 0); return ator(d, por(centro, FUNDO / 2 - .5 + tras * 1.5 - Math.floor(j / 2) * .4, n === 1 && !chefe ? 0 : l)); });
+      if (chefe) M.unshift(ator(chefe, por(centro, FUNDO / 2 + .7, 0)));
+      const alvo = new T.Mesh(new T.RingGeometry(.8, 1, 36).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: tinta(0xffc933), toneMapped: false, transparent: true, opacity: .85, depthWrite: false, side: T.DoubleSide, fog: false })); alvo.visible = false; cena.add(alvo);
+      const lados = Math.max(herois.length, Math.min(5, resto.length + 1)); L = { grupo: true, H, M, centro, vira, fuga: 1, area: null, alvo, larga: Math.max(6, lados * VAO + 2.3), alta: 6 }; for (const h of H) h.contra = M[0]; for (const m of M) { m.corpo = m.corpo || FALTA; m.contra = H[0]; }
+      perto = 0; treme = 0; foto = {}; mistura = 1; par(H[0], M[0]);
+    }
+    const achar = id => L?.grupo && (L.H.find(a => a.id === id) || L.M.find(a => a.id === id));
+    function par(h, m) { // quem age agora; quem trocou de adversário no meio do passo desliza em vez de pular
+      h = h || L.heroi; m = m || L.mob; for (const [a, o] of [[h, m], [m, h]]) { if (a.contra !== o && a.acao) a.agora = { x: a.x, z: a.z }; a.contra = o; } L.heroi = h; L.mob = m; L.corpo = m.corpo;
+    }
+    const vestirAtor = (a, corpo) => { a.corpo = corpo; if (L.mob === a) L.corpo = corpo; if (a.fim && !a.heroi) derrubar(a, true); };
+    function derrubar(a, ja) { if (a.fim && !ja) return; a.fim = true; if (a.heroi) { agir(a, calmo ? .01 : .75, k => { a.tomba = 1.45 * suave(k, .1, 1) ** 2; if (k > .3) a.faz = 'caido'; }, 'apanhar'); return; } a.acao = null; a.corpo.morto = true; a.corpo.morrer(); if (a.pe) a.pe.visible = false; if (!ja) estouro(ponto(a, .4), 0xfff2c8, 12, { forca: 1.5, vida: .8 }); }
+    const levantar = a => { a.fim = false; agir(a, .6, k => { a.tomba = 1.45 * (1 - suave(k)); }, 'guarda'); a.tomba = 0; };
+    function comemorar() { perto = 1; L.campeao = { casa: { x: L.centro[0], z: L.centro[1] } }; for (const a of L.H) if (!a.fim) { a.fim = true; if (a.ida) a.agora = { x: a.x, z: a.z }; a.ida = 0; agir(a, .1, () => {}, 'vencer'); } }
+    function marcarAlvo(a) { L.alvo.visible = !!a && !a.fim; if (a) { L.alvo.position.set(a.casa.x, altura(a.casa.x, a.casa.z) + .08, a.casa.z); L.alvo.scale.setScalar(.55 + a.raio); } }
+    function grupoEmCena(dt) { for (const a of L.H) if (a.corpo) pessoa(a.corpo, a, a.contra, dt); for (const a of L.M) bicho(a, a.contra, a.corpo, a.corpo.pe, a.corpo.larg, a.alt, dt); }
 
     const giroDe = (a, b) => Math.atan2(b.casa.x - a.casa.x, b.casa.z - a.casa.z);
     function colocar(a, o, dt) { // posição de agora: entre o próprio lugar e o do outro, mais o passo para o lado
-      const dx = o.casa.x - a.casa.x, dz = o.casa.z - a.casa.z, d = Math.hypot(dx, dz), k = a.ida * (d - ENCOSTA) / d; let x = a.casa.x + dx * k + dz / d * a.lado, z = a.casa.z + dz * k - dx / d * a.lado;
+      const dx = o.casa.x - a.casa.x, dz = o.casa.z - a.casa.z, d = Math.hypot(dx, dz), k = a.ida * Math.max(0, d - ENCOSTA - a.raio - o.raio) / d; let x = a.casa.x + dx * k + dz / d * a.lado, z = a.casa.z + dz * k - dx / d * a.lado;
       if (a.agora) { const q = 1 - Math.exp(-dt * 7); a.agora.x += (x - a.agora.x) * q; a.agora.z += (z - a.agora.z) * q; if (Math.hypot(a.agora.x - x, a.agora.z - z) < .05) a.agora = null; else ({ x, z } = a.agora); } // chega andando de onde estava no mapa
       a.x = x; a.z = z;
     }
     function heroiEmCena(c, dt, doOutro) { // desenha a pessoa no lugar da luta; a posição dela no mapa não muda
-      const a = quem(!doOutro), o = quem(doOutro); seguir(a); colocar(a, o, dt); if (a.deNovo) { a.deNovo = false; c.boneco.recomecar(); }
+      pessoa(c, quem(!doOutro), quem(doOutro), dt);
+    }
+    function pessoa(c, a, o, dt) {
+      seguir(a); colocar(a, o, dt); if (a.deNovo) { a.deNovo = false; c.boneco.recomecar(); }
       Object.assign(c, { x: a.x, z: a.z, olha: a.faz === 'vencer' ? L.vira : giroDe(a, o), anda: false, lugar: 'cidade', faz: a.faz }); desenharCorpo(c, dt); c.faz = null; c.m.rotation.order = 'YXZ'; c.m.rotation.x = -a.tomba; c.m.position.y += a.alto + a.tomba * .12; if (agora() < a.branco) c.material.color.setScalar(1.9);
     }
-    function mobEmCena(dt) {
-      const a = L.mob; if (a.fim) return; seguir(a); colocar(a, L.heroi, dt); const y = altura(a.x, a.z), corpo = L.corpo; if (a.deNovo) { a.deNovo = false; corpo.deNovo?.(); }
-      corpo.posar(a.x, .03 + y, a.z, L.tam, giroDe(a, L.heroi), a, dt); L.pe.visible = true; L.pe.position.set(a.x, .06 + y, a.z); L.pe.scale.setScalar(L.larg * .72 / (1 + a.alto * .5)); L.pe.material.opacity = .6 / (1 + a.alto); corpo.material.opacity = 1; if (agora() < a.branco) corpo.material.color.setScalar(1.9); else pintar(a, corpo.material);
+    function mobEmCena(dt) { bicho(L.mob, L.heroi, L.corpo, L.pe, L.larg, L.tam, dt); }
+    function bicho(a, o, corpo, pe, larg, tam, dt) {
+      if (a.fim) return; seguir(a); colocar(a, o, dt); const y = altura(a.x, a.z); if (a.deNovo) { a.deNovo = false; corpo.deNovo?.(); }
+      corpo.posar(a.x, .03 + y, a.z, tam, giroDe(a, o), a, dt); if (pe) { pe.visible = true; pe.position.set(a.x, .06 + y, a.z); pe.scale.setScalar(larg * .72 / (1 + a.alto * .5)); pe.material.opacity = .6 / (1 + a.alto); } corpo.material.opacity = 1; if (agora() < a.branco) corpo.material.color.setScalar(1.9); else pintar(a, corpo.material);
     }
     // câmera: chega perto dos dois e centra a cena no pedaço da tela que sobra acima dos botões
     function camera(dt) {
       soltos.forEach(f => f()); const quer = L ? 1 : 0; if (!L && !mistura) return false; mistura = calmo ? quer : quer ? Math.min(1, mistura + dt / .75) : Math.max(0, mistura - dt / .6);
-      if (L) { const a = L.heroi.casa, b = L.mob.casa; base.set((a.x + b.x) / 2, (altura(a.x, a.z) + altura(b.x, b.z)) / 2 + .95, (a.z + b.z) / 2); }
+      if (L?.grupo) base.set(L.centro[0], altura(...L.centro) + 1.15, L.centro[1]); else if (L) { const a = L.heroi.casa, b = L.mob.casa; base.set((a.x + b.x) / 2, (altura(a.x, a.z) + altura(b.x, b.z)) / 2 + .95, (a.z + b.z) / 2); }
       if (L && perto) { L.foco = Math.min(1, (L.foco || 0) + dt); const a = (L.campeao || L.heroi).casa, f = suave(L.foco) * (L.campeao ? .1 : .8); base.x += (a.x - base.x) * f; base.z += (a.z - base.z) * f; } // na vitória, quem ganhou vai para o meio
-      const w = innerWidth, h = innerHeight, r = L?.area || foto?.area || { x: 0, y: 0, w, h }, tg = Math.tan(cam.fov * Math.PI / 360); if (L && L.area && foto) foto.area = L.area;
-      L && (L.zoom = (L.zoom ?? 1) + ((perto ? .8 : 1) - (L.zoom ?? 1)) * Math.min(1, dt * 3)); if (L) foto.dist = Math.max(3.9 * h / (2 * tg * r.w), 3.5 * h / (2 * tg * r.h)) * L.zoom, foto.vira = L.vira;
-      const m = suave(mistura), ang = inclina, d = foto.dist, g = foto.vira; olho.set(base.x + Math.sin(g) * Math.cos(ang) * d, base.y + Math.sin(ang) * d, base.z + Math.cos(g) * Math.cos(ang) * d); olho.y = Math.max(olho.y, altura(olho.x, olho.z) + .8);
+      const w = innerWidth, h = innerHeight, q = L?.area || foto?.area || { x: 0, y: 0, w, h }, topo = q.topo || 0, r = { x: q.x, y: q.y + topo, w: q.w, h: q.h - topo }, tg = Math.tan(cam.fov * Math.PI / 360); if (L && L.area && foto) foto.area = L.area;
+      L && (L.zoom = (L.zoom ?? 1) + ((perto && !L.grupo ? .8 : 1) - (L.zoom ?? 1)) * Math.min(1, dt * 3)); if (L) foto.dist = Math.max((L.larga || 3.9) * h / (2 * tg * r.w), (L.alta || 3.5) * h / (2 * tg * r.h)) * L.zoom, foto.vira = L.vira;
+      const m = suave(mistura), ang = L?.grupo ? .5 : inclina, d = foto.dist, g = foto.vira; olho.set(base.x + Math.sin(g) * Math.cos(ang) * d, base.y + Math.sin(ang) * d, base.z + Math.cos(g) * Math.cos(ang) * d); olho.y = Math.max(olho.y, altura(olho.x, olho.z) + .8);
       return { olho, mira: mira.copy(base), m, desvio: [(w / 2 - r.x - r.w / 2) * m, (h / 2 - r.y - r.h / 2) * m] };
     }
     function tremor(dt) { treme *= Math.exp(-dt * 7); return treme > .003 ? treme : 0; }
     // retângulo (em pixels da tela) onde cada um fica parado: o jogo põe ali números de dano e efeitos
-    function caixas(paraTela) { if (!L) return null; const de = a => { const p = paraTela(a.casa.x, 0, a.casa.z), q = paraTela(a.casa.x, a.alt, a.casa.z), h = Math.max(30, p.y - q.y); return { x: p.x - h * .4, y: q.y, w: h * .8, h }; }; return { heroi: de(L.heroi), mob: de(L.mob) }; }
+    const caixa = (a, paraTela) => { const p = paraTela(a.casa.x, 0, a.casa.z), q = paraTela(a.casa.x, a.alt, a.casa.z), h = Math.max(30, p.y - q.y); return { x: p.x - h * .4, y: q.y, w: h * .8, h }; }, caixas = paraTela => L && { heroi: caixa(L.heroi, paraTela), mob: caixa(L.mob, paraTela) };
 
-    return { abrir, fechar, ativa: () => !!L, golpear, golpeDoMob, amparar, reagir, cair, vencer, matar, tremer, heroiEmCena, mobEmCena, camera, tremor, caixas, area: r => { if (L) L.area = r; }, recorte: () => L && L.area,
-      noPalco: (x, z) => !!L && Math.hypot(x - (L.heroi.casa.x + L.mob.casa.x) / 2, z - (L.heroi.casa.z + L.mob.casa.z) / 2) < 3.2 }; // quem está ali some enquanto a luta dura, para não tampar a cena
+    return { abrir, fechar, ativa: () => !!L, golpear, golpeDoMob, amparar, reagir, cair, vencer, matar, tremer, heroiEmCena, mobEmCena, camera, tremor, caixas, area: r => { if (L) L.area = r; }, recorte: () => L && !(L.grupo && innerWidth > 480) && L.area, grupo: () => L?.grupo ? L : null, abrirGrupo, par, achar, vestirAtor, derrubar, levantar, comemorar, marcarAlvo, grupoEmCena, caixa,
+      noPalco: (x, z) => !!L && (L.grupo ? Math.hypot(x - L.centro[0], z - L.centro[1]) < 6 : Math.hypot(x - (L.heroi.casa.x + L.mob.casa.x) / 2, z - (L.heroi.casa.z + L.mob.casa.z) / 2) < 3.2) }; // quem está ali some enquanto a luta dura, para não tampar a cena
   };
   window.Luta.GOLPES = GOLPES;
 })();
