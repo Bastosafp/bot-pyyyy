@@ -26,6 +26,7 @@ class CacaTest(unittest.TestCase):
     def setUp(self):
         caca.CacaApoioTest.setUp(self)
         self.mob["defense"] = 40
+        self.banco.fichas[caca.EU]["class"] = "berserker"
         self.opcoes = []
 
         def rolar(atacante, alvo, opcoes=None):
@@ -112,16 +113,22 @@ class CacaTest(unittest.TestCase):
 
     def test_lendaria_corta_a_resistencia_magica_e_aumenta_so_a_magia(self):
         self.mob["resistance"] = {"magic": 0.4}
+        self.banco.fichas[caca.EU]["class"] = "mago"
         self._age(SOBRECARGA, "lendaria")
         with patch("modules.combat.necromante_habilidades.mob_amaldicoado", lambda alvo, *_: {**alvo, "resistance": {"magic": 0.4}}):
             self._age()
         _, alvo, atacante = self.opcoes[-1]
         self.assertAlmostEqual(alvo["resistance"]["magic"], 0.3)
-        self.assertEqual((atacante["attack"], atacante["magic_attack"]), (100, 260))
+        self.assertEqual((atacante["attack"], atacante["magic_attack"]), (260, 260))  # o básico do Mago usa a magia
 
 
 class InvasaoTest(unittest.TestCase):
-    setUp, _raid, _dano = invasao.InvasaoNecromanteTest.setUp, invasao.InvasaoNecromanteTest._raid, invasao.InvasaoNecromanteTest._dano
+    setUp, _dano = invasao.InvasaoNecromanteTest.setUp, invasao.InvasaoNecromanteTest._dano
+
+    def _raid(self, **opcoes):
+        raid = invasao.InvasaoNecromanteTest._raid(self, **opcoes)
+        raid["jogadores"][HEROI]["classe"] = "berserker"
+        return raid
 
     def _age(self, skill=None, raridade="comum"):
         self.raridade = raridade

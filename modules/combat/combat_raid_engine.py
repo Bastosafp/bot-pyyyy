@@ -617,7 +617,10 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         })
 
     else:
-        atk_heroi = round(int(jogador.get("attack", 10) or 10) * raid_apoio.forca_do_ataque(jogador))
+        from modules.combat import ataque_magico
+        classe_heroi = jogador.get("classe")
+        atk_heroi = ataque_magico.forca_basica(classe_heroi, raid_apoio.atributos_de_ataque(jogador, jogador))
+        jogador["mp"] = ataque_magico.mana_depois_do_golpe(classe_heroi, jogador.get("mp"), jogador.get("max_mp"))
         def_monstro = necro_hab.mob_amaldicoado({"defense": int(alvo.get("defense", 1) or 1)}, None, alvo)["defense"]
         chance_duplo = min(50.0, max(0.0, int(jogador.get("initiative", 0) or 0) * 0.25 + float(jogador.get("double_attack_chance_flat", 0) or 0)))
         tentativas = 2 if random.random() * 100.0 < chance_duplo else 1

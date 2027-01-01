@@ -147,6 +147,12 @@ async def processar_acao_combate(
     attacker_stats_modified = attacker_stats.copy()
     target_stats_modified = target_stats.copy()
 
+    if not skill_id:
+        from modules.combat import ataque_magico
+        classe = attacker_pdata.get("class") or attacker_pdata.get("class_key") or attacker_pdata.get("classe")
+        attacker_stats_modified["attack"] = ataque_magico.forca_basica(classe, attacker_stats)
+        attacker_mp_left = ataque_magico.mana_depois_do_golpe(classe, attacker_current_mp, attacker_stats.get("max_mana"))
+
     # --- 2. DURABILIDADE ---
     is_weapon_broken, _, (w_cur, w_max) = durability.is_weapon_broken(attacker_pdata)
     if is_weapon_broken:

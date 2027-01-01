@@ -105,8 +105,8 @@ class ApoioTest(unittest.TestCase):
         raid = self._raid(hp_chefe=1000)
         raid["jogadores"][CURANDEIRO].update(hp=10, bencaos={
             t: {"valor": 1.0, "turnos": 9, "autor": CURANDEIRO} for t in ("reflexo", "imortal")})
-        raid["monstros"]["chefe"]["hp"] = 150 + 130
-        self._age()  # tira 130 e recebe 150 de volta
+        raid["monstros"]["chefe"]["hp"] = 150 + 330
+        self._age()  # tira 330 e recebe 150 de volta
         self.assertEqual(raid["monstros"]["chefe"]["hp"], 1)
         self.assertEqual(raid["jogadores"][CURANDEIRO]["hp"], 1)
 

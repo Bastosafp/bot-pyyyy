@@ -57,7 +57,7 @@ class InvasaoNecromanteTest(unittest.TestCase):
 
     def _raid(self, aliado=False, lacaio=False, hp_chefe=90000, mp=500):
         heroi = lambda uid: {"id": uid, "sid": uid, "nome": uid[-3:], "hp": 1000, "max_hp": 1000, "mp": mp, "max_mp": 500,
-                             "initiative": 0, "attack": 300, "defense": 0, "magic_attack": 500, "classe": "necromante", "tipo": "player"}
+                             "initiative": 0, "attack": 300, "defense": 0, "magic_attack": 500, "classe": "necromante" if uid == NECRO else "guerreiro", "tipo": "player"}
         mob = lambda mid, hp, chefe: {"id": mid, "nome": mid, "hp": hp, "max_hp": hp, "attack": 200, "defense": 200, "is_boss": chefe, "golpe_especial": "Esmagamento Real", "tipo": "mob"}
         herois = [NECRO] + [ALIADO] * aliado
         monstros = {"chefe": mob("chefe", hp_chefe, True), **({"lacaio": mob("lacaio", 90000, False)} if lacaio else {})}
@@ -87,7 +87,7 @@ class InvasaoNecromanteTest(unittest.TestCase):
         normal, amaldicoado = 300 - 200 * 0.85, 300 - 170 * 0.85
         self.assertEqual(self._dano(self._age(quem=ALIADO)), [int(amaldicoado)])
         for esperado in (amaldicoado, amaldicoado, amaldicoado, normal):
-            self.assertEqual(self._dano(self._age()), [int(esperado)])
+            self.assertEqual(self._dano(self._age()), [int(esperado) + 200])  # o Necromante bate com os 500 de magia
             self._age(quem=ALIADO)
 
     def test_maldicao_lendaria_baixa_tambem_o_ataque_do_chefe(self):
@@ -133,7 +133,7 @@ class InvasaoNecromanteTest(unittest.TestCase):
         for _ in range(4):
             self._age(alvo="lacaio")
         self.assertEqual(raid["monstros"]["chefe"]["hp"], 90000 - 240)
-        self.assertEqual(raid["participacao"][NECRO]["dano"], 240 + 4 * 130)
+        self.assertEqual(raid["participacao"][NECRO]["dano"], 240 + 4 * 330)
 
     def test_praga_que_derruba_o_chefe_defende_a_frente(self):
         self._raid(lacaio=True, hp_chefe=100)
@@ -170,7 +170,7 @@ class InvasaoNecromanteTest(unittest.TestCase):
         ((_, _, pacote),) = raid_engine.atacar_por_quem_demorou(100)
         self.assertIn("ataque automático", pacote["log"][0]["texto"])
         self.assertEqual((pacote["atacante_id"], pacote["proximo_turno_id"]), (NECRO, ALIADO))
-        self.assertEqual((raid["monstros"]["chefe"]["hp"], raid["monstros"]["lacaio"]["hp"]), (90000 - 130, 90000))
+        self.assertEqual((raid["monstros"]["chefe"]["hp"], raid["monstros"]["lacaio"]["hp"]), (90000 - 330, 90000))
         self.assertGreaterEqual(pacote["segundos_turno"], raid_engine.SEGUNDOS_POR_TURNO)
         self.assertEqual(raid_engine.atacar_por_quem_demorou(101), [])
 

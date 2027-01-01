@@ -111,7 +111,9 @@ def iniciar_batalha_evento(evento: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def calcular_dano_basico(jogador: Dict[str, Any], inimigo: Dict[str, Any]) -> Dict[str, Any]:
-    ataque = int(jogador.get("attack", 5) or 5)
+    from modules.combat.ataque_magico import forca_basica
+
+    ataque = forca_basica(jogador.get("classe"), jogador) or 5
     sorte = int(jogador.get("luck", 0) or 0)
     defesa_alvo = int(inimigo.get("defense", 0) or 0)
 
@@ -961,6 +963,9 @@ def aplicar_ataque_jogador_na_rodada(evento: Dict[str, Any], item: Dict[str, Any
 
     nome_jogador = jogador.get("nome", "Herói")
     nome_alvo = alvo.get("nome", "inimigo")
+
+    from modules.combat.ataque_magico import mana_depois_do_golpe
+    jogador["mp"] = mana_depois_do_golpe(jogador.get("classe"), jogador.get("mp"), jogador.get("mp_max"))
 
     chance_duplo = min(
         50.0,
