@@ -476,7 +476,7 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         async def _rodar():
             stats_reais = await get_combat_stats(player_db)
             forca = raid_apoio.forca_do_ataque(jogador)
-            stats_reais = {**stats_reais, **{k: int(int(stats_reais.get(k, 0) or 0) * forca) for k in ("attack", "magic_attack")}}
+            stats_reais = {**stats_reais, **{k: round(int(stats_reais.get(k, 0) or 0) * forca) for k in ("attack", "magic_attack")}}
             target_stats = {"hp": alvo.get("hp", 1), "max_hp": alvo.get("max_hp", alvo.get("hp", 1)), "attack": alvo.get("attack", 10), "defense": alvo.get("defense", 1), "initiative": alvo.get("initiative", 1), "luck": alvo.get("luck", 1)}
             return await processar_acao_combate(
                 player_db, stats_reais, necro_hab.mob_amaldicoado(target_stats, None, alvo), skill_id, jogador.get("hp", 1), jogador.get("mp", 0),
@@ -602,7 +602,7 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         })
 
     else:
-        atk_heroi = int(int(jogador.get("attack", 10) or 10) * raid_apoio.forca_do_ataque(jogador))
+        atk_heroi = round(int(jogador.get("attack", 10) or 10) * raid_apoio.forca_do_ataque(jogador))
         def_monstro = necro_hab.mob_amaldicoado({"defense": int(alvo.get("defense", 1) or 1)}, None, alvo)["defense"]
         chance_duplo = min(50.0, max(0.0, int(jogador.get("initiative", 0) or 0) * 0.25 + float(jogador.get("double_attack_chance_flat", 0) or 0)))
         tentativas = 2 if random.random() * 100.0 < chance_duplo else 1

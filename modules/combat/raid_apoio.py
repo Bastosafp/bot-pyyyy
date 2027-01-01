@@ -1,4 +1,4 @@
-"""Cura, escudo e bênção na luta em grupo da Invasão, com os valores que as magias já trazem.
+"""Cura, escudo e bênção na Invasão e na caça (sozinho e em grupo), com os valores que as magias já trazem.
 
 Cada herói guarda em heroi["bencaos"] um efeito por tipo: {"valor", "turnos", "autor"}.
 Vale a mais forte do mesmo tipo (não soma). Os turnos são os de quem lançou: gastam
@@ -23,9 +23,10 @@ def forca_do_ataque(heroi: dict) -> float:
     return 1 + _valor(heroi, "ataque")
 
 
-def _abencoar(heroi: dict, tipo: str, valor: float, turnos: int, autor: str) -> None:
+def _abencoar(heroi: dict, tipo: str, valor: float, turnos: int, autor: str, novo: bool = False) -> None:
+    """novo: na caça, o turno em que a magia foi lançada não gasta a bênção."""
     if valor > 0 and valor >= _valor(heroi, tipo):
-        heroi.setdefault("bencaos", {})[tipo] = {"valor": valor, "turnos": max(1, int(turnos or 1)), "autor": autor}
+        heroi.setdefault("bencaos", {})[tipo] = {"valor": valor, "turnos": max(1, int(turnos or 1)), "autor": autor, **({"novo": True} if novo else {})}
 
 
 def ler_texto(texto, raridade: str = "comum") -> dict:
@@ -74,15 +75,40 @@ def _magia(heroi: dict) -> int:
     return int(heroi.get("magic_attack", 0) or 0) or int(heroi.get("attack", 0) or 0)
 
 
-def proteger_a_si(heroi: dict, efeitos: dict) -> str | None:
+def proteger_a_si(heroi: dict, efeitos: dict, novo: bool = False) -> str | None:
     """Proteção só de quem lança: Investida Inquebrável, Escudo de Mana e Toque Divino lendário."""
     for chave in ("self_buff", "apply_self_buff"):
         buff = efeitos.get(chave) or {}
         tipo = {"damage_reduction": "reducao", "mana_shield": "reducao", "magic_resistance": "defesa"}.get(buff.get("effect"))
         if tipo:
-            _abencoar(heroi, tipo, float(buff.get("value", 0) or 0), buff.get("duration_turns") or efeitos.get("duration_turns") or 1, str(heroi["id"]))
+            _abencoar(heroi, tipo, float(buff.get("value", 0) or 0), buff.get("duration_turns") or efeitos.get("duration_turns") or 1, str(heroi["id"]), novo)
             return f"🛡️ {'-' if tipo == 'reducao' else '+'}{round(buff['value'] * 100)}% de {'dano recebido' if tipo == 'reducao' else 'defesa'}."
     return None
+
+
+def abencoar(heroi: dict, efeitos: dict, raridade: str, autor: dict, hp_antes: int, novo: bool = False) -> dict:
+    """Aplica em um herói as bênçãos da magia. Devolve {tipo: (valor, turnos)} para o texto."""
+    quem = str(autor["id"])
+    nomes = {}
+    for tipo, valor, turnos in _bencaos_da_magia(efeitos, raridade, autor, heroi):
+        _abencoar(heroi, tipo, valor, turnos, quem, novo)
+        nomes[tipo] = (valor, turnos)
+    ao_curar = efeitos.get("on_heal_buff") or {}
+    if ao_curar.get("stat") == "defense":
+        _abencoar(heroi, "defesa", ao_curar["value"], ao_curar.get("duration_turns"), quem, novo)
+    salvo = efeitos.get("on_heal_low_hp_buff") or {}
+    if salvo.get("effect") == "invulnerable" and hp_antes / max(1, heroi["max_hp"]) <= salvo.get("hp_threshold", 0):
+        _abencoar(heroi, "reducao", 1.0, salvo.get("duration_turns"), quem, novo)
+    return nomes
+
+
+def descrever(nomes: dict) -> list[str]:
+    descricoes = {
+        "ataque": "+{}% de ataque", "defesa": "+{}% de defesa", "reducao": "-{}% de dano recebido", "reflexo": "devolve {}% do dano",
+        "imortal": "ninguém cai", "escudo": "escudo de {}", "regeneracao": "cura {} por turno",
+    }
+    return [f"{descricoes[tipo].format(valor if tipo in ('escudo', 'regeneracao') else round(valor * 100))} ({turnos} turno{'s' if turnos > 1 else ''})"
+            for tipo, (valor, turnos) in nomes.items()]
 
 
 def usar(raid: dict, jogador: dict, skill: dict, raridade: str, potencia: float = 1.0) -> tuple[str, dict]:
@@ -113,15 +139,7 @@ def usar(raid: dict, jogador: dict, skill: dict, raridade: str, potencia: float 
         cura_total += heroi["hp"] - hp
         mana_total += heroi["mp"] - mp
 
-        for tipo, valor, turnos in _bencaos_da_magia(efeitos, raridade, jogador, heroi):
-            _abencoar(heroi, tipo, valor, turnos, autor)
-            nomes_bencao[tipo] = (valor, turnos)
-        ao_curar = efeitos.get("on_heal_buff") or {}
-        if ao_curar.get("stat") == "defense":
-            _abencoar(heroi, "defesa", ao_curar["value"], ao_curar.get("duration_turns"), autor)
-        salvo = efeitos.get("on_heal_low_hp_buff") or {}
-        if salvo.get("effect") == "invulnerable" and hp / hp_max <= salvo.get("hp_threshold", 0):
-            _abencoar(heroi, "reducao", 1.0, salvo.get("duration_turns"), autor)
+        nomes_bencao.update(abencoar(heroi, efeitos, raridade, jogador, hp))
     creditar(raid, autor, "cura", cura_total)
 
     partes = []
@@ -129,13 +147,7 @@ def usar(raid: dict, jogador: dict, skill: dict, raridade: str, potencia: float 
         partes.append(f"curou {cura_total} HP")
     if mana_total:
         partes.append(f"restaurou {mana_total} MP")
-    descricoes = {
-        "ataque": "+{}% de ataque", "defesa": "+{}% de defesa", "reducao": "-{}% de dano recebido", "reflexo": "devolve {}% do dano",
-        "imortal": "ninguém cai", "escudo": "escudo de {}", "regeneracao": "cura {} por turno",
-    }
-    for tipo, (valor, turnos) in nomes_bencao.items():
-        numero = valor if tipo in ("escudo", "regeneracao") else round(valor * 100)
-        partes.append(f"{descricoes[tipo].format(numero)} ({turnos} turno{'s' if turnos > 1 else ''})")
+    partes.extend(descrever(nomes_bencao))
     proprio = proteger_a_si(jogador, efeitos)
     if proprio:
         partes.append(proprio.strip("."))
@@ -185,7 +197,7 @@ def defender(raid: dict, heroi: dict, mob: dict, dano: int, dano_sem_bencao: int
 
 
 def defesa_abencoada(heroi: dict) -> int:
-    return int(int(heroi.get("defense", 0) or 0) * (1 + _valor(heroi, "defesa")))
+    return round(int(heroi.get("defense", 0) or 0) * (1 + _valor(heroi, "defesa")))
 
 
 def passar_turno(raid: dict, autor_id: str) -> list[dict]:
@@ -193,7 +205,7 @@ def passar_turno(raid: dict, autor_id: str) -> list[dict]:
     curados, total = [], 0
     for heroi in raid.get("jogadores", {}).values():
         for tipo, bencao in list((heroi.get("bencaos") or {}).items()):
-            if bencao["autor"] != str(autor_id):
+            if bencao["autor"] != str(autor_id) or bencao.pop("novo", False):
                 continue
             if tipo == "regeneracao" and heroi["hp"] > 0:
                 antes = heroi["hp"]
@@ -216,3 +228,21 @@ def ao_cair(raid: dict, autor_id) -> None:
         for tipo, bencao in list((heroi.get("bencaos") or {}).items()):
             if bencao["autor"] == str(autor_id):
                 heroi["bencaos"].pop(tipo)
+
+
+def luta_da_caca(player: dict, user_id, spawn_id, sala: dict | None, stats: dict) -> dict:
+    """Os heróis da caça no formato da Invasão. As bênçãos ficam na sala do grupo ou, sozinho, no personagem."""
+    eu = str(user_id)
+    if sala:
+        herois = {str(hid): {
+            "id": str(hid), "nome": h.get("nome") or h.get("character_name") or "Aliado",
+            "hp": int(h.get("current_hp", h.get("hp", 0)) or 0), "max_hp": int(h.get("max_hp", 0) or h.get("current_hp", 1) or 1),
+            "bencaos": h.setdefault("bencaos", {}),
+        } for hid, h in (sala.get("herois") or {}).items()}
+    else:
+        salvo = player.get("bencaos_combate")
+        salvo = salvo if isinstance(salvo, dict) and str(salvo.get("spawn_id")) == str(spawn_id) else {}
+        herois = {eu: {"id": eu, "nome": player.get("character_name") or "Herói", "bencaos": dict(salvo.get("lista") or {})}}
+    herois.setdefault(eu, {"id": eu, "nome": "Herói", "bencaos": {}}).update(
+        hp=int(player.get("current_hp", 0) or 0), **{k: int(stats.get(k, 0) or 0) for k in ("max_hp", "attack", "magic_attack", "defense")})
+    return {"jogadores": herois}

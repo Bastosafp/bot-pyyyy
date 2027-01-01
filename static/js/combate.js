@@ -2129,11 +2129,11 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
         }
 
         // 🦠 Dano da Praga Necrótica a cada turno.
-        if (acao.tipo === "necro_dano") {
+        if (acao.tipo === "necro_dano" || acao.tipo === "reflexo") {
             const danoPraga = Math.max(0, Number(acao.dano) || 0);
             registrarEventoLogCombate({
                 actor: souAutorDestaAcao ? "Você" : (acao.autor_nome || "Aliado"),
-                title: "Praga Necrótica",
+                title: acao.tipo === "reflexo" ? "Dano devolvido" : "Praga Necrótica",
                 detail: acao.texto || "",
                 value: danoPraga,
                 unit: "DANO",
@@ -2142,8 +2142,8 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             db.mobHpAtual = Math.max(0, db.mobHpAtual - danoPraga);
             atualizarVisualBarra('bar-hp-mob', db.mobHpAtual, db.mobHpMax);
             if (danoPraga > 0) {
-                mostrarNumeroDano('sprite-mob', `-${danoPraga}`, false, null, 'veneno');
-                if (souAutorDestaAcao && window.LegiaoNecro && window.LegiaoNecro.efeito) {
+                mostrarNumeroDano('sprite-mob', `-${danoPraga}`, false, null, acao.tipo === "reflexo" ? null : 'veneno');
+                if (acao.tipo === "necro_dano" && souAutorDestaAcao && window.LegiaoNecro && window.LegiaoNecro.efeito) {
                     await window.LegiaoNecro.efeito("praga", {});
                     if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
                 }

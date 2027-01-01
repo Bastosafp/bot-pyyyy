@@ -1435,6 +1435,14 @@ async def processar_turno_combate(
     skill_data_mesclada = _get_skill_data_mesclada(player, skill_id) if acao == "magia" and skill_id else None
     eh_skill_suporte = _is_skill_suporte(skill_data_mesclada)
 
+    # Escudos e bênçãos ativos nesta luta (mesmas regras da Invasão).
+    from modules.combat import raid_apoio
+    luta_apoio = raid_apoio.luta_da_caca(player, user_id, spawn_id, sala_grupo, player_stats)
+    eu_apoio = luta_apoio["jogadores"][str(user_id)]
+    if not eh_skill_suporte:
+        forca = raid_apoio.forca_do_ataque(eu_apoio)
+        player_stats = {**player_stats, **{k: round(int(player_stats.get(k, 0) or 0) * forca) for k in ("attack", "magic_attack")}}
+
     # Estado do Necromante nesta luta (legião, maldição e escudo de ossos).
     from modules.combat import necromante_habilidades as necro_hab
     estado_necro = player.get("necromante_combate") or {}
@@ -1628,7 +1636,6 @@ async def processar_turno_combate(
 
         cura_def = effects.get("party_heal") if isinstance(effects.get("party_heal"), dict) else None
         mana_def = effects.get("party_mana") if isinstance(effects.get("party_mana"), dict) else None
-        buff_def = effects.get("party_buff") if isinstance(effects.get("party_buff"), dict) else None
         potencia_skill = float(skill_data_mesclada.get("skill_level_multiplier", 1.0) or 1.0)
 
         # Algumas skills de alvo único/party usam heal_type diretamente no effects.
@@ -1638,6 +1645,7 @@ async def processar_turno_combate(
         total_cura = 0
         total_mana = 0
         alvos_nome = []
+        bencaos_aplicadas = {}
 
         for alvo_id in alvos_ids:
             alvo_id = str(alvo_id)
@@ -1671,6 +1679,11 @@ async def processar_turno_combate(
 
             novo_hp_alvo = min(hp_max, hp_atual + cura)
             novo_mp_alvo = min(mp_max, mp_atual + mana_rec)
+
+            if alvo_id in luta_apoio["jogadores"]:
+                heroi_apoio = luta_apoio["jogadores"][alvo_id]
+                heroi_apoio.update(hp=novo_hp_alvo, max_hp=hp_max)
+                bencaos_aplicadas.update(raid_apoio.abencoar(heroi_apoio, effects, rarity, eu_apoio, hp_atual, novo=True))
 
             total_cura += max(0, novo_hp_alvo - hp_atual)
             total_mana += max(0, novo_mp_alvo - mp_atual)
@@ -1709,10 +1722,12 @@ async def processar_turno_combate(
             partes_log.append(f"curou {total_cura} HP")
         if total_mana > 0:
             partes_log.append(f"restaurou {total_mana} MP")
-        if buff_def:
-            partes_log.append(f"aplicou {_nome_buff_suporte(buff_def)}")
+        partes_log.extend(raid_apoio.descrever(bencaos_aplicadas))
+        protecao_propria = raid_apoio.proteger_a_si(eu_apoio, effects, novo=True)
+        if protecao_propria:
+            partes_log.append(protecao_propria.strip("."))
         if not partes_log:
-            partes_log.append("conjurou suporte")
+            partes_log.append("a vida já estava cheia")
 
         if len(alvos_nome) > 2:
             alvo_txt = "o grupo"
@@ -1765,6 +1780,14 @@ async def processar_turno_combate(
         mob_vivo["hp_atual"] = mob_hp
 
         if acao == "magia":
+            protecao_propria = player_mp_apos_skill < player_mp_antes_acao and raid_apoio.proteger_a_si(
+                eu_apoio, (skill_data_mesclada or {}).get("effects") or {}
+            )
+            if protecao_propria:
+                log_turno.append({
+                    "autor": "player", "texto": protecao_propria, "dano": 0, "tipo": "apoio",
+                    "anim_effect": "brilho_dourado_escudo", "tipo_skill": "support", "is_attack_event": False,
+                })
             cura_vamp = necro_hab.cura_vampirica(skill_data_mesclada, max(0, mob_hp_antes_golpe - mob_hp))
             if cura_vamp:
                 hp_max_vamp = int(player_stats.get("max_hp", player_hp) or player_hp)
@@ -1920,7 +1943,7 @@ async def processar_turno_combate(
         from modules.combat.criticals import roll_damage
         defesa_alvo = dict(player_stats)
         # Preserva o peso da defesa usado pelas caçadas, aplicando também esquiva e resistências.
-        defesa_alvo['defense'] = int(player_stats.get('defense', 0)) // 2
+        defesa_alvo['defense'] = raid_apoio.defesa_abencoada(eu_apoio) // 2
         atacante_mob = necro_hab.atacante_amaldicoado(
             {**mob_status_luta, 'monster_name': mob_status_luta.get('name', 'Monstro')}, estado_necro, sala_grupo
         )
@@ -1930,6 +1953,10 @@ async def processar_turno_combate(
             atacante_mob, defesa_alvo, {"cannot_be_dodged": bool(golpe_mob and golpe_mob.get("certeiro"))}
         )
         dano_mob = dano_do_golpe(dano_mob, golpe_mob)
+        eu_apoio["hp"] = player_hp
+        mob_apoio = {"hp": mob_hp}
+        dano_mob, segurado, devolvido = raid_apoio.defender(luta_apoio, eu_apoio, mob_apoio, dano_mob, dano_mob)
+        mob_hp = mob_vivo["hp_atual"] = mob_apoio["hp"]
         dano_mob, absorvido_ossos = necro_hab.absorver_dano(dano_mob, estado_necro, sala_grupo, user_id)
         log_aparo = _aparar_com_legiao(player, estado_necro, classe_combate, dano_mob)
         if log_aparo:
@@ -1937,10 +1964,14 @@ async def processar_turno_combate(
         player_hp = max(0, player_hp - dano_mob)
         if absorvido_ossos and dano_mob == 0:
             texto_mob = f"🦴 A Armadura de Ossos absorveu todo o golpe ({absorvido_ossos})."
+        elif segurado and dano_mob == 0:
+            texto_mob = f"🛡️ Sua proteção segurou todo o golpe ({segurado})."
         else:
             texto_mob = 'Você esquivou do ataque!' if dano_mob == 0 else f"{'Crítico! ' if critico_mob else ''}O monstro atacou: -{dano_mob} HP"
             if absorvido_ossos:
                 texto_mob += f" (a Armadura de Ossos absorveu {absorvido_ossos})"
+            if segurado:
+                texto_mob += f" (🛡️ segurou {segurado})"
         log_mob = {'autor': 'mob', 'texto': texto_mob, 'dano': dano_mob}
         if golpe_mob:
             frase = golpe_mob["log"].format(mob=mob_status_luta.get("name", "O monstro"))
@@ -1952,9 +1983,11 @@ async def processar_turno_combate(
                 log_mob["cura_mob"] = cura_mob
         if absorvido_ossos:
             log_mob['escudo_absorveu'] = absorvido_ossos
-            if dano_mob == 0:
-                log_mob['defendeu'] = True
+        if dano_mob == 0 and (absorvido_ossos or segurado):
+            log_mob['defendeu'] = True
         log_turno.append(log_mob)
+        if devolvido:
+            log_turno.append({"autor": "player", "texto": f"🔁 Você devolveu {devolvido} de dano.", "dano": devolvido, "tipo": "reflexo", "is_attack_event": False})
         if log_aparo:
             log_turno.append(log_aparo)
 
@@ -2552,6 +2585,18 @@ async def processar_turno_combate(
             player["max_hp"] = max_hp_novo
             player["max_mana"] = max_mp_novo
 
+    if player_hp <= 0:
+        raid_apoio.ao_cair(luta_apoio, user_id)
+    elif mob_hp > 0:
+        eu_apoio["hp"] = player_hp
+        for log_regen in raid_apoio.passar_turno(luta_apoio, str(user_id)):
+            player_hp = eu_apoio["hp"]
+            for hid, hp_novo in log_regen["vidas"].items() if sala_grupo else ():
+                if hid != str(user_id):
+                    sala_grupo["herois"][hid]["current_hp"] = hp_novo
+                    users_collection.update_one({"_id": ObjectId(hid)}, {"$set": {"current_hp": hp_novo}})
+            log_turno.append({"autor": "player", "texto": log_regen["texto"], "dano": 0, "tipo": "cura", "tipo_skill": "support", "is_attack_event": False})
+
     for aviso_necro in necro_hab.passar_turno(estado_necro, sala_grupo, user_id):
         log_turno.append({"autor": "sistema", "texto": aviso_necro, "dano": 0, "tipo": "suporte"})
 
@@ -2595,6 +2640,10 @@ async def processar_turno_combate(
         "cooldowns": cooldowns_finais,
         "necromante_combate": None if luta_encerrada else necromante_combate,
     }
+    if not sala_grupo and (eu_apoio["bencaos"] or player.get("bencaos_combate")):
+        campos_atualizados["bencaos_combate"] = (
+            None if luta_encerrada or not eu_apoio["bencaos"] else {"spawn_id": str(spawn_id), "lista": eu_apoio["bencaos"]}
+        )
     if luta_encerrada:
         campos_atualizados["rune_hunt_active"] = None
     if isinstance(player.get("legiao_necro"), list):
@@ -2638,6 +2687,10 @@ async def processar_turno_combate(
             if mob_id:
                 gcm.atualizar_hp_mob(sala_id_real, mob_id, mob_hp)
 
+            # O golpe do monstro vale também na ficha da sala: a cura, a fila e a tela leem dela.
+            if str(user_id) in sala_grupo.get("herois", {}):
+                sala_grupo["herois"][str(user_id)].update(current_hp=hp_banco, current_mp=mp_banco)
+
             # Atualiza todos os heróis da sala, porque skill de suporte pode curar aliado,
             # não apenas quem clicou.
             for hid, hdata in (sala_grupo.get("herois", {}) or {}).items():
@@ -2680,9 +2733,13 @@ async def processar_turno_combate(
                         str(membro_id),
                         amount=1,
                     )
+                    # Quem caiu volta de pé no fim da luta, como na caça sozinho.
+                    ficha_sala = sala_grupo.get("herois", {}).get(str(membro_id)) or {}
+                    caiu = int(ficha_sala.get("current_hp", 1) or 0) <= 0
+                    volta = int(ficha_sala.get("max_hp") or dados_membro.get("max_hp") or 100)
                     users_collection.update_one(
                         {"_id": membro_oid},
-                        {"$set": {"inventory": dados_membro.get("inventory", {})}},
+                        {"$set": {"inventory": dados_membro.get("inventory", {}), **({"current_hp": volta} if caiu else {})}},
                     )
 
                     if membro_atual:
