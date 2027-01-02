@@ -2739,6 +2739,41 @@ def _item_do_bau(chave, valor):
     }
 
 
+@webapp_bp.route('/api/presente-do-dia/<acao>', methods=['POST'])
+def api_presente_do_dia(acao):
+    from modules import login_diario
+    from modules.portal_auth import PlayerSessionError, current_account, require_csrf, require_player_identity
+    try:
+        require_csrf()
+        dados = request.get_json(silent=True)
+        if not isinstance(dados, dict):
+            return jsonify({"sucesso": False, "erro": "Dados inválidos."}), 400
+        heroi = str(dados.get('user_id') or '')
+        require_player_identity(heroi)
+        conta = current_account()['_id']
+        if acao == 'coletar':
+            login_diario.coletar(heroi, conta)
+        elif acao != 'ver':
+            return jsonify({"sucesso": False, "erro": "Ação desconhecida."}), 404
+        presente = login_diario.ver(conta)
+        moedas = (("gems", "gemas", "Gemas"), ("gold", "ouro", "de ouro"))
+        presente["premios"] = [
+            [{"moeda": imagem, "nome": nome, "qtd": premio[campo]} for campo, imagem, nome in moedas if campo in premio]
+            + [_item_do_bau(item, quantidade) for item, quantidade in premio.get("itens", {}).items()]
+            for premio in presente["premios"]]
+        return jsonify({"sucesso": True, "presente": presente})
+    except PlayerSessionError as erro:
+        return jsonify({"sucesso": False, "erro": str(erro)}), erro.status_code
+    except market_manager.MarketError as erro:
+        return jsonify({"sucesso": False, "erro": str(erro)})
+    except ValueError as erro:
+        return jsonify({"sucesso": False, "erro": str(erro)}), 403
+    except Exception:
+        from flask import current_app
+        current_app.logger.exception('Falha no presente do dia')
+        return jsonify({"sucesso": False, "erro": "O presente não abriu. Tente novamente."}), 500
+
+
 @webapp_bp.route('/api/bau/<acao>', methods=['POST'])
 def api_bau_familia(acao):
     from modules import bau_familia

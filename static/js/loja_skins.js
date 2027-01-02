@@ -43,6 +43,36 @@
         seasonGrid.querySelectorAll('.skin-action:not(:disabled)').forEach((button) => button.addEventListener('click', () => buy(button, itens.find((item) => item.id === button.dataset.visual))));
     }
 
+    function renderEfeitos() {
+        const itens = shopData.efeitos || [];
+        document.getElementById('efeitos').hidden = !itens.length;
+        document.getElementById('efeitos-texto').textContent = `Todos no mapa veem. É só aparência: não dá vantagem na luta. Você usa uma aura, um brilho e um rastro ao mesmo tempo, e o que comprar é seu para sempre. Você tem ${Number(shopData.gemas).toLocaleString('pt-BR')} Gemas.`;
+        const efeitosGrid = document.getElementById('efeitos-grid');
+        efeitosGrid.innerHTML = itens.map((item) => `<article class="skin-card">
+            <div class="skin-art efeito"><img loading="lazy" src="${item.imagem}" alt="${escapeHtml(item.nome)}"></div>
+            <div class="skin-info"><h2>${escapeHtml(item.nome)}</h2><p>${escapeHtml(item.descricao)}</p></div>
+            <button class="skin-action" data-efeito="${escapeHtml(item.id)}" ${!item.possui && shopData.gemas < item.gemas ? 'disabled' : ''}>${item.em_uso ? 'EM USO · TIRAR' : item.possui ? 'USAR' : `COMPRAR · 💎 ${item.gemas}`}</button>
+        </article>`).join('');
+        efeitosGrid.querySelectorAll('.skin-action:not(:disabled)').forEach((button) => button.addEventListener('click', () => {
+            const item = itens.find((i) => i.id === button.dataset.efeito);
+            if (item.possui) usarEfeito(button, item); else buy(button, item);
+        }));
+    }
+
+    async function usarEfeito(button, item) {
+        button.disabled = true;
+        try {
+            const headers = await window.portalSessionHeaders({ 'Content-Type': 'application/json' });
+            const response = await fetch('/api/loja-skins/efeito', { method: 'POST', headers, body: JSON.stringify({ user_id: userId, visual_id: item.id, usar: !item.em_uso }) });
+            const result = await response.json();
+            if (!response.ok || !result.sucesso) throw new Error(result.erro || 'Não foi possível trocar o efeito.');
+            showMessage(result.message);
+        } catch (error) {
+            showMessage(error.message, true);
+        }
+        await loadShop();
+    }
+
     async function buy(button, item) {
         // Primeiro toque pede confirmação no próprio botão; o segundo compra.
         if (!button.dataset.confirm) {
@@ -64,6 +94,7 @@
     }
 
     function render() {
+        renderEfeitos();
         renderSeason();
         const fragments = Number(shopData.fragmentos || 0);
         fragmentsDisplay.textContent = fragments.toLocaleString('pt-BR');

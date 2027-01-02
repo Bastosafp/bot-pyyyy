@@ -215,9 +215,9 @@
     if (!a.rota) a.olha = fala || d < 3.4 ? Math.atan2(heroi.x - a.x, heroi.z - a.z) : 0; if (a.acena > 0) a.acena -= dt; a.faz = fala ? 'conversar' : a.acena > 0 && !a.anda ? 'acenar' : null;
   }
   function desenhar3d(a, dt) {
-    a.m.visible = a.pe.visible = a.lugar === lugar; if (!a.m.visible) return;
+    a.m.visible = a.pe.visible = a.lugar === lugar; if (!a.m.visible) { if (a.emVisuais) visuais.esconder(a); return; }
     const longe = a.morador ? Math.hypot(heroi.x - a.x, heroi.z - a.z) : 0; if (a.morador) { a.boneco.contorno.visible = !leve && longe < 8; if (a.morador.geoLonge) a.boneco.corpo.geometry = simples() && longe > (a.boneco.corpo.geometry === a.morador.geo ? 7 : 6) ? a.morador.geoLonge : a.morador.geo; }
-    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * (a.morador ? 6 : 14)); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; const gesto = longe < 18 && a.boneco.mover(a.faz ? a.faz : a.golpe > 0 ? 'atacar' : a.anda ? (a.morador ? 'andar' : 'correr') : 'parado', dt); if (a.faisca) a.faisca.material.opacity = ((gesto && gesto.bate) || 0) ** 2 * .9; if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); (a.pinturaArma || []).forEach(p => p.color.copy(a.material.color)); for (const n in a.traje) a.traje[n]?.color.copy(a.material.color);
+    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * (a.morador ? 6 : 14)); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; const gesto = longe < 18 && a.boneco.mover(a.faz ? a.faz : a.golpe > 0 ? 'atacar' : a.anda ? (a.morador ? 'andar' : 'correr') : 'parado', dt); if (a.faisca) a.faisca.material.opacity = ((gesto && gesto.bate) || 0) ** 2 * .9; if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); (a.pinturaArma || []).forEach(p => p.color.copy(a.material.color)); for (const n in a.traje) a.traje[n]?.color.copy(a.material.color); if (visuais && (a.visuais || a.emVisuais)) a.faz === 'caido' || heroi.cama && a === heroi.corpo ? visuais.esconder(a) : visuais.mover(a);
   }
   function desenharAtor(a, dt, giro) {
     if (a.boneco) return desenhar3d(a, dt);
@@ -582,10 +582,10 @@
     for (const n in t) if (!nomes.includes(n)) { c.boneco.vestir(n, null); t[n]?.dispose(); delete t[n]; }
     for (const n of nomes) if (!(n in t)) { t[n] = null; modelo3d(n).then(m => { if (t[n] !== null) return; t[n] = pintura3d(m); c.boneco.vestir(n, { ...m, material: t[n], semContorno: c.longe && leve }); }).catch(e => { console.error(e); }); }
   }
-  function corpo3d(nome, arma, roupas) {
+  function corpo3d(nome, arma, roupas, enfeites) { // enfeites = { aura, arma, rastro }, de visuais.js
     if (nome && !(nome in corpos)) { corpos[nome] = null; modelo3d(nome).then(m => { const c = corpos[nome] = ator3d(m, heroi.x, heroi.z, { olha: heroi.olha }); atores.splice(atores.indexOf(c), 1); if (simples()) baratear(c.m); }).catch(e => { console.error(e); }); }
-    for (const n in corpos) if (n !== nome && corpos[n]) corpos[n].m.visible = corpos[n].pe.visible = false;
-    heroi.corpo = nome && corpos[nome] || null; if (heroi.corpo) { armar(heroi.corpo, arma); trajar(heroi.corpo, roupas); } return !!heroi.corpo;
+    for (const n in corpos) if (n !== nome && corpos[n]) { corpos[n].m.visible = corpos[n].pe.visible = false; if (corpos[n].emVisuais) visuais.tirar(corpos[n]); }
+    heroi.corpo = nome && corpos[nome] || null; if (heroi.corpo) { armar(heroi.corpo, arma); trajar(heroi.corpo, roupas); heroi.corpo.visuais = enfeites || null; } return !!heroi.corpo;
   }
 
   // corpo 3D de outro jogador: anda para onde o servidor manda. por() devolve false enquanto o modelo não chegou
@@ -594,13 +594,13 @@
     modelo3d(nome + '_leve').then(m => { if (saiu) return; c = ator3d(m, 0, 0, { x: null }); c.longe = true; atores.splice(atores.indexOf(c), 1); c.boneco.corpo.frustumCulled = true; if (simples()) baratear(c.m); }).catch(e => { console.error(e); });
     return {
       nome,
-      por(x, z, arma, alfa, roupas) {
+      por(x, z, arma, alfa, roupas, enfeites) {
         if (!c) return false; const t = agora(), dt = Math.min(.1, t - antes); antes = t;
         if (c.x !== null && Math.hypot(x - c.x, z - c.z) > .002) { andou = t; c.olha = Math.atan2(x - c.x, z - c.z); }
-        c.x = x; c.z = z; c.anda = t - andou < .15; c.lugar = viajando ? null : 'cidade'; c.material.transparent = alfa < 1; c.material.opacity = alfa; c.boneco.contorno.visible = !leve; armar(c, arma); trajar(c, roupas); desenhar3d(c, dt); return true;
+        c.x = x; c.z = z; c.anda = t - andou < .15; c.lugar = viajando ? null : 'cidade'; c.material.transparent = alfa < 1; c.material.opacity = alfa; c.boneco.contorno.visible = !leve; armar(c, arma); trajar(c, roupas); c.visuais = enfeites || null; desenhar3d(c, dt); return true;
       },
-      esconder() { if (c) c.m.visible = c.pe.visible = false; },
-      tirar() { saiu = true; if (!c) return; cena.remove(c.m, c.pe); c.arma = null; trajar(c); c.boneco.soltar(); c.material.dispose(); (c.pinturaArma || []).forEach(p => p.dispose()); c.pe.geometry.dispose(); c.pe.material.dispose(); }
+      esconder() { if (!c) return; c.m.visible = c.pe.visible = false; if (c.emVisuais) visuais.esconder(c); },
+      tirar() { saiu = true; if (!c) return; if (c.emVisuais) visuais.tirar(c); cena.remove(c.m, c.pe); c.arma = null; trajar(c); c.boneco.soltar(); c.material.dispose(); (c.pinturaArma || []).forEach(p => p.dispose()); c.pe.geometry.dispose(); c.pe.material.dispose(); }
     };
   }
 
@@ -633,6 +633,7 @@
   }
   addEventListener('resize', medir);
 
+  const visuais = window.Visuais?.({ cena, tempo: U.tempo, escala: escTraco, calmo }); // só a página que carrega visuais.js tem
   const luta = window.Luta({ T, cena, cam, heroi, livre, tBrilho, calmo, altura: (x, z) => window.Rio.altura(x, z), desenharCorpo: desenhar3d, pintar: corDoAtor });
   // a câmera desliza do passeio para a luta e de volta
   function camaraDaLuta(dt) {
@@ -702,6 +703,7 @@
     else if (CAPITAL && !la && !estatua.t && Math.hypot(heroi.x, heroi.z) < 4.6) acao = { tipo: 'cristal', texto: 'Tocar no Cristal de Mana' };
     else if (!la && C.PORTAL && Math.hypot(heroi.x - C.PORTAL.x, heroi.z - C.PORTAL.z) < 3) acao = { tipo: 'portal', texto: 'Usar o portal' };
     else if (!la && (W.acoes || []).some(a => Math.hypot(heroi.x - a.x, heroi.z - a.z) < a.r && (acao = a.ac))) ;
+    else if (CAPITAL && !la && Math.hypot(heroi.x - 55.4, heroi.z - 30.6) < 3.3) acao = { tipo: 'torre', texto: 'Entrar na Torre' };
     else if (CAPITAL && !la && Math.hypot(heroi.x + 46, heroi.z - 32.6) < 3) acao = { tipo: 'coliseu', texto: 'Entrar no Coliseu' };
     else if (la ? !sala.dentroDe && Math.hypot(heroi.x, heroi.z - 5) < 1.7 : porta) acao = la ? { tipo: 'sair', texto: 'Sair para a rua' } : { tipo: 'entrar', sala: porta, texto: 'Entrar: ' + SALAS[porta].placa };
     quadros++; if (ms - marca > 1000) { fps = Math.round(quadros * 1000 / (ms - marca)); marca = ms; quadros = 0; if (ms - inicio > 2500) { baixos = fps < 25 ? baixos + 1 : 0; if (baixos > 1 && !leve && !escolheu) { qualidade(true); baixos = -2; } else if (baixos > 1 && (leve || escolheu || escolhida) && escala > .7) { escala -= .2; baixos = -1; medir(); } } }

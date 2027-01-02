@@ -669,6 +669,7 @@ class MotorMultiplayer {
         this.socket.on('registroRegiaoConfirmado', (dados) => {
             clearTimeout(this.timeoutRegistroRegiao);
             if (dados?.total) window.totalJogadoresOnline = Number(dados.total);
+            this.scene.efeitos = dados?.efeitos || null; // aura, brilho e rastro que o herói usa
             window.sincronizarIdiomaChat?.();
             this.atualizarPilula();
         });
@@ -1474,6 +1475,7 @@ class MotorMultiplayer {
         outro.skinBaseKey = skinAtual;
         outro.skinDesejadaKey = skinDesejada;
         outro.equip = info.equip || [];
+        outro.efeitos = info.efeitos || null;
         outro.direcaoParadaEspecial = 'down';
         outro.indiceParadaEspecial = 0;
 

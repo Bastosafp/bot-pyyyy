@@ -198,7 +198,7 @@
         flecha.visible = pose.flecha > .5; flecha.position.copy(meio); flecha.quaternion.setFromUnitVectors(FRENTE, p.set(0, 0, .03).sub(meio).normalize());
       };
     }
-    return { grupo, ossos: O, corpo, contorno, mover, recomecar() { atual = null; }, vestir, segurar, soltar() { esq.dispose(); } };
+    return { grupo, preso, ossos: O, corpo, contorno, mover, recomecar() { atual = null; }, vestir, segurar, soltar() { esq.dispose(); } };
   }
 
   window.Esqueleto = { carregar, criar, frasco, moeda, tenaz, pergaminho, tesoura, machado, picareta, cesta, colher, caldeirao, novaFlecha, SOLTA, MOVIMENTOS, GOLPE, DURA, espessura };

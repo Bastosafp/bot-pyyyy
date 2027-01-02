@@ -127,9 +127,37 @@
     C.SOLIDOS.push([x - 1.8, z - .6, x + 1.8, z + .8]);
   }
 
+  // Torre dos Cem Andares: cinco blocos de pedra escura, cada vez mais finos, com uma escada que sobe por fora em volta deles.
+  function cemAndares(x, z) {
+    const P = [0x7d7893, 0x77718f, 0x706a8b, 0x696287, 0x625a83], R0 = 3.8, H = 5.4, raio = b => R0 - b * .46, N = 20;
+    const roda = (mat, y, a, b, h, cor, lados = N, ao) => { const g = new T.CylinderGeometry(a, b, h, lados, 1), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * a * 2.6, u.getY(i) * h * .42); por(mat, g, TR(0, y, 0), cor, ao); };
+    dentro(TR(x, 0, z), () => {
+      for (let i = 0; i < 3; i++) roda('pedra', .16 + i * .3, R0 + 1.25 - i * .32, R0 + 1.35 - i * .32, .32, 0x8d879c, 28, .7);
+      for (let b = 0; b < 5; b++) {
+        const r = raio(b), y = .9 + b * H; roda('pedra', y + H / 2, r - .12, r, H, P[b], N, b ? .9 : .7);
+        roda('pedra', y + H - .05, r + .22, r, .5, 0x9a94aa); roda('metal', y + H + .25, r + .2, r + .2, .14, OURO);
+        for (let i = 0; i < 8; i++) { const a = (i + (b % 2) * .5) * Math.PI / 4; if (!b && !i) continue; dentro(TR(0, 0, 0, a), () => { // janela em arco acesa, com a moldura de pedra
+          const d = r - .06; C.vao(0, y + 3.3, d + .04, .62, 1.5, [0x58b8ff, 0x6f8cff, 0x9a6cff, 0xc45cff, 0xff5a9a][b]); for (const s of [1, -1]) caixa('pedra', s * .42, y + 3.3, d + .04, .2, 1.7, .3, 0xa39db2); caixa('pedra', 0, y + 4.2, d + .05, 1.15, .26, .36, 0xa39db2); caixa('pedra', 0, y + 2.45, d + .08, 1.1, .16, .44, 0xa39db2); }); }
+      }
+      for (let i = 0; i < 8; i++) if (i) dentro(TR(0, 0, 0, i * Math.PI / 4 + .39), () => { caixa('pedra', 0, 1.9, R0 + .1, .9, 3.8, .9, 0x6f6a84, { ao: .6 }); caixa('pedra', 0, 4.1, R0 - .05, .7, .7, .7, 0x8d879c, { rx: .5 }); });
+      // a escada que sobe em caracol
+      const voltas = 3.4, n = 92; for (let i = 0; i < n; i++) { const k = i / n, a = .75 + k * voltas * 6.2832, y = .9 + k * H * 5, r = raio(Math.min(4, Math.floor(k * 5))); dentro(TR(0, 0, 0, a), () => { caixa('pedra', 0, y, r + .3, 1.15 * r / R0 + .12, .2, .85, 0xb3adbf); if (i % 3 === 0) caixa('metal', 0, y + .45, r + .68, .07, .8, .07, OURO); }); }
+      // portão: arco de pedra, runas acesas e a passagem de mana
+      dentro(TR(0, .9, R0 - .1), () => {
+        C.vao(0, 1.55, .34, 2, 3.1, 0x7b5cff); for (const s of [1, -1]) { caixa('pedra', s * 1.35, 1.7, .3, .72, 3.4, .9, 0x9a94aa, { ao: .7 }); for (let i = 0; i < 4; i++) { caixa('runa', s * 1.35, .6 + i * .72, .77, .07, .42, .04, 0xbfe6ff, { rz: i % 2 ? .5 : 0 }); caixa('runa', s * 1.35 + .09, .68 + i * .72, .77, .05, .24, .04, 0xbfe6ff, { rz: i % 2 ? -.6 : .9 }); } estandarte(s * 2.35, 2.2, .55, .9, 2.6, 0x4b2c8f, 'reino'); }
+        caixa('pedra', 0, 3.6, .3, 3.7, .55, 1, 0xa39db2); caixa('metal', 0, 3.93, .3, 3.9, .12, 1.1, OURO); for (let i = -2; i < 3; i++) por('metal', new T.OctahedronGeometry(i ? .18 : .34), TR(i * .75, i ? 4.15 : 4.35, .5), i ? OURO : 0x9a6cff);
+        for (let i = 0; i < 3; i++) caixa('pedra', 0, -.15 - i * .3, 1.35 + i * .42, 3.6 + i * .6, .3, 1, 0xa39db2);
+      });
+      // coroa de pontas e o cristal do alto
+      const alto = .9 + H * 5, rt = raio(4); for (let i = 0; i < 8; i++) dentro(TR(0, 0, 0, i * Math.PI / 4), () => { por('pedra', new T.ConeGeometry(.36, 2.6, 4), TR(0, alto + 1.5, rt + .05, 0, .16), 0x8d879c); });
+      por('runa', new T.OctahedronGeometry(1.15), new T.Matrix4().makeScale(1, 1.9, 1).setPosition(0, alto + 3.2, 0), 0xc9a6ff); for (let i = 0; i < 4; i++) por('runa', new T.OctahedronGeometry(.28), TR(Math.sin(i * 1.57 + .5) * 1.9, alto + 2.6 + i % 2 * .9, Math.cos(i * 1.57 + .5) * 1.9), 0x9fd0ff);
+    });
+    C.REDONDOS.push([x, z, R0 + .9]); for (const s of [1, -1]) { estatua(x + s * 2.9, z + R0 + 3.4); poste(x + s * 3.3, z + R0 + 6); }
+  }
+
   // [x, z, raio, nome no alto, quanto a câmera sobe para não ficar atrás de uma casa]
   const LUGARES = [[0, 0, 6.5, 'Praça do Cristal de Mana'], [0, -38, 9, 'Castelo de Eldora'], [-42, -32, 9, 'Guilda dos Aventureiros', .3], [53, -30, 7, 'Catedral de Eldora'], [-46, 26, 9, 'Coliseu'], [43, 36, 8, 'Sede do Clã', .1], [-43, -2, 5.5, 'Loja de Skins', .2], [13, -2, 5.5, 'Mercado do Aventureiro', .34], [-14, -18.6, 5.5, 'Loja do Reino', .34], [13, -18.6, 5.5, 'Casa de Alquimia', .34], [-14.5, -1.5, 5, 'Taverna de Eldora', .32],
-    [-12.5, 31, 6, 'Forja'], [12.5, 31, 6, 'Refino'], [-27, 32, 5.5, 'Tenda do Merlin', .24], [6.2, -6, 3.2, 'Portal das Regiões'], [0, 43, 5, 'Portão da Capital'], [0, 57, 7, 'Ponte para a Pradaria Inicial']];
-  function construir() { guilda(); igreja(); coliseu(-46, 24.6, 6.9); sede(); skins(); portal(6.2, -8); window.Rio.ponte(); for (const [x, z] of [[-48.5, -25], [50.5, -25], [-38, 30.2], [33.5, 36.5], [-2.8, 48], [2.8, 48]]) poste(x, z); banco(-36, 29.8, .4); }
+    [-12.5, 31, 6, 'Forja'], [12.5, 31, 6, 'Refino'], [-27, 32, 5.5, 'Tenda do Merlin', .24], [55.4, 31.5, 7, 'Torre dos Cem Andares', 0, 3], [6.2, -6, 3.2, 'Portal das Regiões'], [0, 43, 5, 'Portão da Capital'], [0, 57, 7, 'Ponte para a Pradaria Inicial']];
+  function construir() { guilda(); igreja(); coliseu(-46, 24.6, 6.9); sede(); skins(); portal(6.2, -8); window.Rio.ponte(); for (const [x, z] of [[-48.5, -25], [50.5, -25], [-38, 30.2], [33.5, 36.5], [-2.8, 48], [2.8, 48]]) poste(x, z); banco(-36, 29.8, .4); cemAndares(55.4, 22.8); }
   window.Marcos = { construir, portal, LUGARES };
 })();

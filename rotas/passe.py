@@ -7,6 +7,7 @@ from modules.game_data.season_pass import (
     NIVEIS_PASSE_POR_TEMPORADA,
     RECOMPENSAS_PASSE,
 )
+from modules.game_data import efeitos_visuais
 from modules.game_data.skins import SKIN_SHOP_CATALOG
 from modules.game_data.visuais_temporada import BANNERS_ESPECIAIS, CAMPO, TEMPORADA, itens_da_temporada
 
@@ -66,6 +67,7 @@ def api_status_loja_skins(user_id):
         "descricao": item["description"],
         "custo": item["cost"],
     } for item in SKIN_SHOP_CATALOG.values() if genero in item["gender_variants"]]
+    possuidos, em_uso = efeitos_visuais.possuidos(jogador), efeitos_visuais.em_uso(jogador)
     return jsonify({
         "sucesso": True,
         "fragmentos": max(0, int(jogador.get("skin_fragments", 0) or 0)),
@@ -74,6 +76,10 @@ def api_status_loja_skins(user_id):
         "genero": genero,
         "skins": skins,
         "gemas": max(0, int(jogador.get("gems", 0) or 0)),
+        "efeitos": [{
+            "id": efeito_id, **item, "imagem": f"/static/images/efeitos/{efeito_id}.webp",
+            "possui": efeito_id in possuidos, "em_uso": em_uso.get(item["parte"]) == efeito_id,
+        } for efeito_id, item in efeitos_visuais.EFEITOS.items()],
         "temporada": {
             "fim": TEMPORADA["fim"].isoformat(),
             "itens": [{
@@ -92,19 +98,45 @@ def api_comprar_visual_da_temporada():
     if erro:
         return erro
     visual_id = str(dados.get("visual_id", ""))
-    item = itens_da_temporada(_genero_chave(jogador)).get(visual_id)
+    efeito = efeitos_visuais.EFEITOS.get(visual_id)
+    item = efeito or itens_da_temporada(_genero_chave(jogador)).get(visual_id)
     if not item:
         return jsonify({"sucesso": False, "erro": "Este visual não está à venda agora."}), 404
-    campo = CAMPO[item["tipo"]]
+    campo = efeitos_visuais.CAMPO if efeito else CAMPO[item["tipo"]]
+    usar = {"$set": {f"{efeitos_visuais.EM_USO}.{efeito['parte']}": visual_id}} if efeito else {}  # efeito comprado já sai em uso
     resultado = users_collection.update_one(
         {"_id": jogador["_id"], "gems": {"$gte": item["gemas"]}, campo: {"$ne": visual_id}},
-        {"$inc": {"gems": -item["gemas"]}, "$addToSet": {campo: visual_id}},
+        {"$inc": {"gems": -item["gemas"]}, "$addToSet": {campo: visual_id}, **usar},
     )
     if not resultado.modified_count:
         ja_tem = visual_id in ((users_collection.find_one({"_id": jogador["_id"]}) or {}).get(campo) or [])
         return jsonify({"sucesso": False, "erro": "Você já possui este visual." if ja_tem else f"Você precisa de {item['gemas']} Gemas."}), 400
     _clear_pass_player_cache(jogador["_id"])
+    if efeito:
+        return jsonify({"sucesso": True, "message": f"{item['nome']} é seu e já está em uso! Volte ao mapa para ver."})
     return jsonify({"sucesso": True, "message": f"{item['nome']} é seu! Vista em Mochila & Perfil, na opção de customizar."})
+
+
+@passe_bp.route('/api/loja-skins/efeito', methods=['POST'])
+def api_usar_efeito():
+    """Usa ou tira uma aura, um brilho de arma ou um rastro que a pessoa já tem."""
+    dados = request.get_json(silent=True) or {}
+    jogador, erro = _jogador_da_sessao(dados.get("user_id"), exigir_csrf=True)
+    if erro:
+        return erro
+    efeito_id = str(dados.get("visual_id", ""))
+    efeito = efeitos_visuais.EFEITOS.get(efeito_id)
+    if not efeito:
+        return jsonify({"sucesso": False, "erro": "Este efeito não existe."}), 404
+    campo = f"{efeitos_visuais.EM_USO}.{efeito['parte']}"
+    if dados.get("usar") is True:
+        filtro, mudanca = {efeitos_visuais.CAMPO: efeito_id}, {"$set": {campo: efeito_id}}
+    else:
+        filtro, mudanca = {campo: efeito_id}, {"$unset": {campo: ""}}
+    if not users_collection.update_one({"_id": jogador["_id"], **filtro}, mudanca).matched_count:
+        return jsonify({"sucesso": False, "erro": "Você não tem este efeito ou ele não está em uso."}), 400
+    _clear_pass_player_cache(jogador["_id"])
+    return jsonify({"sucesso": True, "message": f"{efeito['nome']} {'em uso' if dados.get('usar') is True else 'guardado'}."})
 
 
 @passe_bp.route('/api/loja-skins/resgatar', methods=['POST'])

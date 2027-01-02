@@ -29,7 +29,7 @@
             seguro: (x, z) => z < 45 || Math.hypot(x, z - 69.5) < 6, // dentro dos muros e na saída para a Pradaria nenhum monstro persegue
             letreiros: [[256, 228], [1374, 1823], [1792, 2074], [1921, 1152], [1921, 1189], [371, 1159]],
             pontos: { coliseu: { p2: [320, 1794], x: -46, y: 3.2, z: 32.4 }, estatua: { p2: [1601, 1181], x: 0, y: 6, z: 0 }, cla: { p2: [2978, 2008], x: 43, y: 5, z: 34.5 }, merlin: { p2: [785, 1828], npc: 'merlin' }, flora: { p2: [1344, 625], npc: 'flora' } },
-            toques: [{ x: 6.2, z: -8, w: 1.6, h: 3.6, r: 3, z1: -6.2, ac: { tipo: 'portal' } }, { x: -46, z: 31.6, w: 2, h: 4, r: 2.8, z1: 32.6, ac: { tipo: 'coliseu' } }, { x: 0, z: 0, w: 1.8, h: 6, r: 4.5, z1: 0, ac: { tipo: 'cristal' } }]
+            toques: [{ x: 6.2, z: -8, w: 1.6, h: 3.6, r: 3, z1: -6.2, ac: { tipo: 'portal' } }, { x: -46, z: 31.6, w: 2, h: 4, r: 2.8, z1: 32.6, ac: { tipo: 'coliseu' } }, { x: 55.4, z: 27.2, w: 2.4, h: 5, r: 3, z1: 30.4, ac: { tipo: 'torre' } }, { x: 0, z: 0, w: 1.8, h: 6, r: 4.5, z1: 0, ac: { tipo: 'cristal' } }]
         },
         pradaria_inicial: {
             pagina: 'pradaria.html', titulo: 'Pradaria Inicial em 3D', lado: 120, ...RETA,
@@ -93,7 +93,7 @@
     // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
     function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); const corpo = CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'); return { corpo, arma: armaDe(vestido), roupas: roupasDe(vestido, corpo) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 50, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 51, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -186,7 +186,7 @@
         ouvir(c, cena.events, 'render', () => devolver(c));
         ligarDedos(c); criarBotoes(c);
         c.quadro.style.visibility = 'visible';
-        if (cena.isRespawn && !cena.jaRenasceu && M.renascer) { cena.jaRenasceu = true; c.renasce = 'espera'; M.renascer.preparar(); c.ultimo = [cena.player.x, cena.player.y]; }
+        if (cena.isRespawn && M.renascer) { cena.isRespawn = false; c.renasce = 'espera'; M.renascer.preparar(); c.ultimo = [cena.player.x, cena.player.y]; }
         if (window.EldoraCenas?.vaiAbrir()) { M.deitar?.(); escreverPosicao(c); } // jogador novo: a tela de carregamento já abre no quarto
         cena.tentarFinalizarCarregamentoMapa?.();
     }
@@ -238,7 +238,7 @@
             x = v.x / VEL_2D; y = v.y / VEL_2D; if (Math.hypot(x, y) > .04) c.depois = null;
         }
         const vestido = window.perfilDadosGlobais?.equipamentos?.map(e => e.base_id);
-        M.corpo3d(CORPOS[cena.skinBaseAtual || cena.skinAtiva], armaDe(vestido), roupasDe(vestido, CORPOS[cena.skinBaseAtual || cena.skinAtiva]));
+        M.corpo3d(CORPOS[cena.skinBaseAtual || cena.skinAtiva], armaDe(vestido), roupasDe(vestido, CORPOS[cena.skinBaseAtual || cena.skinAtiva]), cena.efeitos);
         moverNpcs(c);
         const andava = M.heroi.anda;
         M.quadro(tempo, dt / 1000, { x, y, preso: !!preso }, ritmo);
@@ -347,7 +347,7 @@
     function vizinhoEm3d(c, o, x, z) {
         const nome = corpoDoOutro(o); let v = c.vizinhos.get(o);
         if (v?.nome !== nome) { v?.tirar(); c.vizinhos.set(o, v = c.M.vizinho(nome)); }
-        return v.por(x, z, armaDe(o.equip), o.alpha, roupasDe(o.equip, nome));
+        return v.por(x, z, armaDe(o.equip), o.alpha, roupasDe(o.equip, nome), o.efeitos);
     }
     function desenharFiguras(c, tempo) {
         const { cena, M } = c, h = M.heroi, giro = M.giro(), vivos = new Set(), perto = escolherVizinhos(c, tempo), juntos = new Set();
@@ -532,6 +532,7 @@
         else if (a.tipo === 'sair') M.ir('cidade');
         else if (a.tipo === 'portal') { const p = cena.portalManager?.portais?.[0]; if (p) comHeroiEm(c, p.sprite.x + p.sprite.displayWidth / 2, p.sprite.y - 20, () => cena.portalManager.usarPortal(p)); }
         else if (a.tipo === 'coliseu') { const o = cena.interativo?.objetosInterativos.find(q => q.acao === 'abrir_coliseu_pvp'); if (o) cena.interativo.interagirComObjeto(o); }
+        else if (a.tipo === 'torre') window.Torre?.abrir();
         else if (a.tipo === 'cristal') { const o = cena.interativo?.objetosInterativos.find(q => q.eEstatuaPedroca); if (o) cena.interativo.interagirComObjeto(o); }
     }
     function comHeroiEm(c, x, y, fn) { const p = c.cena.player, a = [p.x, p.y]; p.x = x; p.y = y; try { fn(); } finally { p.x = a[0]; p.y = a[1]; } }
