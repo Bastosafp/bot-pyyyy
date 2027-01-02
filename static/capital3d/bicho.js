@@ -47,11 +47,11 @@
   const LADINHO = { acenar: 'parado', conversar: 'parado', trabalhar: 'parado', atirar: 'jogar' };
 
   function criar(modelo) {
-    const { ossos: nomes, juntas } = modelo, grupo = new T.Group(), J = n => new T.Vector3(...juntas[n]), bones = nomes.map(n => { const b = new T.Bone(); b.name = n; return b; }), O = Object.fromEntries(nomes.map((n, i) => [n, bones[i]]));
+    const { ossos: nomes, juntas, caida = [-.55, -.75], firme: dobra = 1 } = modelo, grupo = new T.Group(), J = n => new T.Vector3(...juntas[n]), bones = nomes.map(n => { const b = new T.Bone(); b.name = n; return b; }), O = Object.fromEntries(nomes.map((n, i) => [n, bones[i]]));
     for (const n of nomes) { const pai = PAI[n]; O[n].position.copy(pai ? J(n).sub(J(pai)) : J(n)); (pai ? O[pai] : grupo).add(O[n]); }
     grupo.updateMatrixWorld(true); const esq = new T.Skeleton(bones), corpo = new T.SkinnedMesh(modelo.geo, modelo.material), contorno = new T.SkinnedMesh(modelo.geo, modelo.material); for (const m of [corpo, contorno]) { m.bind(esq, new T.Matrix4()); m.frustumCulled = false; } grupo.add(corpo); contorno.visible = false;
     // o rabo veio torto no modelo: cada pedaço nasce girado para trás e para baixo
-    const reto = (a, b, y) => new T.Quaternion().setFromUnitVectors(J(b).sub(J(a)).normalize(), new T.Vector3(0, y, -1).normalize()), torto = { rabo: reto('rabo', 'rabo2', -.55), rabo2: reto('rabo2', 'ponta', -.75) }, desfaz = { rabo2: torto.rabo.clone().invert() };
+    const reto = (a, b, y) => new T.Quaternion().setFromUnitVectors(J(b).sub(J(a)).normalize(), new T.Vector3(0, y, -1).normalize()), torto = { rabo: reto('rabo', 'rabo2', caida[0]), rabo2: reto('rabo2', 'ponta', caida[1]) }, desfaz = { rabo2: torto.rabo.clone().invert() };
     const firme = Object.fromEntries(nomes.map(n => [n, new T.Quaternion()])), e = new T.Euler(), q = new T.Quaternion(), p = new T.Vector3(), solas = {}; for (const k of 'ft') solas[k] = ['E', 'D'].map(s => [O[k + 3 + s], J(k + 4 + s).sub(J(k + 3 + s))]);
     const base = J('corpo'), altura = { f: 0, t: 0 }; let relogio = Math.random() * 3, atual = null, solto = 0;
     const baixa = k => Math.min(...solas[k].map(([b, v]) => grupo.worldToLocal(b.localToWorld(p.copy(v))).y)), vao = juntas.f1E[2] - juntas.t1E[2];
@@ -66,7 +66,7 @@
       mover(nome, dt, direto) {
         nome = LADINHO[nome] || nome; if (nome !== atual) { atual = nome; if (DURA[nome]) relogio = 0; } relogio += dt;
         const pose = MOVIMENTOS[nome](direto === undefined ? relogio : direto), k = direto === undefined ? 1 - Math.exp(-dt * (DURA[nome] ? 28 : 13)) : 1; solto += ((pose.livre || 0) - solto) * k;
-        for (const n of nomes) { const [x, y, z] = pose[n] || [0, 0, 0]; q.setFromEuler(e.set(x, y, z)); if (torto[n]) q.multiply(torto[n]); if (desfaz[n]) q.premultiply(desfaz[n]); firme[n].slerp(q, k); O[n].quaternion.copy(firme[n]); }
+        for (const n of nomes) { const [x, y, z] = pose[n] || [0, 0, 0], d = n === 'pescoco' || n === 'cabeca' ? dobra : 1; q.setFromEuler(e.set(x * d, y * d, z * d)); if (torto[n]) q.multiply(torto[n]); if (desfaz[n]) q.premultiply(desfaz[n]); firme[n].slerp(q, k); O[n].quaternion.copy(firme[n]); }
         chao(pose.pula || 0); return pose;
       }
     };
