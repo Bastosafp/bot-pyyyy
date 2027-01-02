@@ -93,7 +93,7 @@
     // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
     function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); const corpo = CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'); return { corpo, arma: armaDe(vestido), roupas: roupasDe(vestido, corpo) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 44, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 45, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);

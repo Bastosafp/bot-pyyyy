@@ -1882,6 +1882,21 @@ GOLPE_PROPRIO = {
     "slime_terra": "terremoto_local",
     "slime_escuridao": "drenar_vida",
     "goblin_batedor": "golpe_sujo",
+    # Pradaria
+    "slime_azul": "gosma_pegajosa", "slime_brilhante": "gosma_pegajosa", "slime_eletrico": "gosma_pegajosa",
+    "slime_venenoso": "ferrao_toxico", "slime_magma": "bola_de_fogo_menor", "rei_slime": "esmagar",
+    # Floresta Sombria
+    "lobo_magro": "mordida_feroz", "lobo_alfa": "garras_dilacerantes", "xama_goblin": "laminas_de_vento",
+    "cogumelo_gigante": "drenar_vida", "ent_jovem": "terremoto_local", "espectro_do_bosque": "toque_frio",
+    "javali_com_presas": "investida_brutal",
+    # Pedreira de Granito
+    "kobold_escavador": "golpe_sujo", "gargula_de_vigia": "garras_dilacerantes", "golem_de_pedra_pequeno": "terremoto_local",
+    "tatu_de_rocha": "investida_brutal", "salamandra_de_pedra": "mordida_feroz", "basilisco_jovem": "ferrao_toxico",
+    # Campos de Linho
+    "espantalho_vivo": "drenar_vida", "gnomo_de_jardim_travesso": "golpe_sujo", "lobisomem_campones": "garras_dilacerantes",
+    "banshee_dos_campos": "grito_amedrontador", "passaro_roc_gigante": "laminas_de_vento", "verme_de_seda": "teia_apris",
+    # Pico do Grifo
+    "corvo_carniceiro_gigante": "garras_dilacerantes",
 }
 
 # ==============================================================================

@@ -474,23 +474,25 @@
     };
   }
   // monstro com corpo de gente: anda para onde vai, encara o jogador que chega perto e de vez em quando ameaça com um golpe
+  const UIVA = ['lobo_magro', 'lobo_alfa', 'lobisomem_campones', 'xama_goblin', 'espectro_do_bosque', 'banshee_dos_campos']; // de vez em quando uiva, grita ou ergue o cajado, mesmo sem ninguém por perto
   function gente(modelo) {
     const material = pintura3d(modelo), b = (modelo.patas ? window.Bicho : window.Esqueleto).criar({ ...modelo, material }), m = b.grupo; b.contorno.visible = false; b.corpo.frustumCulled = true; m.name = 'monstro'; cena.add(m);
     if (modelo.arma) { b.segurar(modelo.arma); for (const s of modelo.arma.escudo ? 'DE' : 'D') b.ossos['mao' + s].children[b.ossos['mao' + s].children.length - 1].children[1].visible = false; }
-    let olha = rnd(-.7, .7), gira = olha, antes = agora(), troca = antes + rnd(2, 5), golpe = 0, andou = 0, ux = null, uz = null, ligeiro = 0;
+    const uiva = UIVA.includes(modelo.id), gestos = modelo.arma ? ['atacar'] : ['atacar', 'socar']; if (uiva) gestos.push('conjurar');
+    let olha = rnd(-.7, .7), gira = olha, antes = agora(), troca = antes + rnd(2, 5), golpe = 0, gesto = 'atacar', andou = 0, ux = null, uz = null, ligeiro = 0;
     return {
-      m, material, gente: true, deNovo() { b.recomecar(); },
+      m, material, gente: true, id: modelo.id, deNovo() { b.recomecar(); },
       posar(x, y, z, tam, ang, p, dt) {
         const d = ang - gira; antes = agora(); olha = ang; ux = uz = null; gira += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10);
-        b.corpo.geometry = modelo.geo; m.position.set(x, y + p.alto, z); m.rotation.set(0, gira, 0, 'YXZ'); m.scale.setScalar(tam / 2); material.transparent = false; b.mover(p.agora ? 'correr' : p.faz, calmo && !p.acao ? 0 : dt);
+        b.corpo.geometry = modelo.geo; m.position.set(x, y + p.alto, z); m.rotation.set(0, gira, 0, 'YXZ'); m.scale.setScalar(tam / 2); if (p.rola) { const c = tam * .42, s = Math.sin(p.rola) * c; m.rotation.x = p.rola; m.position.x -= s * Math.sin(gira); m.position.z -= s * Math.cos(gira); m.position.y += c * (1 - Math.cos(p.rola)); } material.transparent = false; b.mover(p.agora ? 'correr' : p.faz, calmo && !p.acao ? 0 : dt);
       },
       viver(x, y, z, tam) {
         const t = agora(), dt = Math.min(.1, t - antes), dx = heroi.x - x, dz = heroi.z - z, longe = Math.hypot(dx, dz), perto = lugar === 'cidade' && longe < 5; antes = t;
         if (ux !== null && Math.hypot(x - ux, z - uz) > .002) { ligeiro += (Math.hypot(x - ux, z - uz) / Math.max(.008, dt) - ligeiro) * .2; andou = t; olha = Math.atan2(x - ux, z - uz); } ux = x; uz = z; const anda = t - andou < .15;
-        if (!anda && perto) olha = Math.atan2(dx, dz); if (t > troca) { troca = t + (perto ? rnd(2.5, 4.5) : rnd(3, 6)); if (perto && !anda && !calmo) golpe = t + window.Esqueleto.GOLPE; else if (!anda) olha = giro + rnd(-.9, .9); }
+        if (!anda && perto) olha = Math.atan2(dx, dz); if (t > troca) { troca = t + (perto ? rnd(2.5, 4.5) : rnd(3, 6)); if (perto && !anda && !calmo) golpe = t + window.Esqueleto.DURA[gesto = gestos[Math.random() * gestos.length | 0]]; else if (uiva && !anda && !calmo && Math.random() < .3) golpe = t + window.Esqueleto.DURA[gesto = 'conjurar']; else if (!anda) olha = giro + rnd(-.9, .9); }
         const r = olha - gira; gira += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 7); m.position.set(x, y, z); m.rotation.y = gira; m.scale.setScalar(tam / 2); material.transparent = material.opacity < 1;
         if (modelo.geoLonge) b.corpo.geometry = simples() && longe > (b.corpo.geometry === modelo.geo ? 7 : 6) ? modelo.geoLonge : modelo.geo;
-        if (longe < 16) b.mover(anda ? (modelo.patas && ligeiro > 2.4 ? 'correr' : 'andar') : t < golpe ? 'atacar' : 'parado', calmo && !anda ? 0 : dt); return 0;
+        if (longe < 16) b.mover(anda ? (modelo.patas && ligeiro > 2.4 ? 'correr' : 'andar') : t < golpe ? gesto : 'parado', calmo && !anda ? 0 : dt); return 0;
       },
       morrer() { // cai de costas (ou de lado, se tem quatro patas) e some
         const t1 = agora(); material.transparent = true; morrendo.add(function passo() {

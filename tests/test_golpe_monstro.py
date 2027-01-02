@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from modules.combat.golpe_monstro import cura_do_golpe, dano_do_golpe, sortear_golpe
-from modules.game_data.monsters import GOLPE_PROPRIO, MONSTER_SKILLS_DB
+from modules.game_data.monsters import GOLPE_PROPRIO, MONSTER_SKILLS_DB, MONSTERS_DATA
 
 
 class Dado:
@@ -17,9 +17,17 @@ class Dado:
 
 
 class GolpeMonstroTest(unittest.TestCase):
-    def test_golpes_existem_e_sao_diferentes(self):
-        self.assertTrue(all(s in MONSTER_SKILLS_DB for s in GOLPE_PROPRIO.values()))
-        self.assertEqual(len(set(GOLPE_PROPRIO.values())), len(GOLPE_PROPRIO))
+    def test_todo_golpe_ligado_tem_dano_e_monstro_de_verdade(self):
+        ids = {m["id"] for lista in MONSTERS_DATA.values() for m in lista}
+        for monstro, golpe in GOLPE_PROPRIO.items():
+            with self.subTest(monstro):
+                self.assertIn(monstro, ids)
+                self.assertIn("damage_mult", MONSTER_SKILLS_DB[golpe])
+
+    def test_golpe_proprio_soma_no_maximo_um_quinto_no_dano_medio(self):
+        for golpe in set(GOLPE_PROPRIO.values()):
+            ficha = MONSTER_SKILLS_DB[golpe]
+            self.assertLessEqual(ficha["chance"] * (ficha["damage_mult"] - 1), 0.2 + 1e-9, golpe)
 
     def test_sai_conforme_a_chance(self):
         self.assertEqual(sortear_golpe("slime_verde", Dado(0.0))["id"], "gosma_pegajosa")
