@@ -74,6 +74,9 @@ ARMAS = {'machado_rustico': {'comprimento': .86, 'meio': .089, 'cabo': (.24, .42
          'escudo_gnomo': {'comprimento': .74, 'cabo': (.45, .55), 'fino': 1, 'brilho': 1.3, 'afasta': .1},  # afasta = escudo: fica do lado de fora da mao esquerda
          'cajado_xama': {'comprimento': 1.5, 'cabo': (.38, .5), 'fino': .8, 'brilho': 1.15, 'emPe': True},
          'adaga_sorrateira': {'comprimento': .68, 'cabo': (.15, .305), 'fino': .8, 'brilho': 1.3, 'par': True},  # par = uma em cada mão
+         'martelo_thorek': {'comprimento': .95, 'cabo': (.2, .42), 'fino': .72, 'brilho': 1.1, 'oficio': True},  # oficio = continua na mão quando a pessoa trabalha
+         'cajado_merlin': {'comprimento': 1.72, 'cabo': (.36, .47), 'fino': .85, 'meio': .016, 'brilho': 1.6, 'vira': True, 'emPe': True},
+         'cajado_selene': {'comprimento': 1.6, 'cabo': (.38, .5), 'fino': .8, 'brilho': 1.1, 'emPe': True},
          'cajado_necromante': {'comprimento': 1.75, 'cabo': (.30, .42), 'fino': .8, 'couro': (.27, .17, .11), 'brilho': 1.35, 'emPe': True},
          'cajado_esperanca': {'comprimento': 1.9, 'cabo': (.25, .37), 'fino': .85, 'linho': True, 'brilho': 1.1, 'emPe': True},
          'alaude_simples': {'comprimento': .85, 'cabo': (.22, .32), 'fino': 1, 'raso': .6, 'brilho': 1.3, 'toca': True},  # toca = instrumento: fica na frente do corpo, com a boca na origem (cabo); raso = achata o fundo, que não cabia entre o peito e a mão
@@ -125,6 +128,60 @@ MONSTROS = {'mob_goblin_batedor': {
     'soma': {}, 'raio': (.2, .18, .18, .2), 'ombro': (.26, .36), 'pescoco': (1.26, 1.34), 'inclina': .35, 'saia': 9, 'fora': (.56, .3), 'centro': .5,
     'ondeCauda': lambda x, y, z: passa(z, -.18, -.32) * (y < .68) * ((x < .17) | (z < -.28)),
     'ondeAsa': lambda x, y, z: (y > .72) * passa(x, .12, .26) * np.where(y < 1.04, (x > .8) | (z < -.3), np.where(y < 1.28, (x > .6) | (z < -.24), (x > .6) | (z < -.05 + (x - .35) * .25)))},
+  # moradores: o mesmo esqueleto. ondeCapa = quanto cada ponto é capa: tem osso próprio, preso nos ombros
+  'npc_varek': {
+    'meio': {'quadril': (0, .62, 0), 'tronco': (0, .8, 0), 'cabeca': (0, 1.33, 0), 'capa': (0, 1.2, -.17)},
+    'lado': {'braco': (.3, 1.17, -.02), 'antebraco': (.42, .95, -.03), 'mao': (.55, .76, 0), 'ponta': (.62, .6, .03), 'palma': (.6, .67, .02), 'perna': (.15, .55, 0), 'canela': (.165, .38, 0), 'pe': (.18, .13, -.02)},
+    'soma': {}, 'raio': (.15, .12, .11, .13), 'ombro': (.2, .3), 'pescoco': (1.33, 1.39), 'inclina': .35, 'saia': .5, 'fora': (.44, .3), 'centro': .08, 'claro': .82,
+    'ondeCapa': lambda x, y, z: passa(y, 1.24, 1.1) * (x < .42 + (.8 - y) * .4) * ((z < np.where(y > .95, -.15, np.where(y > .5, -.235, -.17))) | ((x > .31) & (z < -.03) & (y < .95)))},
+  'npc_selene': {
+    'meio': {'quadril': (0, .55, .02), 'tronco': (0, .68, .02), 'cabeca': (0, 1.1, .05), 'capa': (0, .86, -.2)},
+    'lado': {'braco': (.27, .88, 0), 'antebraco': (.42, .79, .05), 'mao': (.56, .73, .09), 'ponta': (.68, .63, .14), 'palma': (.645, .645, .12), 'perna': (.16, .45, .03), 'canela': (.17, .28, .03), 'pe': (.17, .13, .03),
+             'dedo1': (.665, .7, .175), 'dedo1b': (.695, .667, .2), 'dedo1c': (.725, .635, .225), 'dedo2': (.67, .685, .145), 'dedo2b': (.7, .645, .158), 'dedo2c': (.73, .605, .17), 'dedo3': (.655, .665, .11), 'dedo3b': (.68, .625, .11), 'dedo3c': (.705, .585, .11),
+             'dedo4': (.625, .66, .075), 'dedo4b': (.64, .63, .07), 'dedo4c': (.655, .595, .065), 'polegar': (.565, .69, .17), 'polegarb': (.575, .655, .195), 'polegarc': (.585, .625, .225)},
+    'soma': {}, 'raio': (.14, .14, .17, .16), 'ombro': (.24, .36), 'pescoco': (1.1, 1.14), 'saia': .2, 'fora': (.4, .5), 'centro': .04, 'punho': .068, 'forro': (.215, .62, .35, .28, .25, .18, .01, (.24, .07, .3)),
+    'ondeCabeca': lambda x, y, z: np.where((z > .1) & (x < .3), passa(y, 1., 1.05), passa(y, 1.11, 1.14)),
+    'ondeCapa': lambda x, y, z: passa(y, .87, .74) * ((z < -.19 - np.maximum(.7 - y, 0) * .3) | ((x > .31 + (.7 - y) * .4) & (z < -.045 + (.7 - y) * .25)))},
+  'npc_thorek': {
+    'meio': {'quadril': (0, .56, 0), 'tronco': (0, .72, 0), 'cabeca': (0, 1.33, .02)},
+    'lado': {'braco': (.4, 1.15, -.02), 'antebraco': (.57, .9, 0), 'mao': (.67, .68, .08), 'ponta': (.68, .43, .14), 'palma': (.61, .5, .13), 'perna': (.22, .5, 0), 'canela': (.23, .32, -.01), 'pe': (.25, .15, -.04)},
+    'soma': {}, 'raio': (.3, .2, .17, .18), 'ombro': (.28, .36), 'pescoco': (1.3, 1.36), 'saia': .42, 'fora': (.46, .3), 'centro': -.05,
+    'ondeCabeca': lambda x, y, z: passa(y + .95 * np.maximum(z, 0), 1.31, 1.35) * ((y > 1.45) | (x < .28 + (y - 1.18) * .35))},
+  'npc_paracelso': {  # tira = faces jogadas fora: as lentes vieram opacas na frente dos olhos
+    'meio': {'quadril': (0, .58, 0), 'tronco': (0, .74, 0), 'cabeca': (0, 1.1, .02), 'capa': (0, .6, -.12)},
+    'lado': {'braco': (.23, .97, 0), 'antebraco': (.39, .8, .03), 'mao': (.53, .71, .07), 'ponta': (.62, .56, .09), 'palma': (.58, .59, .1), 'perna': (.14, .52, 0), 'canela': (.14, .32, 0), 'pe': (.15, .13, -.01),
+             'dedo1': (.615, .62, .135), 'dedo1b': (.64, .57, .155), 'dedo1c': (.65, .53, .17), 'dedo2': (.62, .6, .1), 'dedo2b': (.64, .55, .11), 'dedo2c': (.65, .5, .12), 'dedo3': (.6, .58, .065), 'dedo3b': (.615, .535, .07), 'dedo3c': (.62, .5, .072),
+             'dedo4': (.555, .59, .03), 'dedo4b': (.565, .55, .025), 'dedo4c': (.57, .51, .022), 'polegar': (.52, .65, .15), 'polegarb': (.535, .61, .175), 'polegarc': (.54, .57, .195)},
+    'soma': {}, 'raio': (.13, .12, .14, .13), 'ombro': (.19, .29), 'pescoco': (1.1, 1.14), 'saia': lambda x, y, z: (y > .5) | (x > .235) | (z < -.13), 'fora': (.31, .5), 'centro': .04, 'punho': .07,
+    'ondeCabeca': lambda x, y, z: np.where(z < -.09, passa(y, 1.09, 1.12), passa(y + .34 * np.maximum(z + .09, 0), 1.15, 1.18)),
+    'preso': lambda x, y, z: (x > .25) & (x < .375) & (y < .6) & (y > .42), 'ondeCapa': lambda x, y, z: passa(y, .6, .46) * (z < -.16),
+    'tira': lambda p, n: (p[:, 2] > .37) & (p[:, 2] < .392) & (np.abs(n[:, 2]) > .9) & (np.hypot(np.abs(p[:, 0]) - .15, p[:, 1] - 1.39) < .115)},
+  'npc_flora': {  # capa = a ponta do cabelo comprido, que balança nas costas
+    'meio': {'quadril': (0, .74, 0), 'tronco': (0, .92, 0), 'cabeca': (0, 1.32, 0), 'capa': (0, 1.2, -.14)},
+    'lado': {'braco': (.19, 1.17, .02), 'antebraco': (.33, .98, .03), 'mao': (.43, .85, .045), 'ponta': (.55, .73, .05), 'palma': (.48, .775, .05), 'perna': (.11, .6, .03), 'canela': (.11, .36, .03), 'pe': (.11, .14, .01),
+             'dedo1': (.5, .795, .085), 'dedo1b': (.525, .765, .09), 'dedo1c': (.55, .735, .09), 'dedo2': (.505, .79, .055), 'dedo2b': (.53, .76, .057), 'dedo2c': (.555, .725, .057), 'dedo3': (.5, .78, .03), 'dedo3b': (.52, .755, .022), 'dedo3c': (.54, .728, .018),
+             'dedo4': (.48, .775, .01), 'dedo4b': (.495, .755, -.004), 'dedo4c': (.515, .737, -.012), 'polegar': (.43, .79, .09), 'polegarb': (.45, .765, .11), 'polegarc': (.455, .74, .125)},
+    'soma': {}, 'centro': .1, 'raio': (.13, .1, .075, .08), 'ombro': (.17, .27), 'saia': lambda x, y, z: (y > .44) & ~((np.abs(x - .11) < .105) & (np.abs(z - .04) < .11) & (y < .72)), 'fora': (.25, .6),
+    'preso': lambda X, y, z: cabelo_flora(y, z) | (y > .44) & (np.abs(X) < np.interp(y, (.45, .78, .87, .93), (.45, .345, .3, .2))),
+    'ondeCabeca': lambda x, y, z: np.where(cabelo_flora(y, z), passa(y, 1.02, 1.38), passa(y, 1.28, 1.34)),
+    'ondeCapa': lambda x, y, z: cabelo_flora(y, z) * passa(y, 1.2, .95)},
+  'npc_lyria': {
+    'meio': {'quadril': (0, .86, 0), 'tronco': (0, 1.04, .03), 'cabeca': (0, 1.37, 0)},
+    'lado': {'braco': (.17, 1.25, 0), 'antebraco': (.31, 1.08, 0), 'mao': (.42, .94, 0), 'ponta': (.55, .82, -.005), 'palma': (.465, .885, 0), 'perna': (.1, .72, .03), 'canela': (.1, .42, .01), 'pe': (.1, .14, 0),
+             'dedo1': (.47, .885, .033), 'dedo1b': (.505, .86, .039), 'dedo1c': (.54, .83, .044), 'dedo2': (.475, .875, .005), 'dedo2b': (.515, .85, -.002), 'dedo2c': (.55, .82, -.007), 'dedo3': (.47, .875, -.025), 'dedo3b': (.5, .85, -.042), 'dedo3c': (.53, .822, -.053),
+             'dedo4': (.45, .885, -.045), 'dedo4b': (.47, .86, -.065), 'dedo4c': (.49, .832, -.083), 'polegar': (.41, .91, .055), 'polegarb': (.425, .88, .078), 'polegarc': (.437, .855, .095)},
+    'soma': {}, 'raio': (.11, .12, .1, .08), 'ombro': (.13, .22), 'saia': lambda x, y, z: (y > .53) & ~((np.abs(x - .1) < .09) & (np.abs(z - .03) < .1) & (y < .75)), 'fora': (.25, .8), 'punho': .05,
+    'preso': lambda X, y, z: (y > .5) & ((np.abs(X) < np.interp(y, (.55, .7, .8, .88, .95, 1, 1.04, 1.05), (.5, .46, .4, .36, .3, .25, .2, 0))) | (y < 1) & (z > .11) | (y < 1.15) & (z < -.09)),
+    'ondeCabeca': lambda x, y, z: passa(y - np.where(z < -.06, 1.27, 1.35), -.015, .015)},
+  'npc_merlin': {  # a barba é da cabeça: o corte acompanha a linha dela sobre o peito
+    'meio': {'quadril': (0, .58, 0), 'tronco': (0, .72, 0), 'cabeca': (0, 1.12, .02), 'capa': (0, .88, -.2)},
+    'lado': {'braco': (.28, .92, 0), 'antebraco': (.42, .8, .06), 'mao': (.53, .72, .13), 'ponta': (.64, .56, .18), 'palma': (.58, .61, .175), 'perna': (.16, .48, .02), 'canela': (.16, .3, .02), 'pe': (.18, .14, 0),
+             'dedo1': (.6, .62, .225), 'dedo1b': (.635, .575, .24), 'dedo1c': (.655, .53, .255), 'dedo2': (.61, .61, .19), 'dedo2b': (.645, .56, .2), 'dedo2c': (.665, .515, .205), 'dedo3': (.61, .6, .14), 'dedo3b': (.64, .56, .143), 'dedo3c': (.665, .52, .145),
+             'dedo4': (.595, .605, .095), 'dedo4b': (.625, .57, .093), 'dedo4c': (.645, .54, .092), 'polegar': (.515, .67, .225), 'polegarb': (.52, .635, .26), 'polegarc': (.525, .6, .285)},
+    'soma': {'bracoD': [0, 0, -.35], 'maoD': [.3, -.55, 0]}, 'raio': (.15, .15, .17, .14), 'ombro': (.25, .36), 'pescoco': (1.1, 1.14), 'saia': .24, 'fora': (.37, .53), 'punho': .08,
+    'ondeCabeca': lambda x, y, z: np.maximum(passa(y - np.interp(z, (-.6, -.28, -.2, -.1, .03, .12, .25, .4), (1.05, 1.09, 1.125, 1.165, 1.13, 1.11, .955, .78)), -.015, .015), (x < .08) & (z > .285) & (y > .69) & (y < 1)),
+    'preso': lambda x, y, z: (z > .15) & (x > .18) & (x < .42) & (y < .57),
+    'ondeCapa': lambda x, y, z: passa(y, .87, .72) * ((z < -.225 - np.maximum(.7 - y, 0) * .13) | ((x > .31 + (.7 - y) * .3) & (z < np.where(y > .65, -.12, -.04 + (.6 - y) * .35))))},
   'mob_espantalho_vivo': {
     'meio': {'quadril': (0, .62, 0), 'tronco': (0, .8, -.02), 'cabeca': (0, 1.18, .03)},
     'lado': {'braco': (.27, 1.03, -.02), 'antebraco': (.43, .9, 0), 'mao': (.57, .79, .08), 'ponta': (.72, .57, .18), 'palma': (.63, .71, .14), 'perna': (.15, .55, 0), 'canela': (.2, .33, 0), 'pe': (.23, .13, 0)},
@@ -712,11 +769,12 @@ def pesos_monstro(v, arestas, cor, juntas):
     if 'raio' in juntas:
         nos = [j[k] for k in ('braco', 'antebraco', 'mao', 'ponta')]; perto = np.full(len(v), np.inf)
         for a, b, ra, rb in zip(nos, nos[1:], juntas['raio'], juntas['raio'][1:]): d = b - a; t = np.clip(((e - a) @ d) / (d @ d), 0, 1); perto = np.minimum(perto, np.linalg.norm(e - a - t[:, None] * d, axis=1) - ra - (rb - ra) * t)
-        braco = passa(perto, .04, 0) * passa(x, *juntas['ombro']); cabeca = juntas['ondeCabeca'](x, y, v[:, 2]) if 'ondeCabeca' in juntas else np.maximum(passa(y + juntas.get('inclina', 0) * v[:, 2], *juntas['pescoco']), (x ** 2 + v[:, 2] ** 2 > juntas.get('aba', 9) ** 2) & (y > juntas['pescoco'][0])); braco = np.maximum(braco, (x > juntas.get('fora', (juntas['ombro'][1] + .16,))[0]) & (y > juntas.get('fora', (0, 0))[1])) * (1 - cabeca); saia = y > juntas['saia']; pele[:] = True
+        braco = passa(perto, .04, 0) * passa(x, *juntas['ombro']); cabeca = juntas['ondeCabeca'](x, y, v[:, 2]) if 'ondeCabeca' in juntas else np.maximum(passa(y + juntas.get('inclina', 0) * v[:, 2], *juntas['pescoco']), (x ** 2 + v[:, 2] ** 2 > juntas.get('aba', 9) ** 2) & (y > juntas['pescoco'][0])); braco = np.maximum(braco, (x > juntas.get('fora', (juntas['ombro'][1] + .16,))[0]) & (y > juntas.get('fora', (0, 0))[1])) * (1 - cabeca); saia = juntas['saia'](x, y, v[:, 2]) if callable(juntas['saia']) else y > juntas['saia']; pele[:] = True
     else: braco = np.where(y > .93, passa(x, .24, .36), x > .31 + (.95 - y) * .2) * (y < 1.15) * (y > .42) * ~lenco; cabeca = passa(y, 1.135, 1.165) * ~lenco * (1 - braco); saia = ~pele & (y > .33)
     if 'preso' in juntas: braco = braco * ~juntas['preso'](v[:, 0], y, v[:, 2])
     corpo = (1 - braco) * (1 - cabeca); tronco = passa(y, .68, .82)
     perna = corpo * np.where(saia, passa(y, .66, .4) * .4, passa(y, .6, .5)); cotovelo, pulso, joelho, pe = corte('braco', 'antebraco', 'mao', .05), corte('antebraco', 'mao', 'ponta', .03) * pele, corte('perna', 'canela', 'pe', .05) * ~saia, passa(y, .17, .1)
+    if 'punho' in juntas: d = j['ponta'] - j['mao']; u = ((e - j['mao']) @ d) / (d @ d); pulso = pulso * ((np.linalg.norm(e - j['mao'] - u[:, None] * d, axis=1) < juntas['punho']) | (u > .35))  # a boca larga da manga não vira com a mão
     if 'preso' in juntas: perna = perna * ~juntas['preso'](v[:, 0], y, v[:, 2])
     if 'cauda' in juntas: perna, joelho, pe = corpo * passa(y, .68, .3), passa(y, .45, .25), pe * 0
     W[:, i('cabeca')] = cabeca; W[:, i('tronco')] = (corpo - perna) * tronco; W[:, i('quadril')] = (corpo - perna) * (1 - tronco)
@@ -727,6 +785,7 @@ def pesos_monstro(v, arestas, cor, juntas):
         W[:, i('braco' + s)] = b * (1 - cotovelo); W[:, i('antebraco' + s)] = b * cotovelo * (1 - pulso); W[:, i('perna' + s)] = p * (1 - joelho); W[:, i('canela' + s)] = p * joelho * (1 - pe); W[:, i('pe' + s)] = p * joelho * pe
         for n, d in enumerate(dedos): f1, f2 = (qual == n) * passa(base[n][1], -.02, .02), passa(meio[n][1], -.015, .015); W[:, i(d + s)], W[:, i(d + 'b' + s)] = mao * f1 * (1 - f2), mao * f1 * f2
         W[:, i('mao' + s)] = mao - sum(W[:, i(d + b + s)] for d in dedos for b in ('', 'b'))
+    if 'ondeCapa' in juntas: m = juntas['ondeCapa'](x, y, v[:, 2]) * 1.; W *= (1 - m)[:, None]; W[:, i('capa')] = m
     if 'ondeAsa' in juntas:
         m = juntas['ondeAsa'](x, y, v[:, 2]) * 1.; W *= (1 - m)[:, None]
         for s, l in (('E', v[:, 0] > 0), ('D', v[:, 0] <= 0)): W[:, i('asa' + s)] = m * l
@@ -760,7 +819,9 @@ def arma(entrada, nome, tri=3000, lado=512):
     if 'ouro' in a: k = (pts[:, 2] < (a['ouro'] - (c0 + c1) / 2) * a['comprimento']) & (cor.max(1) > .42) & (cor[:, 0] < cor[:, 1] * 1.6); cor[k] = np.outer(cor[k].max(1), (.86, .6, .22))
     luz = cor[couro].max(1); cor = np.clip(cor * a['brilho'], 0, 1); cor[couro] = np.clip(np.outer(luz / np.median(luz), a['couro']), 0, 1) if 'couro' in a else 0  # a IA avermelha o couro
     o.merge_vertices(merge_tex=True, merge_norm=True); partes = trimesh.graph.connected_components(o.face_adjacency, nodes=np.arange(len(o.faces))); o.update_faces(np.concatenate([p for p in partes if len(p) > 200])); o.remove_unreferenced_vertices()
-    malha = rigido(o, nome, tri, lado, pts, nor, cor, None, {k: True for k in ('emPe', 'par', 'toca') if a.get(k)} if {'emPe', 'par', 'toca'} & a.keys() else {'arco': [round((a['centro'] - a['corda'][0]) * a['comprimento'] / 2, 3), *[round((y / 2 - (c0 + c1) / 2) * a['comprimento'], 3) for y in a['corda'][1:]]], 'aljava': a['aljava']} if 'corda' in a else None, tapa=((-9,) * 3, (9,) * 3) if 'afasta' in a else None); print('arma', *malha, 'couro', couro.sum())
+    malha = rigido(o, nome, tri, lado, pts, nor, cor, None, {k: True for k in ('emPe', 'par', 'toca', 'oficio') if a.get(k)} if {'emPe', 'par', 'toca', 'oficio'} & a.keys() else {'arco': [round((a['centro'] - a['corda'][0]) * a['comprimento'] / 2, 3), *[round((y / 2 - (c0 + c1) / 2) * a['comprimento'], 3) for y in a['corda'][1:]]], 'aljava': a['aljava']} if 'corda' in a else None, tapa=((-9,) * 3, (9,) * 3) if 'afasta' in a else None); print('arma', *malha, 'couro', couro.sum())
+
+cabelo_flora = lambda y, z: (y > .83) & (z < np.interp(y, (1.2, 1.3), (-.097, -.05)))
 
 def banshee(p, cor):
     """A IA sujou a pele de marrom: volta a pálida do desenho, com olhos amarelos e a boca do grito; a faixa rosada do peito vira pano."""
@@ -772,17 +833,57 @@ def banshee(p, cor):
     tinta(elipse(.118, 1.575, .075, .07), (.62, .5, .42), .6); tinta(elipse(.118, 1.575, .056, .056), (.16, .1, .07)); tinta(elipse(.116, 1.57, .046, .046), (.95, .78, .12)); tinta(elipse(.116, 1.558, .036, .026), (1, .95, .45), .6); tinta(elipse(.116, 1.573, .019, .024), (.1, .06, .03)); tinta(np.hypot((p[:, 0] - np.sign(p[:, 0]) * .116 + .016) / .012, (y - 1.592) / .012), (1, 1, 1))
     palpebra = y - 1.606 + (x - .118) * .45 + ((x - .118) * 5) ** 2 * .1; olho = elipse(.118, 1.578, .07, .072); tinta(np.where(palpebra > 0, olho, 9), clara * .93); tinta(np.where(olho < 1, np.abs(palpebra) / .008, 9), (.16, .1, .07), .4); tinta(np.where((x > .05) & (x < .17), np.abs(y - 1.69 + (x - .05) * .4) / .01, 9), (.62, .46, .24), .4); tinta(elipse(0, 1.462, .04, .034), (.5, .25, .2)); tinta(elipse(0, 1.46, .031, .026), (.17, .06, .06)); return cor
 
+def lyria(p, cor):
+    """Pele e cabelo vieram do mesmo rosa: clareia a pele, rosa mais frio no cabelo, e põe pupila e brilho nos olhos."""
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]; cor = cor.copy(); viz = cKDTree(p).query(p, 16, workers=-1)[1]; r = cor[:, 1] / cor[:, 0].clip(.01); liso = r[viz].mean(1); azul = cor[:, 2] > cor[:, 0]
+    corpo = (y < 1.29) & (r > .66) & (r < .82) & (cor[:, 0] > .85) & (cor[:, 2] > .55); rosto = (y > 1.3) & (y < 1.66) & (x < .18) & (z > .03) & (liso > .605) & ~azul; pele = corpo | rosto
+    cabelo = (y > 1.29) & ~pele & (r < .76) & ~azul & (cor[:, 0] > .3); cor[pele] = np.clip(cor[pele] * (1.03, 1.2, 1.15), 0, 1); cor[cabelo] = np.clip(cor[cabelo] * (1.06, 1.1, 1.24), 0, 1); f = (z > .06) & (y > 1.45) & (y < 1.66)
+    def tinta(d, c, macio=.2): w = passa(d, 1, 1 - macio)[:, None] * f[:, None]; cor[:] = cor * (1 - w) + np.array(c) * w
+    lado = np.sign(p[:, 0]); e = lambda cx, cy, a, h: np.hypot((p[:, 0] - lado * .104 - cx) / a, (y - cy) / h)
+    tinta(e(0, 1.54, .034, .026), (.5, .72, .98), .7); tinta(e(0, 1.555, .019, .026), (.08, .09, .25)); tinta(e(-.016, 1.577, .0125, .013), (1, 1, 1)); tinta(e(.014, 1.53, .007, .007), (1, 1, 1))
+    return cor
+
+# Rosto dos moradores. pele = cor média que a pele deve ter, da altura 'acima' para cima. olhos = (centro x, centro y, largura, altura, cor da íris), iguais dos dois lados
+GENTE = {'npc_flora': {'acima': 1, 'cabelo': (lambda x, y, z: (x ** 2 + (y - 1.62) ** 2 + (z + .01) ** 2 < .27 ** 2) & (z < -.04) & (y < 1.74) | (x < .15) & (y > 1.03) & (y < 1.4) & (z < -.03) & (z > -.1), (.42, .17, .06), 'tudo'), 'espelha': (.03, .2, 1.4, 1.62)},
+         'npc_varek': {'pele': (.86, .6, .45), 'olhos': (.1, 1.573, .047, .037, (.62, .34, .1))},
+         'npc_paracelso': {'pele': (.76, .53, .4), 'acima': 1.12, 'cabelo': (lambda x, y, z: (z < -.01) | (y > 1.66) & (z < .2), (.27, .26, .26)), 'olhos': (.145, 1.395, .088, .096, (.36, .62, .22), .42, .366)}}  # no fim: tamanho da íris e até que z vai o olho (o aro dos óculos fica na frente)
+
+def gente(p, nor, cor, pele=None, olhos=None, acima=1.38, cabelo=None, espelha=None):
+    """Acerta o rosto que a IA escureceu ou manchou: clareia a pele e pinta olhos limpos no lugar dos que vieram borrados."""
+    x, y = np.abs(p[:, 0]), p[:, 1]; cor = cor.copy()
+    if pele: k = (y > acima) & (cor[:, 0] > cor[:, 2] * 1.35) & (cor.max(1) > .14); cor[k] = np.clip(cor[k] * np.array(pele) / np.median(cor[k], 0), 0, 1)
+    if cabelo: k = (y > acima) & cabelo[0](x, y, p[:, 2]) & ((cor[:, 0] > cor[:, 2] * 1.25) | (len(cabelo) > 2)); cor[k] = cabelo[1]  # couro cabeludo que aparecia entre os fios
+    if espelha: a, b, c, d = espelha; k = (x > a) & (x < b) & (y > c) & (y < d) & (p[:, 2] > .1); e, r = k & (p[:, 0] > 0), k & (p[:, 0] < 0); q, u = p[e][:, :2], cor[e]; frente = p[e][:, 2] > p[e][:, 2][cKDTree(q).query(q, 40, workers=-1)[1]].max(1) - .012; cor[r] = u[frente][cKDTree(q[frente]).query(p[r][:, :2] * [-1, 1], workers=-1)[1]]  # só a camada da frente do olho; um olho veio manchado: copia o outro
+    if olhos:
+        cx, cy, a, h, iris, tam, ate = (*olhos, 1, 9)[:7]; f = (p[:, 2] > .1) & (p[:, 2] < ate) & (nor[:, 2] > -.1); d = lambda u, v, k=1, j=None: np.hypot((x - u) / (a * k), (y - v) / (h * (j or k))); r = d(cx, cy)
+        def tinta(d, c, macio=.15): w = passa(d, 1, 1 - macio)[:, None] * f[:, None]; cor[:] = cor * (1 - w) + np.array(c) * w
+        tinta(d(cx, cy, 1.3), np.median(cor[f & (r > 1.5) & (r < 2.1) & (cor.max(1) > .4)], 0), .3); tinta(r, (.96, .95, .92)); b = h * tam; redondo = lambda k, v=0: np.hypot(x - cx * .97, y - cy - v * b) / (b * k)
+        tinta(redondo(.86), np.array(iris) * .55); tinta(redondo(.72), iris); tinta(redondo(.5, -.3), np.clip(np.array(iris) * 1.35, 0, 1), .6); tinta(redondo(.4), (.08, .05, .04)); tinta(np.hypot(p[:, 0] - np.sign(p[:, 0]) * cx * .97 + b * .28, y - cy - b * .35) / (b * .24), (1, 1, 1))
+        tinta(np.where(y > cy + h * .15, np.abs(r - 1.02) / .17, 9), (.14, .08, .06), .4); tinta(np.where(y < cy - h * .5, np.abs(r - 1) / .1, 9), (.45, .27, .2), .6)
+    return cor
+
+def forro(medidas):
+    """Saia rasgada mostrava o fundo: um cone por dentro fecha o vão. medidas = base, topo, raios x e z de cada um, centro z e cor."""
+    y0, y1, x0, z0, x1, z1, cz = medidas[:7]; a = np.linspace(0, 2 * np.pi, 25)[:-1]; anel = lambda y, rx, rz: np.stack([np.sin(a) * rx, a * 0 + y, np.cos(a) * rz + cz], 1); i = np.arange(24); j = (i + 1) % 24
+    return trimesh.Trimesh(np.concatenate([anel(y0, x0, z0), anel(y1, x1, z1)]), np.concatenate([np.stack([i, j, j + 24], 1), np.stack([i, j + 24, i + 24], 1)]), process=False)
+
 def monstro(entrada, nome, tri=4000, lado=512, desenho=None):
     """Monstro: base no chão, olhando para +z. Sem ossos (slimes) tem altura 1 e só amassa e estica; em MONSTROS tem altura 2 e usa o esqueleto universal."""
     m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = np.asarray(m.vertices, float), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
-    v = (v - [(v[:, 0].min() + v[:, 0].max()) / 2, v[:, 1].min(), (v[:, 2].min() + v[:, 2].max()) / 2]) / np.ptp(v[:, 1]); f = so_pele(v, f, chao=True); v = v * (2 if nome in MONSTROS else 1) - [0, 0, MONSTROS.get(nome, {}).get('centro', 0)]
+    v = (v - [(v[:, 0].min() + v[:, 0].max()) / 2, v[:, 1].min(), (v[:, 2].min() + v[:, 2].max()) / 2]) / np.ptp(v[:, 1])
+    if 'tira' in MONSTROS.get(nome, {}): q = v * 2 - [0, 0, MONSTROS[nome].get('centro', 0)]; k = MONSTROS[nome]['tira'](q[f].mean(1), trimesh.Trimesh(q, f, process=False).face_normals); f = f[~k]; print('tirou', k.sum())
+    f = so_pele(v, f, chao=True); v = v * (2 if nome in MONSTROS else 1) - [0, 0, MONSTROS.get(nome, {}).get('centro', 0)]
     o = trimesh.Trimesh(v, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1); cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]
+    if 'forro' in MONSTROS.get(nome, {}): q, k = trimesh.sample.sample_surface(forro(MONSTROS[nome]['forro']), 30000, seed=3); pts = np.concatenate([pts, q]); nor = np.concatenate([nor, forro(MONSTROS[nome]['forro']).face_normals[k]]); cor = np.concatenate([cor, np.tile(MONSTROS[nome]['forro'][7], (len(q), 1))])
     if desenho and 'tapa' in ROSTO[nome]:  # o remendo de um furo não tem pintura de onde copiar: ganha pontos com a cor do vizinho, e o desenho pinta por cima
         u, volta = np.unique(v.round(5), axis=0, return_inverse=True); s = trimesh.Trimesh(u, volta.ravel()[f], process=False); s.update_faces(s.nondegenerate_faces()); n = len(s.faces); t = tapar_furos(s, ROSTO[nome]['tapa'])
         if len(t.faces) > n: novos, i = trimesh.sample.sample_surface(trimesh.Trimesh(t.vertices, t.faces[n:], process=False), 60000, seed=2); cor = np.concatenate([cor, cor[cKDTree(pts).query(novos)[1]]]); pts = np.concatenate([pts, novos]); nor = np.concatenate([nor, np.tile((0., 0, 1), (len(novos), 1))])
     if 'lanterna' in MONSTROS.get(nome, {}): x, y, z, r = MONSTROS[nome]['lanterna']; d = np.hypot(pts[:, 0] - x, pts[:, 1] - y) / r; k = (d < 1) & (pts[:, 2] > z); cor[k] = np.array((1, .95, .7)) * (1 - d[k, None]) + np.array((1, .68, .2)) * d[k, None]  # vidro aceso: a IA o fez preto
     if 'limpa' in MONSTROS.get(nome, {}): k = (cor.max(1) > .2) | (pts[:, 1] > MONSTROS[nome]['limpa']); pts, nor, cor = pts[k], nor[k], cor[k]  # a IA sujou a capa de preto: ali vale a cor do vizinho
+    if 'claro' in MONSTROS.get(nome, {}): cor = cor * np.maximum(cor.max(1), .02)[:, None] ** (MONSTROS[nome]['claro'] - 1)  # menor que 1 clareia a pintura que veio escura
+    if nome in GENTE: cor = gente(pts, nor, cor, **GENTE[nome])
     if nome == 'mob_banshee_dos_campos': cor = banshee(pts, cor)
+    if nome == 'npc_lyria': cor = lyria(pts, cor)
     if desenho: cor = por_rosto(pts, nor, cor, ROSTO[nome], desenho)
     o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor, MONSTROS.get(nome), tapa=ROSTO.get(nome, {}).get('tapa')))
 
@@ -800,6 +901,7 @@ def rigido(o, nome, tri, lado, pts, nor, cor, juntas=None, mais=None, tapa=None)
     """Reduz, recorta, pinta e grava uma arma ou um monstro."""
     s = trimesh.Trimesh(*fast_simplification.simplify(np.asarray(o.vertices, np.float32), np.asarray(o.faces, np.int32), target_count=tri, agg=4)); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices()
     if tapa or (juntas and 'tapa' in juntas): s = tapar_furos(s, tapa or juntas['tapa'])
+    if juntas and 'forro' in juntas: s = trimesh.util.concatenate([trimesh.Trimesh(s.vertices, s.faces, process=False), forro(juntas['forro'])])  # depois de reduzir: a redução comia o cone
     nv = np.asarray(s.vertex_normals)
     if nome in LISO:
         s = trimesh.Trimesh(o.vertices, o.faces, process=False)
@@ -831,6 +933,6 @@ def assar(P, N, F, UV, lado, pts, nor, cor, lados=.02):
     vaz = np.argwhere(onde < 0); _, j = cKDTree(np.stack([ys, xs], 1)).query(vaz, workers=-1); tex[vaz[:, 0], vaz[:, 1]] = tex[ys[j], xs[j]]; return tex, len(ys) / lado ** 2
 
 if __name__ == '__main__':
-    (arma if sys.argv[2] in ARMAS else monstro if sys.argv[2].startswith('mob_') else main)(sys.argv[1], sys.argv[2], *map(int, sys.argv[3:5]), *sys.argv[5:6])
+    (arma if sys.argv[2] in ARMAS else monstro if sys.argv[2].startswith(('mob_', 'npc_')) else main)(sys.argv[1], sys.argv[2], *map(int, sys.argv[3:5]), *sys.argv[5:6])
     n = f'modelos/{sys.argv[2]}'; d = json.load(open(n + '.json')); d['pintura'] = hashlib.md5(open(n + '.webp', 'rb').read()).hexdigest()[:8]; json.dump(d, open(n + '.json', 'w'))  # o jogo baixa a pintura de novo quando ela muda
     if sys.argv[2].startswith('mob_'): import olhos; olhos.aplicar(sys.argv[2])

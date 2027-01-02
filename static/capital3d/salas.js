@@ -129,7 +129,7 @@
 
   window.Salas = {
     taverna: { nome: 'Taverna de Eldora', placa: 'Taverna', perto: [-14.5, -2.2], construir: I.taverna, gente: [['barda', -1.7, -2.5], ['cliente1', 2.8, -.9], ['cliente2', -5.9, 2.2], ['cliente3', 6.2, 1.2]] },
-    forja: { nome: 'Forja do Thorek', placa: 'Forja', perto: [-16.3, 33.3], construir: forja, gente: [['thorek', 0, -2.05]] },
+    forja: { nome: 'Forja do Thorek', placa: 'Forja', perto: [-16.3, 33.3], construir: forja, gente: [['thorek', .1, -2.25]] },
     refino: { nome: 'Casa de Refino', placa: 'Refino', perto: [9.9, 33], construir: refino, gente: [['refinador', 2.4, -2.45]] },
     guilda: { nome: 'Guilda dos Aventureiros', placa: 'Guilda', perto: [-42, -32], construir: guilda, gente: [['lyria', 3.3, -2.95, [[3.3, -2.95], [.6, -2.95]]]] },
     cla: { nome: 'Sede do Clã', placa: 'Sede do Clã', perto: [43, 34.5], construir: cla, gente: [['intendente', 4.9, .45]] },

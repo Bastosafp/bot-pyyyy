@@ -178,9 +178,30 @@
     const material = pintura3d(modelo), b = window.Esqueleto.criar({ ...modelo, material }), pe = new T.Mesh(new T.PlaneGeometry(1.25, .95).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tBrilho, color: 0x05060c, transparent: true, opacity: .75, depthWrite: false })); pe.position.y = .06; b.grupo.scale.setScalar(o.escala || 1.1); cena.add(b.grupo, pe);
     const a = Object.assign({ boneco: b, material, m: b.grupo, pe, x, z, olha: 0, anda: false, lugar: 'cidade' }, o); a.giro = a.olha; atores.push(a); return a;
   }
+  // Moradores que já têm corpo 3D e o tamanho de cada um. O modelo chega depois que o mapa abre; se falhar, entra o desenho.
+  const MORADOR_3D = { varek: 1.1, selene: 1.04, thorek: 1.05, paracelso: 1.06, flora: 1, lyria: 1, merlin: 1.12 }, ARMA_MORADOR = { selene: 'cajado_selene', thorek: 'martelo_thorek', merlin: 'cajado_merlin' }, FRASCO = { paracelso: 0x3fbf2c, flora: 0x62d83a }, FERREIRO = 'thorek';
+  const retrato2d = async id => sprites[id] = sprites[id] || await carregar(window.SPRITES[id]);
+  async function morador(id, x, z, o = {}) {
+    const escala = MORADOR_3D[id];
+    if (escala) try {
+      const [m, arma] = await Promise.all([modelo3d('npc_' + id), FRASCO[id] ? window.Esqueleto.frasco(FRASCO[id]) : ARMA_MORADOR[id] && modelo3d(ARMA_MORADOR[id])]); m.geo.computeBoundingSphere(); m.geo.boundingSphere.radius *= 1.4; if (m.geoLonge) m.geoLonge.boundingSphere = m.geo.boundingSphere;
+      const a = ator3d(m, x, z, { ...o, id, escala, morador: m, alt: escala * 1.87 }); a.boneco.corpo.frustumCulled = a.boneco.contorno.frustumCulled = true;
+      if (arma) { a.pinturaArma = [pintura3d(arma)]; a.boneco.segurar({ ...arma, material: a.pinturaArma[0] }); }
+      if (id === FERREIRO) { a.faisca = brilho(0xffb03a, 1.1); a.faisca.position.set(-.04, 1, .98); a.faisca.material.opacity = 0; a.m.add(a.faisca); } return;
+    } catch (e) { console.error(e); }
+    ator(await retrato2d(id), x, z, { id, ...o });
+  }
+  // de perto, o morador olha para a pessoa e acena uma vez; na conversa, gesticula
+  function viverMorador(a, dt) {
+    const d = Math.hypot(heroi.x - a.x, heroi.z - a.z), fala = falando === a;
+    if (a.id === FERREIRO) { a.fase = (a.fase || 0) + dt; a.olha = 0; a.faz = calmo ? null : a.golpe > 0 || (!fala && a.fase % 14 < 10.5) ? 'trabalhar' : fala ? 'conversar' : null; return; } // bate na bigorna e descansa um pouco
+    if (d > 7) a.viu = false; else if (d < 3.4 && !a.viu) { a.viu = true; a.acena = calmo ? 0 : 1.8; }
+    if (!a.rota) a.olha = fala || d < 3.4 ? Math.atan2(heroi.x - a.x, heroi.z - a.z) : 0; if (a.acena > 0) a.acena -= dt; a.faz = fala ? 'conversar' : a.acena > 0 && !a.anda ? 'acenar' : null;
+  }
   function desenhar3d(a, dt) {
     a.m.visible = a.pe.visible = a.lugar === lugar; if (!a.m.visible) return;
-    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 14); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; a.boneco.mover(a.faz ? a.faz : a.golpe > 0 ? 'atacar' : a.anda ? 'correr' : 'parado', dt); if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); (a.pinturaArma || []).forEach(p => p.color.copy(a.material.color)); for (const n in a.traje) a.traje[n]?.color.copy(a.material.color);
+    const longe = a.morador ? Math.hypot(heroi.x - a.x, heroi.z - a.z) : 0; if (a.morador) { a.boneco.contorno.visible = !leve && longe < 8; if (a.morador.geoLonge) a.boneco.corpo.geometry = simples() && longe > (a.boneco.corpo.geometry === a.morador.geo ? 7 : 6) ? a.morador.geoLonge : a.morador.geo; }
+    const r = a.olha - a.giro; a.giro += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * (a.morador ? 6 : 14)); const y = a.lugar === 'cidade' ? window.Rio.altura(a.x, a.z) : 0; a.m.position.set(a.x, .04 + (a.piso || 0) + y, a.z); a.m.rotation.y = a.giro; a.pe.position.y = .06 + y * 1.06; a.pe.position.x = a.x; a.pe.position.z = a.z; const gesto = longe < 18 && a.boneco.mover(a.faz ? a.faz : a.golpe > 0 ? 'atacar' : a.anda ? (a.morador ? 'andar' : 'correr') : 'parado', dt); if (a.faisca) a.faisca.material.opacity = ((gesto && gesto.bate) || 0) ** 2 * .9; if (a.golpe > 0) a.golpe -= dt; corDoAtor(a, a.material); (a.pinturaArma || []).forEach(p => p.color.copy(a.material.color)); for (const n in a.traje) a.traje[n]?.color.copy(a.material.color);
   }
   function desenharAtor(a, dt, giro) {
     if (a.boneco) return desenhar3d(a, dt);
@@ -261,7 +282,7 @@
     const d = SALAS[k], g = new T.Group(), s = d.construir(); O.fechar(g); d.grupo = g; cena.add(g); sala = Object.assign(d, s);
     if (d.fogo.length) particulas(d.fogo, 34, 2, 0xff7a22, g); for (const l of d.velas) { const b = brilho(0xffa64a, .75); b.position.copy(l); b.material.opacity = .8; g.add(b); }
     if (d.fogo.length) { const c = brilho(0xff7a22, 5); c.position.copy(d.fogo[0]); c.position.y = 1; c.material.opacity = .35; g.add(c); }
-    for (const [id, x, z, rota] of d.gente) { ator(sprites[id], x, z, { id: NOMES[id] ? id : undefined, pose: true, braco: id === 'thorek' && [sprites.thorek_braco, -.291, .445], alt: 2.2, piso: ['thorek', 'barda'].includes(id) || !NOMES[id] ? 0 : .42, lugar: k, rota, // quem atende no balcão fica num degrau
+    for (const [id, x, z, rota] of d.gente) { (NOMES[id] ? morador : (k, ...r) => ator(sprites[k], ...r))(id, x, z, { pose: true, braco: id === 'thorek' && sprites.thorek_braco && [sprites.thorek_braco, -.291, .445], alt: 2.2, piso: ['thorek', 'barda'].includes(id) || !NOMES[id] ? 0 : .42, lugar: k, rota, // quem atende no balcão fica num degrau
       aceno: ACENO[id] }); if (!rota) d.redondos.push([x, z, .3]); }
     if (simples()) baratear(g); if (!d.luzes || d.luzes.length < 3) console.error('Sala com menos de 3 luzes: ' + k);
   }
@@ -316,15 +337,15 @@
     for (let i = 0; !calmo && W.borboletas && i < 7; i++) { const g = new T.Group(), mb = new T.MeshBasicMaterial({ color: W.borboletas[i % W.borboletas.length], side: T.DoubleSide }), a = new T.Mesh(gb, mb), b = new T.Mesh(gb, mb); b.scale.x = -1; g.add(a, b); cidade.add(g); borboletas.push({ g, a, b, f: i * 1.7, x: 1e9, z: 0, ocupado }); }
 
     await respiro('Chamando os moradores'); const S = window.SPRITES, im = {};
-    if (CAPITAL) await moradoresDaCapital(S, im); else for (const [id, x, z, o] of W.gente) ator(await carregar(S[id]), x, z, { id, ...o });
+    if (CAPITAL) await moradoresDaCapital(S, im); else for (const [id, x, z, o] of W.gente) morador(id, x, z, o);
     luz.dir.set(...HORAS.tarde.dir).normalize(); misturarLuz(1); qualidade(escolhida ? escolhida === 'leve' : fraca || toque); // no celular o alto fica perto de 14 FPS e o leve, de 52
   }
   async function moradoresDaCapital(S, im) {
-    await Promise.all(['varek', 'selene', 'thorek', 'thorek_braco', 'paracelso', 'merlin', 'flora', 'lyria', 'barda', 'cliente1', 'cliente2', 'cliente3', 'estatua', 'refinador', 'mercadora', 'intendente', 'costureira'].map(async k => { im[k] = sprites[k] = await carregar(S[k]); }));
+    await Promise.all(['barda', 'cliente1', 'cliente2', 'cliente3', 'estatua', 'refinador', 'mercadora', 'intendente', 'costureira'].map(async k => { im[k] = sprites[k] = await carregar(S[k]); }));
     criarEstatua(im.estatua);
-    // lugares tirados de static/js/mapa.js
-    ator(im.varek, -5.6, 14.4, { id: 'varek', pose: true, alt: 2.1 }); ator(im.selene, -2.6, -37, { id: 'selene', pose: true, alt: 2.05, aceno: ACENO.selene }); ator(im.merlin, -27.3, 25.6, { id: 'merlin', pose: true, alt: 2.25 }); ator(im.flora, -8.3, -19.2, { id: 'flora', pose: true, alt: 2.05, aceno: ACENO.flora });
-    ator(im.paracelso, 1.5, -8.4, { id: 'paracelso', pose: true, alt: 2.05, aceno: ACENO.paracelso, rota: [[1.5, -8.4], [-5, -8.4]] });
+    // lugares tirados de static/js/mapa.js; o Merlin saiu de trás do toldo da feira, que o escondia
+    morador('varek', -5.6, 14.4, { pose: true, alt: 2.1 }); morador('selene', -2.6, -37, { pose: true, alt: 2.05, aceno: ACENO.selene }); morador('merlin', -23.7, 28.3, { pose: true, alt: 2.25 }); morador('flora', -8.3, -19.2, { id: 'flora', pose: true, alt: 2.05, aceno: ACENO.flora });
+    morador('paracelso', 1.5, -8.4, { pose: true, alt: 2.05, aceno: ACENO.paracelso, rota: [[1.5, -8.4], [-5, -8.4]] });
   }
 
   // ---------- câmera ----------
@@ -604,6 +625,7 @@
   // na rua a câmera segue o herói; na taverna ela fica mais presa à sala, que não tem a parede da frente
   function focar(k) { const d = !!sala; alvo.lerp(v3.set(heroi.x * (d ? .65 : 1), d ? 1.2 : 1.5 + window.Rio.altura(heroi.x, heroi.z) + Math.min(1, estatua.t) * 1.7 + (aqui && aqui[5] || 0), d ? heroi.z * (renasce?.ativo() ? .95 : .5) - .3 : heroi.z), k); }
   function moverMorador(a, dt) {
+    if (a.morador && a.lugar === lugar) viverMorador(a, dt);
     if (!a.rota || a.lugar !== lugar) return; if (falando === a || Math.hypot(heroi.x - a.x, heroi.z - a.z) < 1.9) { a.anda = false; a.olha = Math.atan2(heroi.x - a.x, heroi.z - a.z); return; }
     if ((a.pausa = (a.pausa || 0) - dt) > 0) { a.anda = false; a.olha = 0; return; }
     a.i = a.i || 0; const [x, z] = a.rota[a.i], dx = x - a.x, dz = z - a.z, d = Math.hypot(dx, dz); if (d < .1) { a.i = (a.i + 1) % a.rota.length; a.pausa = 1.6; return; }
