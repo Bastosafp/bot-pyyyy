@@ -1,3 +1,13 @@
+// Animação de desenho que ainda não chegou fica sem quadro nenhum: no Phaser, pará-la estourava um erro no meio do quadro e congelava o jogo inteiro.
+(() => {
+    const estado = Phaser.Animations.AnimationState.prototype, parar = estado.stop;
+    estado.stop = function () {
+        if (!this.currentAnim || this.currentFrame) return parar.call(this);
+        this.isPlaying = false; this.currentAnim = null;
+        return this.parent;
+    };
+})();
+
 // ==========================================
 // 🛡️ HUD DO GRUPO (BOTÃO FLUTUANTE)
 // ==========================================
