@@ -317,7 +317,7 @@
 
     await respiro('Chamando os moradores'); const S = window.SPRITES, im = {};
     if (CAPITAL) await moradoresDaCapital(S, im); else for (const [id, x, z, o] of W.gente) ator(await carregar(S[id]), x, z, { id, ...o });
-    luz.dir.set(...HORAS.tarde.dir).normalize(); misturarLuz(1); if (escolhida ? escolhida === 'leve' : fraca || toque) qualidade(true); else medir(); // no celular o alto fica perto de 14 FPS e o leve, de 52
+    luz.dir.set(...HORAS.tarde.dir).normalize(); misturarLuz(1); qualidade(escolhida ? escolhida === 'leve' : fraca || toque); // no celular o alto fica perto de 14 FPS e o leve, de 52
   }
   async function moradoresDaCapital(S, im) {
     await Promise.all(['varek', 'selene', 'thorek', 'thorek_braco', 'paracelso', 'merlin', 'flora', 'lyria', 'barda', 'cliente1', 'cliente2', 'cliente3', 'estatua', 'refinador', 'mercadora', 'intendente', 'costureira'].map(async k => { im[k] = sprites[k] = await carregar(S[k]); }));
@@ -576,10 +576,10 @@
     medir();
   }
   // no leve, as miudezas de quarteirões longe do herói somem: a essa distância a névoa já as cobre
-  const LONGE = 14; let miudezas = null;
+  const LONGE = 14, LONGE_ALTO = 26; let miudezas = null;
   function esconderMiudezas() {
     miudezas = miudezas || cidade.children.filter(o => o.userData.miudo);
-    for (const o of miudezas) { const e = o.geometry.boundingSphere; o.visible = !leve || Math.hypot(e.center.x - ancora.x, e.center.z - ancora.y) - e.radius < LONGE; }
+    for (const o of miudezas) { const e = o.geometry.boundingSphere; o.visible = !simples() || Math.hypot(e.center.x - ancora.x, e.center.z - ancora.y) - e.radius < (leve ? LONGE : LONGE_ALTO); }
   }
   function medir() {
     const w = innerWidth, h = innerHeight; render.setPixelRatio(Math.min(devicePixelRatio, leve ? (lutando ? 1.4 : 1) : toque ? 1.35 : 1.75) * escala); render.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
@@ -655,7 +655,7 @@
     else if (!la && (W.acoes || []).some(a => Math.hypot(heroi.x - a.x, heroi.z - a.z) < a.r && (acao = a.ac))) ;
     else if (CAPITAL && !la && Math.hypot(heroi.x + 46, heroi.z - 32.6) < 3) acao = { tipo: 'coliseu', texto: 'Entrar no Coliseu' };
     else if (la ? Math.hypot(heroi.x, heroi.z - 5) < 1.7 : porta) acao = la ? { tipo: 'sair', texto: 'Sair para a rua' } : { tipo: 'entrar', sala: porta, texto: 'Entrar: ' + SALAS[porta].placa };
-    quadros++; if (ms - marca > 1000) { fps = Math.round(quadros * 1000 / (ms - marca)); marca = ms; quadros = 0; if (ms - inicio > 2500) { baixos = fps < 25 ? baixos + 1 : 0; if (baixos > 1 && !leve && !escolheu) { qualidade(true); baixos = -2; } else if (baixos > 1 && (leve || escolheu) && escala > .6) { escala -= .2; baixos = -1; medir(); } } }
+    quadros++; if (ms - marca > 1000) { fps = Math.round(quadros * 1000 / (ms - marca)); marca = ms; quadros = 0; if (ms - inicio > 2500) { baixos = fps < 25 ? baixos + 1 : 0; if (baixos > 1 && !leve && !escolheu) { qualidade(true); baixos = -2; } else if (baixos > 1 && (leve || escolheu || escolhida) && escala > .7) { escala -= .2; baixos = -1; medir(); } } }
   }
   // quem morreu volta no altar da catedral (catedral.js); só a Capital tem uma
   const renasce = window.Catedral?.renascimento({ cena, heroi, tBrilho, calmo });
