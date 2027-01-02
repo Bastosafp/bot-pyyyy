@@ -3,6 +3,7 @@ import copy
 import os
 import unittest
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from bson import ObjectId
@@ -14,6 +15,7 @@ try:
     from werkzeug.security import generate_password_hash
     from modules import market_manager as mercado
     from modules import tesouro
+    from modules.rede import ip_do_jogador
     from rotas import admin
 finally:
     if _mongo_env is None:
@@ -99,6 +101,20 @@ class Tesouro(unittest.TestCase):
                 outro.post("/admin/login", data={"usuario": "dono", "senha": "errada"})
             self.assertIn("Muitas tentativas", outro.post("/admin/login", data=certo).get_data(as_text=True))
             self.assertEqual(c.get("/admin/tesouro").status_code, 200)  # quem já entrou continua
+            self.assertEqual(outro.post("/admin/login", data=certo, headers={"X-Real-IP": "200.1.1.1"}).status_code, 302)  # outra pessoa não é travada junto
+
+    def test_link_de_fora_nao_muda_dados(self):
+        for rota in ("/admin/add_xp/Ana/5", "/admin/reset_passe/Ana", "/admin/reset_global_passe", "/debug/ganhar_xp_teste/1"):
+            self.assertEqual(self.cliente().get(rota).status_code, 405)
+
+    def test_endereco_real_e_nao_o_forjado(self):
+        def ip(quem="127.0.0.1", **cabecalhos):
+            return ip_do_jogador(SimpleNamespace(remote_addr=quem, headers={k.replace("_", "-"): v for k, v in cabecalhos.items()}))
+        self.assertEqual(ip(X_Real_IP="172.71.238.9", CF_Connecting_IP="200.1.1.1"), "200.1.1.1")
+        self.assertEqual(ip(X_Real_IP="45.160.1.1", CF_Connecting_IP="200.1.1.1"), "45.160.1.1")  # direto no servidor, fingindo ser a Cloudflare
+        self.assertEqual(ip("45.160.1.1", X_Real_IP="172.71.238.9", CF_Connecting_IP="200.1.1.1"), "45.160.1.1")
+        self.assertEqual(ip(X_Real_IP="172.71.238.9", CF_Connecting_IP="2804:51b4:7017:95b:1::1"), ip(X_Real_IP="172.71.238.9", CF_Connecting_IP="2804:51b4:7017:95b:2::2"))
+        self.assertEqual((ip(), ip(X_Real_IP="lixo"), ip(None)), ("127.0.0.1", "127.0.0.1", "unknown"))
 
 
 if __name__ == "__main__":

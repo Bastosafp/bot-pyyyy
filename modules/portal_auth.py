@@ -157,8 +157,9 @@ def marcar_novidade_central_eldora_lida():
 
 def limit_attempts():
     from modules.player.core import db
+    from modules.rede import ip_do_jogador
     bucket = int(time.time()) // 900
-    digest = hmac.new(str(current_app.secret_key).encode(), (request.remote_addr or 'unknown').encode(), hashlib.sha256).hexdigest()
+    digest = hmac.new(str(current_app.secret_key).encode(), ip_do_jogador(request).encode(), hashlib.sha256).hexdigest()
     col = db['portal_login_attempts']
     col.create_index('expires_at', expireAfterSeconds=0)
     key = f'{digest}:{bucket}'

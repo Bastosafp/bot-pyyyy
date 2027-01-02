@@ -1104,7 +1104,7 @@
                 let pass = await window.solicitarTextoEldora("Para confirmar o apocalipse, escreve a palavra: RESET");
                 
                 if (pass === "RESET") {
-                    fetch('/admin/reset_global_passe')
+                    fetch('/admin/reset_global_passe', { method: 'POST' })
                         .then(r => r.json())
                         .then(data => window.avisoEldora(data.msg))
                         .catch(e => window.avisoEldora("Erro crítico na comunicação com a base de dados!"));
@@ -1130,7 +1130,7 @@
                 url += `/${qty}`;
             }
             
-            fetch(url)
+            fetch(url, { method: 'POST' })
                 .then(r => r.json())
                 .then(data => window.avisoEldora(data.msg))
                 .catch(e => window.avisoEldora("Erro ao conectar com o servidor!"));

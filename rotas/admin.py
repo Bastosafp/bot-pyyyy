@@ -24,6 +24,7 @@ from werkzeug.security import (
 
 # Importações necessárias do seu sistema
 from modules.player.core import users_collection
+from modules.rede import ip_do_jogador
 from modules.game_data.season_pass import adicionar_xp_passe
 
 # 1. Cria o Blueprint para as rotas administrativas
@@ -48,14 +49,13 @@ ADMIN_PASSWORD_HASH = str(
 ).strip()
 
 
-# shortcut: conta os erros de todo mundo junto, porque o servidor não vê o IP real atrás do nginx; separar por IP quando vir.
 MAX_ERROS_LOGIN, JANELA_LOGIN = 10, 900
 _erros_login = []
 
 
 def _login_travado():
-    _erros_login[:] = [quando for quando in _erros_login if time.time() - quando < JANELA_LOGIN]
-    return len(_erros_login) >= MAX_ERROS_LOGIN
+    _erros_login[:] = [erro for erro in _erros_login if time.time() - erro[1] < JANELA_LOGIN]
+    return sum(ip == ip_do_jogador(request) for ip, _ in _erros_login) >= MAX_ERROS_LOGIN
 
 
 def _pagina_inicial():
@@ -165,8 +165,6 @@ def admin_login():
             )
         ):
 
-            _erros_login.clear()
-
             session.clear()
 
             session.permanent = True
@@ -187,7 +185,7 @@ def admin_login():
 
         else:
 
-            _erros_login.append(time.time())
+            _erros_login.append((ip_do_jogador(request), time.time()))
 
             erro = (
                 "Usuário ou senha incorretos."
@@ -248,7 +246,8 @@ def api_tesouro(acao):
         traceback.print_exc()
         return jsonify({"success": False, "error": "O servidor não respondeu direito. Confira o histórico antes de repetir."}), 500
 
-@admin_bp.route('/admin/add_xp/<nome_personagem>/<int:quantidade>')
+# Estas mudam dados: só POST, para um link clicado em outro site não conseguir acioná-las.
+@admin_bp.route('/admin/add_xp/<nome_personagem>/<int:quantidade>', methods=['POST'])
 @admin_required
 def admin_add_xp(nome_personagem, quantidade):
     pdata = users_collection.find_one({"character_name": nome_personagem})
@@ -264,7 +263,7 @@ def admin_add_xp(nome_personagem, quantidade):
         })
     return jsonify({"status": "error", "msg": "Personagem não encontrado!"}), 404
 
-@admin_bp.route('/admin/reset_passe/<nome_personagem>')
+@admin_bp.route('/admin/reset_passe/<nome_personagem>', methods=['POST'])
 @admin_required
 def admin_reset_passe(nome_personagem):
     pdata = users_collection.find_one({"character_name": nome_personagem})
@@ -280,7 +279,7 @@ def admin_reset_passe(nome_personagem):
         return jsonify({"status": "success", "msg": f"Passe de {nome_personagem} foi resetado com sucesso!"})
     return jsonify({"status": "error", "msg": "Personagem não encontrado!"}), 404
 
-@admin_bp.route('/admin/reset_global_passe')
+@admin_bp.route('/admin/reset_global_passe', methods=['POST'])
 @admin_required
 def admin_reset_global_passe():
     try:
@@ -605,7 +604,7 @@ def admin_premium_recusar():
                 f"Erro ao recusar pedido: {str(e)}",
         }), 500
     
-@admin_bp.route('/debug/ganhar_xp_teste/<user_id>')
+@admin_bp.route('/debug/ganhar_xp_teste/<user_id>', methods=['POST'])
 @admin_required
 def debug_xp(user_id):
     pdata = users_collection.find_one({"telegram_id": int(user_id)})
