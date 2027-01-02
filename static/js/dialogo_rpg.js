@@ -50,6 +50,11 @@
  background:#0b1322 center/cover no-repeat;box-shadow:0 3px 10px rgba(0,0,0,.5);image-rendering:auto}
 #rpg-dialogo-container.dlg-rpg .dlg-retrato.folha{image-rendering:pixelated;background-size:456px 608px;background-position:-190px 2px}
 #rpg-dialogo-container.dlg-rpg .dlg-retrato.sem{display:flex;align-items:center;justify-content:center;color:#c9a45c;font:700 34px/1 Georgia,serif;background:#0b1322}
+#rpg-dialogo-container.dlg-rpg.narra .dlg-retrato{display:none}
+#rpg-dialogo-container.dlg-rpg.narra .dlg-texto{font-style:italic;color:#cbd5e1;padding-left:6px}
+#rpg-dialogo-container.dlg-rpg .dlg-pular{display:none;position:absolute;right:10px;top:-34px;min-height:30px;padding:4px 14px;border-radius:8px;
+ border:1px solid rgba(201,164,92,.7);background:rgba(7,12,24,.9);color:#f3d98b;font:700 13px/1.2 'Segoe UI',Arial,sans-serif;cursor:pointer}
+#rpg-dialogo-container.dlg-rpg.conversa .dlg-pular{display:block}
 #rpg-dialogo-container.dlg-rpg .dlg-corpo{flex:1;min-width:0}
 #rpg-dialogo-container.dlg-rpg .dlg-nome{position:absolute;top:-15px;left:96px;padding:3px 14px 4px;border-radius:7px;
  background:linear-gradient(180deg,#f3d98b,#c9a45c 55%,#a8823c);color:#1b1407;border:1px solid #fff3c4;
@@ -94,7 +99,7 @@
         el.setAttribute('aria-live', 'polite');
         el.setAttribute('aria-label', 'Diálogo. Toque para continuar.');
         el.innerHTML = '<div class="dlg-caixa"><div class="dlg-retrato"></div><div class="dlg-nome"></div>' +
-            '<div class="dlg-corpo"><div class="dlg-texto"></div></div><div class="dlg-pagina"></div><div class="dlg-seta">▼</div></div>';
+            '<div class="dlg-corpo"><div class="dlg-texto"></div></div><div class="dlg-pagina"></div><div class="dlg-seta">▼</div><button type="button" class="dlg-pular">Pular ⏭</button></div>';
         el.addEventListener('click', (e) => { e.stopPropagation(); avancar(); });
         document.body.appendChild(el);
         document.addEventListener('keydown', (e) => {
@@ -189,10 +194,31 @@
         foto.textContent = r ? '' : '✦';
         el.querySelector('.dlg-nome').textContent = nome || '';
         el.querySelector('.dlg-nome').style.display = nome ? '' : 'none';
+        el.classList.toggle('narra', !nome);
         estado = { paginas: paginar(texto), indice: 0, callback: callbackEspecial, timer: null, digitando: false };
         el.style.display = 'block';
         el.classList.remove('abrindo'); void el.offsetWidth; el.classList.add('abrindo');
         digitar();
+    }
+
+    // Conversa em balões: um toque por fala, "Pular" encerra. falas = [[quem, texto], ...]
+    async function sequencia(falas) {
+        const el = caixa();
+        let parou = false;
+        el.querySelector('.dlg-pular').onclick = (e) => { e.stopPropagation(); parou = true; fechar(); };
+        el.classList.toggle('conversa', falas.length > 1);
+        for (const [quem, texto] of falas) {
+            if (parou) break;
+            await new Promise((pronto) => {
+                mostrar(quem, texto, () => { clearInterval(vigia); pronto(); });
+                const minha = estado;
+                // Outro diálogo tomou a caixa: encerra em vez de esperar para sempre.
+                const vigia = setInterval(() => {
+                    if (estado !== minha) { clearInterval(vigia); parou = true; pronto(); }
+                }, 400);
+            });
+        }
+        el.classList.remove('conversa');
     }
 
     // Digita a primeira descrição da janela de missões quando ela aparece (toque completa).
@@ -228,7 +254,7 @@
 
     window.mostrarDialogoRPG = mostrar;
     window.fecharDialogoRPG = fechar;
-    window.EldoraDialogoRPG = { mostrar, fechar, avancar };
+    window.EldoraDialogoRPG = { mostrar, fechar, avancar, sequencia };
 
     estilos();
     if (!ligarJanelaMissoes()) {

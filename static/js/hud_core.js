@@ -2550,7 +2550,12 @@ function eldoraMontarDiarioJornada(dados, escaparHTML) {
     if (dados.proxima) {
         html += `<div class="dj-proxima">🔒 Próxima missão no <b>nível ${dados.proxima.nivel}</b>: <b>${escaparHTML(dados.proxima.titulo)}</b>, com ${escaparHTML(dados.proxima.npc_nome)}.</div>`;
     }
-    return { html, temMissoes: missoes.length > 0 || Boolean(dados.proxima) };
+    const passado = Array.isArray(dados.ate_aqui) ? dados.ate_aqui : [];
+    if (passado.length) {
+        html += `<details class="dj-proxima"><summary style="cursor:pointer;min-height:28px">📜 <b>A história até aqui</b></summary>${
+            passado.map(h => `<p style="margin:8px 0"><b>${escaparHTML(h.titulo)}.</b> ${escaparHTML(h.texto)}</p>`).join('')}</details>`;
+    }
+    return { html, temMissoes: missoes.length > 0 || Boolean(dados.proxima) || passado.length > 0 };
 }
 
 window.toggleDiarioQuests = async function() {

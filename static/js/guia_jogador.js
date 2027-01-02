@@ -14,7 +14,20 @@
         { id: 'q5_thorek_profissao', npc: 'thorek', nome: 'o Mestre-Artesão Thorek', nivel: 7 },
         { id: 'q6_selene_grimorio', npc: 'selene', nome: 'a Arquimaga Selene', nivel: 17 },
         { id: 'q7_selene_guildas', npc: 'selene', nome: 'a Arquimaga Selene', nivel: 20 },
-        { id: 'q8_selene_eco_das_catacumbas', npc: 'selene', nome: 'a Arquimaga Selene', nivel: 25 }
+        { id: 'q7b_varek_muralhas_de_lapides', npc: 'varek', nome: 'o Capitão Varek', nivel: 22 },
+        { id: 'q7c_varek_ultima_palavra', npc: 'varek', nome: 'o Capitão Varek', nivel: 24 },
+        { id: 'q9_varek_palavras_do_rei', npc: 'varek', nome: 'o Capitão Varek', nivel: 25 },
+        { id: 'q10_selene_linho_e_cinzas', npc: 'selene', nome: 'a Arquimaga Selene', nivel: 28 },
+        { id: 'q11_varek_registro_apagado', npc: 'varek', nome: 'o Capitão Varek', nivel: 31 },
+        { id: 'q12_thorek_estrada_antiga', npc: 'thorek', nome: 'o Mestre-Artesão Thorek', nivel: 35 },
+        { id: 'q13_varek_oferta_do_arauto', npc: 'varek', nome: 'o Capitão Varek', nivel: 39 },
+        { id: 'q14_selene_o_que_ela_guardava', npc: 'selene', nome: 'a Arquimaga Selene', nivel: 43 },
+        { id: 'q15_thorek_veio_do_cristal', npc: 'thorek', nome: 'o Mestre-Artesão Thorek', nivel: 45 },
+        { id: 'q16_selene_mineiros_sem_descanso', npc: 'selene', nome: 'a Arquimaga Selene', nivel: 48 },
+        { id: 'q17_varek_selo_mais_antigo', npc: 'varek', nome: 'o Capitão Varek', nivel: 52 },
+        { id: 'q18_thorek_bigorna_das_correntes', npc: 'thorek', nome: 'o Mestre-Artesão Thorek', nivel: 55 },
+        { id: 'q19_thorek_ferreiros_fantasmas', npc: 'thorek', nome: 'o Mestre-Artesão Thorek', nivel: 59 },
+        { id: 'q20_selene_fogo_que_guarda', npc: 'selene', nome: 'a Arquimaga Selene', nivel: 62 }
     ];
     const REGIAO_NPCS = 'capital_eldora';
     const ATIVAS = ['ativa', 'em_andamento'];
@@ -98,6 +111,8 @@
     function mapaVisivel() {
         const hud = document.getElementById('hud-moderno');
         if (!hud || hud.offsetParent === null) return false;
+        const diario = document.getElementById('modal-diario-quests');
+        if (diario && getComputedStyle(diario).display !== 'none') return false;
         return !document.body.classList.contains('combate-aberto') && !window.__mercadoAberto;
     }
 
@@ -201,6 +216,19 @@
             cena.events.once('shutdown', () => { cena.events.off('update', seguir); cena.__marcadoresMissaoLigados = false; });
         }
     }
+
+    // Jogador novo: a cena de abertura toca uma vez, antes de tudo.
+    function abertura() {
+        const p = window.perfilDadosGlobais;
+        if (!p || !mapaVisivel() || !window.EldoraCenas) return;
+        clearInterval(esperaAbertura);
+        if (Number(p.level || 1) > 1 || p.quests?.q1_varek_recruta) return;
+        const chave = `eldora-abertura-${localStorage.getItem('jogadorEldoraID') || ''}`;
+        if (localStorage.getItem(chave)) return;
+        localStorage.setItem(chave, '1');
+        window.EldoraCenas.abertura(localStorage.getItem('jogadorEldoraNome') || 'Você');
+    }
+    const esperaAbertura = setInterval(abertura, 1000);
 
     function iniciar() {
         criarElementos();

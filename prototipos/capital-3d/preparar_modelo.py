@@ -282,6 +282,11 @@ MONSTROS = {'mob_goblin_batedor': {
     'lado': {'braco': (.28, 1.2, 0), 'antebraco': (.3, 1, 0), 'mao': (.3, .85, 0), 'ponta': (.3, .7, 0), 'palma': (.3, .8, 0), 'perna': (.2, .5, -.03), 'canela': (.2, .33, -.03), 'pe': (.21, .1, -.01), 'asa': (.32, 1.18, -.03)},
     'soma': {}, 'centro': .02, 'raio': (.001,) * 4, 'ombro': (8, 9), 'saia': 9, 'fora': (9, 9), 'ondeAsa': lambda x, y, z: passa(x, .29, .37) * (y > .62),
     'ondeCauda': lambda x, y, z: passa(z, -.17, -.25) * passa(y, .8, .65) * ((y > .15) | (z < -.3)), 'ondeCabeca': lambda x, y, z: np.maximum(passa(y, 1.25, 1.42), (z > .42) & (y > 1.2)) * (x < .34)},
+  'mob_corvo_carniceiro_gigante': {
+    'meio': {'quadril': (0, .62, -.02), 'tronco': (0, .9, .03), 'cabeca': (0, 1.42, .02), 'cauda': (0, .6, -.27), 'cauda2': (0, .32, -.52)},
+    'lado': {'braco': (.28, 1.3, 0), 'antebraco': (.3, 1.1, 0), 'mao': (.3, .95, 0), 'ponta': (.3, .8, 0), 'palma': (.3, .9, 0), 'perna': (.24, .52, -.1), 'canela': (.25, .33, -.12), 'pe': (.26, .1, -.03), 'asa': (.37, 1.35, -.2)},
+    'soma': {}, 'centro': .12, 'claro': .92, 'raio': (.001,) * 4, 'ombro': (8, 9), 'saia': 9, 'fora': (9, 9), 'ondeAsa': lambda x, y, z: passa(x, .35, .43) * (y > np.where(x < .6, .76, .48)),
+    'ondeCauda': lambda x, y, z: passa(z, -.25, -.36) * passa(y, .75, .6) * ((y > .14) | (z < -.35)), 'ondeCabeca': lambda x, y, z: np.maximum(passa(y, 1.36, 1.56), (z > .3) & (y > 1.4)) * (x < .36)},
   'mob_golem_de_pedra_pequeno': {  # ondeCabeca = os ombros ficam mais altos que a boca
     'meio': {'quadril': (0, .6, 0), 'tronco': (0, .78, 0), 'cabeca': (0, 1.02, 0)},
     'lado': {'braco': (.55, 1.42, -.05), 'antebraco': (.72, 1.02, -.05), 'mao': (.88, .72, .08), 'ponta': (.9, .38, .15), 'palma': (.9, .55, .12), 'perna': (.28, .55, 0), 'canela': (.32, .32, .02), 'pe': (.35, .15, 0)},

@@ -201,12 +201,21 @@ class MotorDeMissoesNPC {
         const conteudo = document.getElementById('missao-conteudo');
         conteudo.innerHTML = '';
 
-        // A alma e o foco espiritual só surgem depois dos três abates da caravana.
+        // Decisões só surgem depois do acontecimento (na caravana, após os três abates).
         const decisaoCaravana = [...(status.prontas_para_entrega || []), ...(status.em_andamento || [])]
-            .find(m => m.id === 'q3_varek_provacao' && m.data?.decisao_ativa)?.data?.decisao_ativa;
+            .find(m => m.data?.decisao_ativa)?.data?.decisao_ativa;
         if (decisaoCaravana) {
+            // A cena vem antes da pergunta, uma vez por visita.
+            if (decisaoCaravana.falas?.length && this.cenaVista !== decisaoCaravana.etapa) {
+                this.cenaVista = decisaoCaravana.etapa;
+                this.tocarFalas(decisaoCaravana.falas).then(() => {
+                    document.getElementById('modal-missao-npc').style.display = 'flex';
+                    this.renderizarMissao(status, npc_id, nome_npc, url_imagem);
+                });
+                return;
+            }
             conteudo.innerHTML = `
-                <h3 class="missao-titulo" style="color:#c084fc">✦ ${decisaoCaravana.etapa === 'alma_guardiao' ? 'A VOZ NA ESTRADA' : 'O FOCO ESPIRITUAL'}</h3>
+                <h3 class="missao-titulo" style="color:#c084fc">✦ ${decisaoCaravana.titulo || (decisaoCaravana.etapa === 'alma_guardiao' ? 'A VOZ NA ESTRADA' : 'O FOCO ESPIRITUAL')}</h3>
                 <p class="missao-desc">${decisaoCaravana.pergunta}</p>
                 <fieldset class="missao-escolhas">
                     <legend>Como você responde?</legend>
@@ -217,7 +226,7 @@ class MotorDeMissoesNPC {
                         </button>
                     `).join('')}
                 </fieldset>
-                <p class="missao-escolha-nota">A estrada guardará sua resposta para o encontro com Selene.</p>
+                ${decisaoCaravana.titulo ? '' : '<p class="missao-escolha-nota">A estrada guardará sua resposta para o encontro com Selene.</p>'}
             `;
             return;
         }
@@ -231,8 +240,8 @@ class MotorDeMissoesNPC {
             conteudo.innerHTML = `
                 <h3 class="missao-titulo" style="color: #c084fc; text-align: center;">✨ O DESPERTAR DA CENTELHA</h3>
                 <p class="missao-desc" style="text-align: center;">${necromanteRevelado
-                    ? 'A voz que acompanhou sua jornada finalmente se revela. Selene sente em você a Centelha do Necromante: um vínculo raro com as almas que ainda não encontraram descanso. As outras classes continuam disponíveis; essa descoberta não escolhe por você.'
-                    : 'Sua Centelha despertou. Fale com a Arquimaga para escolher um caminho. A presença ouvida na estrada silencia, mas Selene percebe que algo ainda espera por você.'}</p>
+                    ? '“Eu não ensino. Suas mãos é que lembram”, diz Selene. “E as suas lembram dos mortos.” Ela sente em você a Centelha do Necromante: um vínculo raro com as almas que ainda não encontraram descanso. As outras classes continuam disponíveis; essa descoberta não escolhe por você.'
+                    : '“Eu não ensino. Suas mãos é que lembram. Diga o que elas já sabem fazer.” Todo mundo na Capital pergunta de onde você veio. Selene, não.'}</p>
                 ${necromanteRevelado ? '<div class="recompensas-box" style="border-left-color:#a855f7;color:#e9d5ff"><strong>CAMINHO REVELADO: NECROMANTE</strong><br><br>Você escutou a alma do guardião e acolheu as vozes sem abandonar os sobreviventes. Selene reconhece essa afinidade.</div>' : ''}
                 
                 <button class="btn-missao" style="background: linear-gradient(to bottom, #a855f7, #7e22ce); color: white;" onclick="document.getElementById('modal-missao-npc').style.display='none'; window.abrirModalClasses(${necromanteRevelado});">
@@ -676,6 +685,11 @@ class MotorDeMissoesNPC {
         );
     }
 
+    async tocarFalas(falas) {
+        this.fecharModal();
+        await window.EldoraDialogoRPG?.sequencia(falas);
+    }
+
     selecionarEscolha(escolhaId) {
         this.escolhaSelecionada = escolhaId;
         const botao = document.getElementById('btn-aceitar-missao');
@@ -697,7 +711,8 @@ class MotorDeMissoesNPC {
             });
             const data = await res.json();
             if (!data.success) throw new Error(data.error || 'Não foi possível registrar a escolha.');
-            if (typeof window.alertaEldora === 'function') window.alertaEldora('A estrada se lembra', data.message, 'sucesso');
+            if (data.falas?.length) await this.tocarFalas(data.falas);
+            else if (typeof window.alertaEldora === 'function') window.alertaEldora('A estrada se lembra', data.message, 'sucesso');
             if (typeof window.carregarMeuPerfil === 'function') await window.carregarMeuPerfil();
             await this.interagir(npc_id, nome_npc, url_imagem);
         } catch (error) {
@@ -718,7 +733,9 @@ class MotorDeMissoesNPC {
         const data = await res.json();
         
         if (data.success) {
-            if (typeof window.alertaEldora === 'function') {
+            if (data.falas?.length) {
+                await this.tocarFalas(data.falas);
+            } else if (typeof window.alertaEldora === 'function') {
                 window.alertaEldora(
                     "Missão Aceita!",
                     data.message,
@@ -769,7 +786,9 @@ class MotorDeMissoesNPC {
         const data = await res.json();
         
         if (data.success) {
-            if (typeof window.alertaEldora === 'function') {
+            if (data.falas?.length) {
+                await this.tocarFalas(data.falas);
+            } else if (typeof window.alertaEldora === 'function') {
                 window.alertaEldora("Sucesso!", data.message, "sucesso");
             } else {
                 window.avisoEldora(data.message);
@@ -809,6 +828,7 @@ class MotorDeMissoesNPC {
         const data = await res.json();
         
         if (data.success) {
+            if (data.message) window.alertaEldora?.('Arquimaga Selene', data.message, 'sucesso');
             if (typeof window.animarDespertarClasse === 'function') {
                 window.animarDespertarClasse(nomeClasseTexto, () => {
                     if (typeof window.carregarMeuPerfil === 'function') window.carregarMeuPerfil();

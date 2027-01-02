@@ -6335,7 +6335,7 @@ window.animarDespertarClasse = function(nomeDaClasse, callbackFinal) {
         });
 
         setTimeout(() => {
-            let falaMistica = `O firmamento reconhece seu poder! A ancestral linha de mana do ${nomeDaClasse} despertou em sua alma. Erga-se, herói de Eldora!`;
+            let falaMistica = `Viu? Ninguém ensinou. Suas mãos lembraram sozinhas. O caminho é ${nomeDaClasse}. Cuide bem dele.`;
             
             window.mostrarDialogoRPG("Arquimaga Selene", falaMistica, () => {
                 if (callbackFinal) callbackFinal();
