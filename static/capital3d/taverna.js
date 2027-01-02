@@ -131,7 +131,8 @@
     for (let i = 0; i < 20; i++) { const a = i * .31416; por('liso', new T.CircleGeometry(.11, 4), TR(Math.cos(a) * 1.18, .036, 2.2 + Math.sin(a) * 1.18, 0, -Math.PI / 2), i % 2 ? 0xd9ab4a : 0xe9dcc0); caixa('liso', Math.cos(a) * 1.82, .012, 2.2 + Math.sin(a) * 1.82, .2, .02, .05, 0xe9dcbc, { ry: -a }); }
     for (let i = 0; i < 8; i++) por('liso', new T.CircleGeometry(.3, 3, i * .785 + .2, .4), TR(0, .036, 2.2, 0, -Math.PI / 2).multiply(new T.Matrix4().makeScale(2.3, 2.3, 1)), i % 2 ? 0xd9ab4a : 0xe9dcc0);
     por(window.Placas.brasao('taverna'), new T.CircleGeometry(.48, 30), TR(-4.1, 3.55, -Z + 1.12)); por('metal', new T.TorusGeometry(.5, .05, 6, 30), TR(-4.1, 3.55, -Z + 1.1), 0xd9ab4a); caixa('liso', 0, .02, 4.8, 1.5, .03, .8, 0x5c4a33);
-    mesa(-4.3, .6, ['sopa', 'pao']); cadeira(-5.6, .6, Math.PI / 2); cadeira(-3.1, 1.3, -2.1); mesa(-4.4, 3.8, ['queijo', 'sopa']); cadeira(-5.75, 3.8, Math.PI / 2); cadeira(-3.1, 4, -Math.PI / 2);
+    // entre as duas mesas fica o corredor até o pé da escada: sem ele o toque na tela não acha caminho
+    mesa(-4.3, -.3, ['sopa', 'pao']); cadeira(-5.6, -.3, Math.PI / 2); cadeira(-3.1, .4, -2.1); mesa(-3.9, 4, ['queijo', 'sopa']); cadeira(-5.25, 4, Math.PI / 2); cadeira(-2.6, 4.2, -Math.PI / 2);
     mesa(4.6, 2.4, ['pao', 'queijo', 'sopa']); cadeira(6, 2.4, -Math.PI / 2); cadeira(4.6, 3.8, Math.PI); cadeira(3.2, 2.2, Math.PI / 2);
     // quadro de avisos
     dentro(TR(-1.33, 2.15, -Z + .1), () => { caixa('tabua', 0, 0, 0, 1.2, 1, .08, 0x8a5c36); for (const s of [1, -1]) { caixa('madeira', 0, s * .53, .03, 1.35, .1, .12, VIGA); caixa('madeira', s * .63, 0, .03, .1, 1.1, .12, VIGA); } for (let i = 0; i < 6; i++) caixa('liso', -.38 + (i % 3) * .38, .22 - Math.floor(i / 3) * .45, .06, .26, .34, .01, 0xeadfc2, { rz: rnd(-.12, .12) }); });

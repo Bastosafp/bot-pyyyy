@@ -93,7 +93,7 @@
     // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
     function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); const corpo = CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'); return { corpo, arma: armaDe(vestido), roupas: roupasDe(vestido, corpo) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 52, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 53, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -462,6 +462,10 @@
         for (const [o, t] of c.telaDe) if (o.input?.enabled && Math.abs(px - t.x) < Math.max(24, o.displayWidth / 2) && Math.abs(py - t.y + 14) < Math.max(30, (o.displayHeight || 0) / 2)) {
             const [x, z] = para3d(o.x, o.y), pt = Object.values(R.pontos).find(q => !q.npc && Math.hypot(o.x - q.p2[0], o.y - q.p2[1]) < 80);
             chegar(c, pt ? pt.x : x, pt ? pt.z : z, pt && pt === R.pontos.estatua ? 4.8 : 3.2, () => acionar(c, o, true)); return;
+        }
+        for (const e of M.SALAS[M.lugar()]?.escadas || []) for (const [x, y, z] of e.toque) { // degraus e porta: um toque leva até lá e passa
+            const a = M.paraTela(x, y - .6, z), b = M.paraTela(x, y + .6, z); if (!a.ve || Math.hypot(px - (a.x + b.x) / 2, py - (a.y + b.y) / 2) > Math.max(22, (a.y - b.y) * .6)) continue;
+            chegar(c, e.x, e.z, e.r, () => agir(c, { tipo: 'entrar', sala: e.para })); return;
         }
         // pessoas e criaturas, da mais perto da câmera para a mais longe
         const alvos = c.gente.filter(g => !g.eu && (g.npc || (rua && (g.o.input?.enabled || areaDoEvento(c, g.o))))).map(g => ({ g, a: M.paraTela(g.x, 0, g.z), b: M.paraTela(g.x, g.alt, g.z) })).filter(q => q.a.ve).sort((p, q) => p.a.frente - q.a.frente);

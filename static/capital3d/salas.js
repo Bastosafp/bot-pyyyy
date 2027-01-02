@@ -246,9 +246,9 @@
   });
 
   window.Salas = {
-    taverna: { nome: 'Taverna de Eldora', placa: 'Taverna', perto: [-14.5, -2.2], construir: I.taverna, escadas: [{ x: -6.9, z: 3.15, r: 1.35, para: 'quarto', texto: 'Subir para o seu quarto' }], gente: [['anselmo', 4.4, -2.95], ['barda', -1.7, -2.5], ['cliente1', 2.8, -.9], ['cliente2', -5.9, 2.2], ['cliente3', 6.2, 1.2]] },
-    // escadas: passagens de uma sala para outra; quem chega aparece na escada que leva de volta
-    quarto: { nome: 'Seu quarto', perto: [-14.5, -2.2], dentroDe: 'taverna', construir: I.quarto, gente: [], escadas: [{ x: 3, z: -2.9, r: 1.3, para: 'taverna', texto: 'Descer para a Taverna' }], pontos: [{ x: -2.3, z: .6, r: 1.2, tipo: 'bau', texto: 'Abrir o baú' }, { x: -.75, z: -1.6, r: .9, tipo: 'cama', texto: 'Deitar e descansar' }] },
+    taverna: { nome: 'Taverna de Eldora', placa: 'Taverna', perto: [-14.5, -2.2], construir: I.taverna, escadas: [{ x: -6.9, z: 3.15, r: 1.35, para: 'quarto', texto: 'Subir para o seu quarto', toque: Array.from({ length: 11 }, (_, i) => [-7.25, .3 * (i + 1), 2.4 - i * .52]) }], gente: [['anselmo', 4.4, -2.95], ['barda', -1.7, -2.5], ['cliente1', 2.8, -.9], ['cliente2', -2.8, -1.1], ['cliente3', 6.2, 1.2]] },
+    // escadas: passagens de uma sala para outra; quem chega aparece na escada que leva de volta; toque: pontos que respondem ao dedo
+    quarto: { nome: 'Seu quarto', perto: [-14.5, -2.2], dentroDe: 'taverna', construir: I.quarto, gente: [], escadas: [{ x: 3, z: -2.9, r: 1.3, para: 'taverna', texto: 'Descer para a Taverna', toque: [[3, .5, -3.8], [3, 1.2, -3.8], [3, 1.9, -3.8]] }], pontos: [{ x: -2.3, z: .6, r: 1.2, tipo: 'bau', texto: 'Abrir o baú' }, { x: -.75, z: -1.6, r: .9, tipo: 'cama', texto: 'Deitar e descansar' }] },
     forja: { nome: 'Forja do Thorek', placa: 'Forja', perto: [-16.3, 33.3], construir: com('forja', forja), gente: [['thorek', .1, -2.25]] },
     refino: { nome: 'Casa de Refino', placa: 'Refino', perto: [9.9, 33], construir: com('refino', refino), gente: [['refinador', 2.4, -2.45]] },
     guilda: { nome: 'Guilda dos Aventureiros', placa: 'Guilda', perto: [-42, -32], construir: com('guilda', guilda), gente: [['lyria', 3.3, -2.95, [[3.3, -2.95], [.6, -2.95]]]] },
