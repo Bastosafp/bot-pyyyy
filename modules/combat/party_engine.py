@@ -316,6 +316,8 @@ def dividir_recompensas_grupo(char_id, xp_total, gold_total, monster_id=None):
             from modules.rune_workshop import reward_bonus
             dados_runas = users_collection.find_one({"_id": membro_oid}) or {}
             xp_aliado, gold_aliado = reward_bonus(dados_runas, xp_aliado, gold_por_membro)
+            from modules.player.premium import bonus_de_caca
+            xp_aliado, gold_aliado = bonus_de_caca(dados_runas, xp_aliado, gold_aliado)
 
             resultado_player = (
                 users_collection.update_one(

@@ -316,7 +316,8 @@ def get_perk_value(
     if not pdata:
         return default
     try:
-        return PremiumManager(pdata).get_perk_value(perk_name, default, cast=cast)
+        valor = PremiumManager(pdata).get_perk_value(perk_name, default)
+        return cast(valor) if cast else valor
     except Exception:
         return default
 

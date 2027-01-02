@@ -72,6 +72,7 @@ logging.getLogger("socketio").setLevel(logging.WARNING)
 from modules.combat.party_engine import parties_collection, criar_novo_grupo, adicionar_membro, obter_grupo
 from modules.combat import duelo as regras_duelo
 from modules.game_data.efeitos_visuais import em_uso as _efeitos_em_uso
+from modules.player.premium import PremiumManager
 from modules.player.aparencia import equip_visivel as _equip_visivel, skin_do_personagem as _skin_personagem_salvo
 from modules.game_data.items_consumables import CONSUMABLES_DATA
 from modules.player.combat_stats import get_combat_stats_sync, aplicar_combat_stats_no_player
@@ -2383,6 +2384,7 @@ def handle_entrar_regiao(data):
         ),
         'equip': _equip_visivel(character),
         'efeitos': _efeitos_em_uso(character),
+        'premium': PremiumManager(character).is_premium(),
         'idioma_chat': normalizar_idioma_chat(data.get('idioma_chat', 'pt')),
         '_pet_incubating': pet_incubating,
         '_pet_distance': 0,
@@ -2392,7 +2394,7 @@ def handle_entrar_regiao(data):
     emit('jogadoresAtuais', jogadores_online, to=player_sid)
     emit(
         'registroRegiaoConfirmado',
-        {'regiao': nova_regiao, 'total': len(jogadores_online), 'efeitos': jogadores_online[player_sid]['efeitos']},
+        {'regiao': nova_regiao, 'total': len(jogadores_online), 'efeitos': jogadores_online[player_sid]['efeitos'], 'premium': jogadores_online[player_sid]['premium']},
         to=player_sid
     )
     emit('novoJogador', jogadores_online[player_sid], broadcast=True, include_self=False)

@@ -840,6 +840,7 @@
 
         const trocasProfissao = Number(plano.trocas_profissao || 0);
         const pocoesXpG = Number(plano.pocoes_xp_g || 0);
+        const bonus = plano.bonus || {};
         const creditosProfissao = Number(
             status?.trocas_profissao_disponiveis || 0
         );
@@ -901,6 +902,22 @@
                             <strong>Auto Caçada</strong>
                         </div>
                     ` : ""}
+                    <div class="loja-premium-beneficio">
+                        <span><img src="/static/assets/loja/gema.svg" alt="" aria-hidden="true"></span>
+                        <strong>${Number(bonus.gemas_por_dia || 0)} Gemas por dia no Presente do dia</strong>
+                    </div>
+                    <div class="loja-premium-beneficio">
+                        <span><img src="/static/assets/loja/tesouro-epico.svg" alt="" aria-hidden="true"></span>
+                        <strong>+${Number(bonus.xp || 0)}% de XP e +${Number(bonus.ouro || 0)}% de ouro na caça</strong>
+                    </div>
+                    <div class="loja-premium-beneficio">
+                        <span><img src="/static/assets/loja/servicos.svg" alt="" aria-hidden="true"></span>
+                        <strong>Forja e refino ${Number(bonus.velocidade || 0)}% mais rápidos</strong>
+                    </div>
+                    <div class="loja-premium-beneficio">
+                        <span><img src="/static/assets/loja/coroa.svg" alt="" aria-hidden="true"></span>
+                        <strong>Coroa dourada no nome</strong>
+                    </div>
                     <div class="loja-premium-beneficio">
                         <span><img src="/static/assets/loja/chave-masmorra.svg" alt="" aria-hidden="true"></span>
                         <strong>${chaves} Chaves de Masmorra</strong>

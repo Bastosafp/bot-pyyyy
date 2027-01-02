@@ -2523,6 +2523,10 @@ async def processar_turno_combate(
                 f"Falha ao calcular bônus: {e}"
             )
 
+        # Premium: só no que o herói recebe; Passe e clã seguem com o XP normal.
+        from modules.player.premium import bonus_de_caca
+        xp_recebido_personagem, ouro_recebido = bonus_de_caca(player, xp_recebido_personagem, ouro_final)
+
         player["xp"] = (
             player.get("xp", 0)
             + xp_recebido_personagem
@@ -2530,7 +2534,7 @@ async def processar_turno_combate(
 
         player["gold"] = (
             player.get("gold", 0) +
-            ouro_final
+            ouro_recebido
         )
 
         try:
@@ -2556,7 +2560,7 @@ async def processar_turno_combate(
         recompensas["xp"] = (
             xp_recebido_personagem
         )
-        recompensas["gold"] = ouro_final
+        recompensas["gold"] = ouro_recebido
         recompensas["xp_cla"] = xp_cla_ganho
 
         if xp_cla_ganho > 0:

@@ -1,4 +1,4 @@
-// Presente do dia: sete prêmios, um por dia e por conta. O servidor diz qual é e entrega; aqui só mostra e pede.
+// Presente do dia: sete prêmios, um por dia e por conta, mais as Gemas do herói Premium. O servidor diz qual é e entrega; aqui só mostra e pede.
 (function () {
     'use strict';
 
@@ -26,6 +26,9 @@
 #presente-dia img{width:44px;height:44px;object-fit:contain}
 #presente-dia footer{position:sticky;bottom:0;padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 14px);background:#211915}
 #presente-dia footer button{width:100%}
+#presente-dia .pd-premium{display:flex;align-items:center;gap:10px;margin:0 16px 14px;padding:8px 12px;border-radius:10px;background:#3a2a14;box-shadow:inset 0 0 0 2px #e0b65c;color:#ffe9b8;font-weight:600}
+#presente-dia .pd-premium.feito{opacity:.55}
+#presente-dia .pd-premium img{width:34px;height:34px}
 #presente-dia .pd-aviso{padding:0 0 8px;color:#ffd1a8}
 #presente-dia .pd-aviso:empty{display:none}`;
     const CAIXA = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 20h34v22a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#a83244"/><path d="M4 14h40v8H4z" fill="#c9455a"/><path d="M20 14h8v31h-8z" fill="#f3cf6b"/><path d="M24 14c-4-9-15-11-15-5 0 5 9 5 15 5zm0 0c4-9 15-11 15-5 0 5-9 5-15 5z" fill="none" stroke="#f3cf6b" stroke-width="3.5"/><circle cx="40" cy="8" r="6" fill="#ff3b3b" stroke="#fff" stroke-width="1.5"/></svg>';
@@ -37,6 +40,7 @@
     const el = (id) => document.getElementById(id);
     const novo = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
     const hoje = () => new Date().toLocaleDateString('sv');
+    const pronto = () => dados.coletado_hoje && (!dados.premium || dados.premium.coletado); // nada mais a coletar hoje
     const visto = () => localStorage.getItem('eldora_presente_visto') === hoje();
 
     async function pedir(acao) {
@@ -49,7 +53,7 @@
 
     function botao() {
         const b = el('btn-presente-dia');
-        if (dados.coletado_hoje) { b?.remove(); return; } // some do mapa até amanhã
+        if (pronto()) { b?.remove(); return; } // some do mapa até amanhã
         if (b) return;
         const n = novo('button', 'btn-social-mapa'); n.id = 'btn-presente-dia'; n.type = 'button'; n.title = 'Presente do dia'; n.setAttribute('aria-label', 'Presente do dia'); n.innerHTML = CAIXA; n.onclick = abrir;
         el('btn-mapa-geral')?.after(n);
@@ -64,13 +68,18 @@
     function desenhar(erro = '') {
         janela.replaceChildren();
         const topo = novo('header'), titulo = novo('h2', '', 'Presente do dia'), x = novo('button', 'pd-fechar', '✕'); titulo.id = 'pd-titulo'; x.type = 'button'; x.setAttribute('aria-label', 'Fechar'); x.onclick = () => janela.close(); topo.append(titulo, x);
-        const lista = novo('ol'), pe = novo('footer'), aviso = novo('p', 'pd-aviso', erro), pegar = novo('button', '', dados.coletado_hoje ? 'Volte amanhã' : 'Coletar'); aviso.setAttribute('role', 'status');
+        const lista = novo('ol'), pe = novo('footer'), aviso = novo('p', 'pd-aviso', erro), pegar = novo('button', '', pronto() ? 'Volte amanhã' : 'Coletar'); aviso.setAttribute('role', 'status');
         dados.premios.forEach((itens, i) => {
             const li = novo('li', i < dados.feitos ? 'feito' : ''), caixa = novo('div'); if (i === dados.feitos && !dados.coletado_hoje) li.setAttribute('aria-current', 'step');
             caixa.append(...itens.map(premio)); li.append(novo('small', '', `Dia ${i + 1}`), caixa); lista.append(li);
         });
-        pegar.type = 'button'; pegar.disabled = dados.coletado_hoje; pegar.onclick = coletar; pe.append(aviso, pegar);
-        janela.append(topo, novo('p', '', 'Anselmo guarda algo para você todo dia. Se faltar um dia, você continua de onde parou.'), lista, pe);
+        pegar.type = 'button'; pegar.disabled = pronto(); pegar.onclick = coletar; pe.append(aviso, pegar);
+        janela.append(topo, novo('p', '', 'Anselmo guarda algo para você todo dia. Se faltar um dia, você continua de onde parou.'), lista);
+        if (dados.premium) {
+            const p = dados.premium, faixa = novo('p', p.coletado ? 'pd-premium feito' : 'pd-premium'), coroa = novo('img'); coroa.src = '/static/assets/loja/coroa.svg'; coroa.alt = '';
+            faixa.append(coroa, document.createTextNode(p.coletado ? `Premium: ${p.gemas} Gemas de hoje recebidas` : `Premium: +${p.gemas} Gemas hoje`)); janela.append(faixa);
+        }
+        janela.append(pe);
     }
 
     async function coletar() {
@@ -102,8 +111,8 @@
         if (dia === hoje() || !localStorage.getItem('jogadorEldoraID')) return;
         dia = hoje();
         try { await pedir('ver'); } catch (e) { dia = ''; return; } // sem rede, tenta de novo quando a pessoa voltar ao jogo
-        if (dados.coletado_hoje || visto()) return;
-        const espera = setInterval(() => { if (dados.coletado_hoje || visto()) clearInterval(espera); else if (livre()) { clearInterval(espera); abrir(); } }, 1500);
+        if (pronto() || visto()) return;
+        const espera = setInterval(() => { if (pronto() || visto()) clearInterval(espera); else if (livre()) { clearInterval(espera); abrir(); } }, 1500);
     }
     window.addEventListener('load', () => setTimeout(conferir, 3000));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) conferir(); }); // virou o dia com o jogo aberto

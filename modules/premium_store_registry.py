@@ -372,9 +372,18 @@ def obter_eldora_premium():
         return None
 
 
-    return deepcopy(
-        ELDORA_PREMIUM
-    )
+    from modules.player.premium import PREMIUM_TIERS  # os números dos bônus moram lá
+
+    bonus = PREMIUM_TIERS["premium"]["perks"]
+    return {
+        **deepcopy(ELDORA_PREMIUM),
+        "bonus": {
+            "xp": round((bonus["xp_multiplier"] - 1) * 100),
+            "ouro": round((bonus["gold_multiplier"] - 1) * 100),
+            "velocidade": round((bonus["craft_speed_multiplier"] - 1) * 100),
+            "gemas_por_dia": bonus["gemas_por_dia"],
+        },
+    }
 
 # ============================================================
 # 🛒 OBTER PRODUTO DA LOJA

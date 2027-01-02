@@ -34,6 +34,13 @@ window.criarPlacaNomeJogador = function(scene, x, y, nome) {
     const placa = scene.add.container(x, y, [fundo, texto]).setDepth(30);
     // Mantém o nome acessível para a lógica de lápide que compara nomeTexto.text.
     placa.text = nomeExibido;
+    // coroa dourada do Eldora Premium, pousada na borda de cima
+    placa.coroar = () => {
+        if (placa.coroa) return;
+        const g = placa.coroa = scene.add.graphics(), y0 = -altura / 2 + 1, ponta = [[-9, 0], [-10, -9], [-5, -5], [0, -12], [5, -5], [10, -9], [9, 0]].map(([px, py]) => ({ x: px, y: y0 + py }));
+        g.fillStyle(0xf6c945, 1); g.fillPoints(ponta, true); g.lineStyle(1.2, 0x5a3a08, 1); g.strokePoints(ponta, true);
+        g.fillStyle(0xd8344a, 1); g.fillCircle(0, y0 - 4, 1.7); placa.add(g);
+    };
     return placa;
 };
 
@@ -670,6 +677,7 @@ class MotorMultiplayer {
             clearTimeout(this.timeoutRegistroRegiao);
             if (dados?.total) window.totalJogadoresOnline = Number(dados.total);
             this.scene.efeitos = dados?.efeitos || null; // aura, brilho e rastro que o herói usa
+            if (dados?.premium) this.scene.playerNameText?.coroar?.();
             window.sincronizarIdiomaChat?.();
             this.atualizarPilula();
         });
@@ -1489,6 +1497,7 @@ class MotorMultiplayer {
             outro.y - 37,
             info.nome || 'Herói'
         );
+        if (info.premium) outro.nomeTexto.coroar();
 
         outro.setInteractive();
 

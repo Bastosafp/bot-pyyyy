@@ -2,6 +2,7 @@
 import copy
 import os
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from bson import ObjectId
@@ -43,21 +44,21 @@ class LoginDiario(unittest.TestCase):
             with self.assertRaises(mercado.MarketError):
                 login.coletar(heroi, "conta")
         self.assertEqual((self.herois.docs[self.a]["gold"], self.herois.docs[self.b]["gold"]), (200, 0))
-        self.assertTrue(login.ver("conta")["coletado_hoje"])
+        self.assertTrue(login.ver("conta", {})["coletado_hoje"])
         login.coletar(self.b, "outra")
 
     def test_faltar_nao_zera_e_o_ciclo_recomeca(self):
         for i, dia in enumerate((2, 3, 9, 15, 16, 28, 30), 1):
             self.hoje = f"2027-01-{dia:02}"
-            self.assertEqual(login.ver("conta")["feitos"], i - 1)
+            self.assertEqual(login.ver("conta", {})["feitos"], i - 1)
             login.coletar(self.a, "conta")
-            self.assertEqual(login.ver("conta")["feitos"], i)
+            self.assertEqual(login.ver("conta", {})["feitos"], i)
         heroi = self.herois.docs[self.a]
         self.assertEqual((heroi["gold"], heroi["gems"]), (1200, 10))
         self.assertEqual({k: v["quantity"] for k, v in heroi["inventory"].items()},
                          {"pocao_cura_media": 3, "pocao_xp_boost": 1, "pocao_mana_media": 3, "chave_masmorra": 1})
         self.hoje = "2027-02-01"
-        self.assertEqual(login.ver("conta")["feitos"], 0)
+        self.assertEqual(login.ver("conta", {})["feitos"], 0)
         self.assertEqual(login.coletar(self.a, "conta"), login.PREMIOS[0])
 
     def test_mochila_cheia_nao_gasta_o_dia(self):
@@ -66,13 +67,33 @@ class LoginDiario(unittest.TestCase):
         with patch("modules.player.inventory.can_add_item", lambda *_: (False, "Mochila cheia.")):
             with self.assertRaises(mercado.MarketError):
                 login.coletar(self.a, "conta")
-        self.assertFalse(login.ver("conta")["coletado_hoje"])
+        self.assertFalse(login.ver("conta", {})["coletado_hoje"])
         login.coletar(self.a, "conta")
 
     def test_todos_os_premios_existem_no_jogo(self):
         for premio in login.PREMIOS:
             for item in premio.get("itens", {}):
                 self.assertIn(item, mercado.ITEMS_DATA)
+
+    def test_gemas_do_premium_uma_vez_por_dia_e_por_heroi(self):
+        prazo = {"expires_at": datetime.now(timezone.utc) + timedelta(days=3)}
+        self.herois.docs[self.b]["eldora_premium"] = prazo
+        login.coletar(self.a, "conta")  # outro herói da conta já pegou o presente comum
+        self.assertEqual(login.ver("conta", self.herois.docs[self.b])["premium"], {"gemas": 10, "coletado": False})
+        login.coletar(self.b, "conta")
+        with self.assertRaises(mercado.MarketError):
+            login.coletar(self.b, "conta")
+        self.assertEqual((self.herois.docs[self.b]["gems"], self.herois.docs[self.b]["gold"]), (10, 0))
+        self.assertTrue(login.ver("conta", self.herois.docs[self.b])["premium"]["coletado"])
+        self.hoje = "2027-01-03"
+        login.coletar(self.b, "conta")  # presente comum e gemas juntos
+        self.assertEqual((self.herois.docs[self.b]["gems"], self.herois.docs[self.b]["inventory"]["pocao_cura_media"]["quantity"]), (20, 3))
+        self.hoje = "2027-01-04"
+        prazo["expires_at"] = datetime.now(timezone.utc) - timedelta(minutes=1)
+        self.herois.docs[self.b]["eldora_premium"] = prazo
+        self.assertIsNone(login.ver("conta", self.herois.docs[self.b])["premium"])
+        login.coletar(self.b, "conta")
+        self.assertEqual(self.herois.docs[self.b]["gems"], 20)
 
 
 if __name__ == "__main__":

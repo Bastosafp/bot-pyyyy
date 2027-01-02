@@ -3,6 +3,7 @@
 
 from datetime import datetime, timezone
 import logging
+import random
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,8 @@ PREMIUM_TIERS = {
         "perks": {
             "auto_hunt": True,
             "xp_multiplier": 1.25,
-            "gold_multiplier": 1.25,
+            "gold_multiplier": 1.10,
+            "gemas_por_dia": 10,
             "refine_speed_multiplier": 1.25,
             "craft_speed_multiplier": 1.25,
             "max_energy_bonus": 5,
@@ -48,8 +50,8 @@ PREMIUM_TIERS = {
             "gather_speed_multiplier": 1.5,
             "gather_energy_cost": 1,
             "hunt_energy_cost": 1,
-            "all_stats_percent": 2,
-            "bonus_luck": 2
+            "all_stats_percent": 0,  # o Premium não vende força: nada de ataque, defesa ou sorte
+            "bonus_luck": 0
         }
     },
     "vip": {
@@ -141,13 +143,23 @@ def get_benefits_text(tier_key: str) -> str:
 class PremiumManager:
     def __init__(self, player_data: dict):
         self.player_data = player_data
-        self.tier_key = player_data.get("premium_tier", "free")
+        # Eldora Premium comprado na loja do jogo; premium_tier é dos planos antigos do Telegram.
+        web = player_data.get("eldora_premium")
+        self.web_ate = self._data(web.get("expires_at")) if isinstance(web, dict) else None
+        if self.web_ate and self.web_ate > datetime.now(timezone.utc):
+            self.tier_key = "premium"
+        else:
+            self.web_ate = None
+            self.tier_key = player_data.get("premium_tier", "free")
         self.tier_data = PREMIUM_TIERS.get(self.tier_key, PREMIUM_TIERS["free"])
         self.perks = self.tier_data.get("perks", {})
 
     @property
     def expiration_date(self):
-        exp_str = self.player_data.get("premium_expires_at")
+        return self.web_ate or self._data(self.player_data.get("premium_expires_at"))
+
+    @staticmethod
+    def _data(exp_str):
         if not exp_str:
             return None
         try:
@@ -175,6 +187,14 @@ class PremiumManager:
     def revoke(self):
         self.player_data["premium_tier"] = "free"
         self.player_data["premium_expires_at"] = None
+
+def bonus_de_caca(player_data: dict, xp: int, ouro: int) -> tuple[int, int]:
+    """XP e ouro que o herói Premium recebe na caça. A fração é sorteada: +10% de 3 moedas não pode virar sempre zero."""
+    premium = PremiumManager(player_data)
+    if not premium.is_premium():
+        return xp, ouro
+    return tuple(int(valor * premium.get_perk_value(perk, 1.0) + random.random())
+                 for valor, perk in ((xp, "xp_multiplier"), (ouro, "gold_multiplier")))
 
 # =================================================================
 # 5. ⏳ TEMPO DE COLETA (USADO PELO collect_callback)

@@ -2787,13 +2787,14 @@ def api_quarto(acao):
 @webapp_bp.route('/api/presente-do-dia/<acao>', methods=['POST'])
 def api_presente_do_dia(acao):
     from modules import login_diario
+    from modules.portal_auth import require_player_identity
 
     def executar(heroi, conta, _dados):
         if acao == 'coletar':
             login_diario.coletar(heroi, conta['_id'])
         elif acao != 'ver':
             raise market_manager.MarketError("Ação desconhecida.")
-        presente = login_diario.ver(conta['_id'])
+        presente = login_diario.ver(conta['_id'], require_player_identity(heroi))
         moedas = (("gems", "gemas", "Gemas"), ("gold", "ouro", "de ouro"))
         presente["premios"] = [
             [{"moeda": imagem, "nome": nome, "qtd": premio[campo]} for campo, imagem, nome in moedas if campo in premio]
