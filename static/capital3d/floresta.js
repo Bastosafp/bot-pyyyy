@@ -169,12 +169,13 @@
 
   // ---------- mata ----------
   function bosque() {
-    const fila = (x0, x1, z, passo, a, b) => { for (let x = x0; x <= x1 + .01; x += passo) pinheiro(m(x + rnd(-.12, .12)), m(z + rnd(-.12, .12)), rnd(a, b), true, ESCURO); C.SOLIDOS.push([m(x0 - .3), m(z - .2), m(x1 + .3), m(z + .2)]); }; // fechadas, como no mapa: ninguém atravessa a folhagem
+    const baixas = [[32.6, 35.6, 11.7], [28.6, 31.6, 12.8]], fila = (x0, x1, z, passo, a, b) => { for (let x = x0; x <= x1 + .01; x += passo) pinheiro(m(x + rnd(-.12, .12)), m(z + rnd(-.12, .12)), rnd(a, b), true, ESCURO); C.SOLIDOS.push([m(x0 - .3), m(z - .2), m(x1 + .3), m(z + .2)]); }; // fechadas, como no mapa: ninguém atravessa a folhagem
     // fileiras e blocos do mapa: [de, até, linha]
-    for (const [a, b, z] of [[23.5, 26.5, 5.9], [34.5, 37.5, 6], [40.5, 51.3, 6.6], [39.7, 50.8, 7.8], [24.5, 27.5, 11.7], [32.6, 35.6, 11.7], [28.6, 31.6, 12.8], [40.6, 43.8, 19.4], [38.6, 45.6, 20.7], [2.6, 17.4, 46.7], [4.4, 16, 47.9], [3.5, 14.4, 54.8]]) fila(a, b, z, 1.15, 3.7, 4.9);
+    for (const [a, b, z] of [[23.5, 26.5, 5.9], [34.5, 37.5, 6], [40.5, 51.3, 6.6], [39.7, 50.8, 7.8], [24.5, 27.5, 11.7], [40.6, 43.8, 19.4], [38.6, 45.6, 20.7], [2.6, 17.4, 46.7], [4.4, 16, 47.9], [3.5, 14.4, 54.8]]) fila(a, b, z, 1.15, 3.7, 4.9);
+    for (const [a, b, z] of baixas) fila(a, b, z, 1.15, 1.2, 1.5); // mudas: a Bruxa das Poções aparece por cima delas
     for (const [x, z0, z1] of [[15.5, 1.5, 6.4], [15.5, 15.4, 21.2], [17.5, 23.4, 29.2], [54.5, 12.4, 21.2], [43.5, 42.4, 46.4], [5.5, 51, 53.4]]) { C.SOLIDOS.push([m(x - .8), m(z0 - .2), m(x + .8), m(z1 + .4)]); for (let z = z0; z <= z1; z += 1.55) for (const s of [-.62, .62]) pinheiro(m(x + s + rnd(-.1, .1)), m(z + (s > 0 ? .6 : 0)), rnd(5.6, 7.4), true, ESCURO); }
     for (let k = 1.2; k < 59; k += 1.75) { for (const x of [.35, 59.65]) if (x > 1 || k < 31 || k > 35.6) pinheiro(m(x + rnd(-.15, .15)), m(k), rnd(4.6, 7), true, ESCURO); pinheiro(m(k), m(rnd(.2, .6)), rnd(4.6, 7), true, ESCURO); if (k < 27.4 || k > 32.4) pinheiro(m(k), m(rnd(59.2, 59.6)), rnd(3.2, 4), true, ESCURO); }
-    for (const [x, z, s] of [[27.5, 13.8, 1.05], [32.5, 13.8, 1.05], [31.6, 26.6, 1], [28.5, 51.7, 1], [28.5, 55.7, 1]]) arvore(...arredar(m(x), m(z)), s, COPA);
+    for (const [x, z, s] of [[27.5, 13.8, 1.05], [32.5, 13.8, .62], [31.6, 26.6, 1], [28.5, 51.7, 1], [28.5, 55.7, 1]]) arvore(...arredar(m(x), m(z)), s, COPA);
     for (const [x, z] of [[5.7, 6.3], [9.7, 40.3], [49.7, 42.2], [54.8, 42.2]]) salgueiro(m(x), m(z)); salgueiro(m(52.4), m(44.3), .92);
     for (const [x, z, s] of [[2.4, 27, 1.05], [51.4, 30.9, 1.05], [23.6, 38.3, 1.1], [37.6, 42.2, 1.1], [25.1, 37.4, .62], [38.1, 40, .62], [53.6, 54.6, .5]]) luminosa(m(x), m(z), s);
     for (const [x, z] of [[44.6, 13.9], [39.6, 28.8], [48.6, 37.9]]) casaToco(m(x), m(z));
@@ -191,7 +192,7 @@
   // ---------- montagem ----------
   C.construir = () => { criarPinturas(); G.calcular(); ancia(); espirito(m(27.9), m(15.7), -1); espirito(m(32.1), m(15.7), 1); ruina(); ninho(); bosque(); window.Marcos.portal(m(24.5), m(55.6)); };
   window.Marcos.construir = () => {}; window.Marcos.LUGARES = [[ANCIA.x, ANCIA.z + 3, 6.5, 'Árvore anciã', 0, 2.2]]; window.Marcos.mover = null; window.Salas = {};
-  const BRUXA = [m(32.19), m(9.88)]; // o desenho dela vem do jogo (static/js/bruxa_pocoes.js)
+  const BRUXA = [m(32.19), m(9.88)]; C.REDONDOS.push([BRUXA[0], BRUXA[1], .35], [BRUXA[0] - .12, BRUXA[1] + .8, .48]); C.LAMPADAS.push(new T.Vector3(BRUXA[0] - .1, 1.2, BRUXA[1] + 1)); // a conversa e as receitas: static/js/bruxa_pocoes.js
   window.Mundo = {
     limites: [m(.8), m(.9), m(59.2), m(59.4)], inicio: [m(30), m(56)], passo: 5.4, tufos: 6500, capim: [0x86b852, 0x72a648, 0x98c65e, 0x629440],
     campo: [-42, -41, 42, 42], aves: null, chao: g => G.criarChao(g),
@@ -205,7 +206,7 @@
     montar(cidade, brilho) { placa(cidade, m(3.4), m(31.2), 'Pântano Maldito'); const b = brilho(0x2f9bff, 4.5); b.position.set(NINHO.x, 1.2, NINHO.z + .3); b.material.opacity = .32; cidade.add(b); const v = brilho(0x4dff7a, 2.2); v.position.set(m(42.5), 1.6, m(34.3) + .6); v.material.opacity = .4; cidade.add(v); },
     flores: (x, z, i) => { const k = Math.floor(i) % 7; if (k < 3) samambaia(x, z, rnd(.6, 1)); else if (k < 5) for (let j = 0; j < 3; j++) cogumelo(x + rnd(-.4, .4), z + rnd(-.4, .4), rnd(.45, .8), [0xc8a06a, 0x9a6a4a, 0xb03038][j]); else for (let j = 0; j < 3; j++) flor(x + rnd(-.5, .5), z + rnd(-.5, .5), k === 5 ? 0x9fd0ff : 0xe6e0ff); },
     acoes: [{ x: BRUXA[0], z: BRUXA[1], r: 2.6, ac: { tipo: 'npc', id: 'bruxa', texto: 'Falar com a Bruxa das Poções' } }],
-    gente: [['sylas', m(37), m(14.6), { rota: [[m(37), m(14.6)], [m(33.8), m(14.8)]] }]], // passeio de static/js/mapa.js, sem atravessar as árvores
+    gente: [['sylas', m(37), m(14.6), { rota: [[m(37), m(14.6)], [m(33.8), m(14.8)]] }], ['bruxa', ...BRUXA]], // passeio de static/js/mapa.js, sem atravessar as árvores
     nomes: { sylas: 'Guarda-Bosque Sylas', bruxa: 'Bruxa das Poções' }
   };
 })();

@@ -179,22 +179,30 @@
     const a = Object.assign({ boneco: b, material, m: b.grupo, pe, x, z, olha: 0, anda: false, lugar: 'cidade' }, o); a.giro = a.olha; atores.push(a); return a;
   }
   // Moradores que já têm corpo 3D e o tamanho de cada um. O modelo chega depois que o mapa abre; se falhar, entra o desenho.
-  const MORADOR_3D = { varek: 1.1, selene: 1.04, thorek: 1.05, paracelso: 1.06, flora: 1, lyria: 1, merlin: 1.12 }, ARMA_MORADOR = { selene: 'cajado_selene', thorek: 'martelo_thorek', merlin: 'cajado_merlin' }, FRASCO = { paracelso: 0x3fbf2c, flora: 0x62d83a }, FERREIRO = 'thorek';
+  const MORADOR_3D = { varek: 1.1, selene: 1.04, thorek: 1.05, paracelso: 1.06, flora: 1, lyria: 1, mercadora: 1.02, refinador: 1.04, intendente: 1.06, costureira: 1, bruxa: 1.02, sylas: 1.08, grom: 1.06, elara: 1, borin: 1.08, barda: 1.04, cliente1: 1.08, cliente2: 1.06, cliente3: 1.06, merlin: 1.12 }, ARMA_MORADOR = { selene: 'cajado_selene', thorek: 'martelo_thorek', merlin: 'cajado_merlin' }, NA_MAO = { paracelso: E => E.frasco(0x3fbf2c), flora: E => E.frasco(0x62d83a), mercadora: E => E.moeda(), refinador: E => E.tenaz(), intendente: E => E.pergaminho(), costureira: E => E.tesoura(), bruxa: E => E.colher(), sylas: E => E.machado(), grom: E => E.machado(0x5a3a22, 0x8d9096), elara: E => E.cesta(), borin: E => E.picareta() }, OFICIO = { thorek: 'trabalhar', bruxa: 'mexer' };
+  // gente da taverna: o corpo de uma classe, vestido com o primeiro conjunto dela
+  const DA_CLASSE = {
+    barda: ['bardo_f', 'alaude_simples', ['colete_viajante', 'calcas_viajante', 'botas_macias', 'luvas_sem_dedos']], cliente1: ['guerreiro', 'espada_ferro', ['peitoral_ferro', 'calcas_ferro', 'botas_ferro', 'luvas_ferro']],
+    cliente2: ['cacador', 'arco_batedor', ['peitoral_batedor', 'calcas_batedor', 'botas_batedor', 'luvas_batedor']], cliente3: ['monge', null, ['gi_iniciado', 'calcas_iniciado', 'sandalias_iniciado', 'faixas_iniciado']]
+  };
   const retrato2d = async id => sprites[id] = sprites[id] || await carregar(window.SPRITES[id]);
   async function morador(id, x, z, o = {}) {
-    const escala = MORADOR_3D[id];
+    const escala = MORADOR_3D[id], classe = DA_CLASSE[id], nome = NOMES[id] && id; // sem nome, não tem conversa
     if (escala) try {
-      const [m, arma] = await Promise.all([modelo3d('npc_' + id), FRASCO[id] ? window.Esqueleto.frasco(FRASCO[id]) : ARMA_MORADOR[id] && modelo3d(ARMA_MORADOR[id])]); m.geo.computeBoundingSphere(); m.geo.boundingSphere.radius *= 1.4; if (m.geoLonge) m.geoLonge.boundingSphere = m.geo.boundingSphere;
-      const a = ator3d(m, x, z, { ...o, id, escala, morador: m, alt: escala * 1.87 }); a.boneco.corpo.frustumCulled = a.boneco.contorno.frustumCulled = true;
+      const [m, arma] = await Promise.all([modelo3d(classe ? classe[0] : 'npc_' + id), NA_MAO[id] ? NA_MAO[id](window.Esqueleto) : ARMA_MORADOR[id] && modelo3d(ARMA_MORADOR[id])]); m.geo.computeBoundingSphere(); m.geo.boundingSphere.radius *= 1.4; if (m.geoLonge) m.geoLonge.boundingSphere = m.geo.boundingSphere;
+      const a = ator3d(m, x, z, { ...o, id: nome, escala, morador: classe ? { geo: m.geo } : m, alt: escala * 1.87 }); a.boneco.corpo.frustumCulled = a.boneco.contorno.frustumCulled = true;
+      if (classe) { armar(a, classe[1]); trajar(a, classe[2]); }
       if (arma) { a.pinturaArma = [pintura3d(arma)]; a.boneco.segurar({ ...arma, material: a.pinturaArma[0] }); }
-      if (id === FERREIRO) { a.faisca = brilho(0xffb03a, 1.1); a.faisca.position.set(-.04, 1, .98); a.faisca.material.opacity = 0; a.m.add(a.faisca); } return;
+      if (id === 'bruxa') { const c = window.Esqueleto.caldeirao(), p = pintura3d(c), luz = brilho(0xb04bff, 1.2); luz.material.opacity = .24; luz.position.set(-.12, .72, .78); const o = new T.Mesh(c.geo, p); o.position.set(-.12, 0, .78); a.pinturaArma.push(p); a.bolhas = [0, 1, 2, 3].map(() => new T.Mesh(new T.SphereGeometry(.055, 8, 6), new T.MeshBasicMaterial({ color: 0xd08aff }))); a.m.add(o, luz, ...a.bolhas); }
+      if (id === 'thorek') { a.faisca = brilho(0xffb03a, 1.1); a.faisca.position.set(-.04, 1, .98); a.faisca.material.opacity = 0; a.m.add(a.faisca); } return;
     } catch (e) { console.error(e); }
-    ator(await retrato2d(id), x, z, { id, ...o });
+    ator(await retrato2d(id), x, z, { id: nome, ...o });
   }
   // de perto, o morador olha para a pessoa e acena uma vez; na conversa, gesticula
   function viverMorador(a, dt) {
     const d = Math.hypot(heroi.x - a.x, heroi.z - a.z), fala = falando === a;
-    if (a.id === FERREIRO) { a.fase = (a.fase || 0) + dt; a.olha = 0; a.faz = calmo ? null : a.golpe > 0 || (!fala && a.fase % 14 < 10.5) ? 'trabalhar' : fala ? 'conversar' : null; return; } // bate na bigorna e descansa um pouco
+    if (a.bolhas) a.bolhas.forEach((b, i) => { const f = calmo ? .5 : ((a.fase || 0) * .55 + i / 4) % 1, g = i * 2.4; b.scale.setScalar(Math.sin(f * Math.PI)); b.position.set(-.12 + Math.sin(g) * .2, .62 + f * .1, .78 + Math.cos(g) * .2); });
+    if (OFICIO[a.id]) { a.fase = (a.fase || 0) + dt; a.olha = 0; a.faz = calmo ? null : a.golpe > 0 || (!fala && a.fase % 14 < 10.5) ? OFICIO[a.id] : fala ? 'conversar' : null; return; } // trabalha e descansa um pouco
     if (d > 7) a.viu = false; else if (d < 3.4 && !a.viu) { a.viu = true; a.acena = calmo ? 0 : 1.8; }
     if (!a.rota) a.olha = fala || d < 3.4 ? Math.atan2(heroi.x - a.x, heroi.z - a.z) : 0; if (a.acena > 0) a.acena -= dt; a.faz = fala ? 'conversar' : a.acena > 0 && !a.anda ? 'acenar' : null;
   }
@@ -282,7 +290,7 @@
     const d = SALAS[k], g = new T.Group(), s = d.construir(); O.fechar(g); d.grupo = g; cena.add(g); sala = Object.assign(d, s);
     if (d.fogo.length) particulas(d.fogo, 34, 2, 0xff7a22, g); for (const l of d.velas) { const b = brilho(0xffa64a, .75); b.position.copy(l); b.material.opacity = .8; g.add(b); }
     if (d.fogo.length) { const c = brilho(0xff7a22, 5); c.position.copy(d.fogo[0]); c.position.y = 1; c.material.opacity = .35; g.add(c); }
-    for (const [id, x, z, rota] of d.gente) { (NOMES[id] ? morador : (k, ...r) => ator(sprites[k], ...r))(id, x, z, { pose: true, braco: id === 'thorek' && sprites.thorek_braco && [sprites.thorek_braco, -.291, .445], alt: 2.2, piso: ['thorek', 'barda'].includes(id) || !NOMES[id] ? 0 : .42, lugar: k, rota, // quem atende no balcão fica num degrau
+    for (const [id, x, z, rota] of d.gente) { morador(id, x, z, { pose: true, braco: id === 'thorek' && sprites.thorek_braco && [sprites.thorek_braco, -.291, .445], alt: 2.2, piso: ['thorek', 'barda'].includes(id) || !NOMES[id] ? 0 : .42, lugar: k, rota, // quem atende no balcão fica num degrau
       aceno: ACENO[id] }); if (!rota) d.redondos.push([x, z, .3]); }
     if (simples()) baratear(g); if (!d.luzes || d.luzes.length < 3) console.error('Sala com menos de 3 luzes: ' + k);
   }
@@ -341,7 +349,7 @@
     luz.dir.set(...HORAS.tarde.dir).normalize(); misturarLuz(1); qualidade(escolhida ? escolhida === 'leve' : fraca || toque); // no celular o alto fica perto de 14 FPS e o leve, de 52
   }
   async function moradoresDaCapital(S, im) {
-    await Promise.all(['barda', 'cliente1', 'cliente2', 'cliente3', 'estatua', 'refinador', 'mercadora', 'intendente', 'costureira'].map(async k => { im[k] = sprites[k] = await carregar(S[k]); }));
+    await Promise.all(['estatua'].map(async k => { im[k] = sprites[k] = await carregar(S[k]); }));
     criarEstatua(im.estatua);
     // lugares tirados de static/js/mapa.js; o Merlin saiu de trás do toldo da feira, que o escondia
     morador('varek', -5.6, 14.4, { pose: true, alt: 2.1 }); morador('selene', -2.6, -37, { pose: true, alt: 2.05, aceno: ACENO.selene }); morador('merlin', -23.7, 28.3, { pose: true, alt: 2.25 }); morador('flora', -8.3, -19.2, { id: 'flora', pose: true, alt: 2.05, aceno: ACENO.flora });

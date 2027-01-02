@@ -173,6 +173,80 @@ MONSTROS = {'mob_goblin_batedor': {
     'soma': {}, 'raio': (.11, .12, .1, .08), 'ombro': (.13, .22), 'saia': lambda x, y, z: (y > .53) & ~((np.abs(x - .1) < .09) & (np.abs(z - .03) < .1) & (y < .75)), 'fora': (.25, .8), 'punho': .05,
     'preso': lambda X, y, z: (y > .5) & ((np.abs(X) < np.interp(y, (.55, .7, .8, .88, .95, 1, 1.04, 1.05), (.5, .46, .4, .36, .3, .25, .2, 0))) | (y < 1) & (z > .11) | (y < 1.15) & (z < -.09)),
     'ondeCabeca': lambda x, y, z: passa(y - np.where(z < -.06, 1.27, 1.35), -.015, .015)},
+  'npc_mercadora': {
+    'meio': {'quadril': (0, .74, 0), 'tronco': (0, .92, 0), 'cabeca': (0, 1.33, 0)},
+    'lado': {'braco': (.19, 1.17, -.01), 'antebraco': (.33, .97, 0), 'mao': (.42, .84, .04), 'ponta': (.57, .68, .06), 'palma': (.48, .77, .05), 'perna': (.13, .62, .03), 'canela': (.13, .37, .02), 'pe': (.15, .13, 0),
+             'dedo1': (.505, .775, .11), 'dedo1b': (.535, .735, .118), 'dedo1c': (.56, .69, .125), 'dedo2': (.515, .76, .072), 'dedo2b': (.545, .72, .075), 'dedo2c': (.575, .68, .077), 'dedo3': (.515, .755, .04), 'dedo3b': (.54, .715, .038), 'dedo3c': (.565, .685, .035),
+             'dedo4': (.49, .76, .005), 'dedo4b': (.51, .73, 0), 'dedo4c': (.54, .7, -.005), 'polegar': (.43, .79, .11), 'polegarb': (.435, .75, .135), 'polegarc': (.44, .72, .155)},
+    'soma': {}, 'centro': .1, 'raio': (.11, .11, .08, .09), 'ombro': (.15, .24), 'saia': lambda x, y, z: (y > .45) & ~((np.abs(x - .13) < .1) & (np.abs(z - .04) < .11) & (y < .72)), 'fora': (.25, .6),
+    'preso': lambda X, y, z: (y > .44) & (np.abs(X) < np.interp(y, (.45, .6, .85, .9, .97, 1), (.4, .37, .33, .26, .2, 0))),
+    'ondeCabeca': lambda x, y, z: passa(y - np.interp(x, (.15, .16, .2, .3), (1.325, 1.29, 1.235, 1.19)), -.015, .015)},
+  'npc_refinador': {
+    'meio': {'quadril': (0, .72, 0), 'tronco': (0, .9, 0), 'cabeca': (0, 1.34, .02)},
+    'lado': {'braco': (.2, 1.19, .015), 'antebraco': (.33, 1.03, .01), 'mao': (.45, .86, .1), 'ponta': (.54, .66, .15), 'palma': (.48, .75, .15), 'perna': (.15, .6, 0), 'canela': (.16, .36, 0), 'pe': (.19, .14, 0),
+             'dedo1': (.5, .76, .205), 'dedo1b': (.51, .71, .215), 'dedo1c': (.51, .66, .215), 'dedo2': (.525, .755, .175), 'dedo2b': (.54, .7, .177), 'dedo2c': (.53, .645, .175), 'dedo3': (.525, .755, .135), 'dedo3b': (.54, .7, .135), 'dedo3c': (.535, .645, .135),
+             'dedo4': (.52, .755, .095), 'dedo4b': (.535, .705, .092), 'dedo4c': (.53, .66, .09), 'polegar': (.42, .79, .185), 'polegarb': (.425, .745, .195), 'polegarc': (.425, .7, .2)},
+    'soma': {}, 'centro': -.02, 'raio': (.13, .13, .12, .12), 'ombro': (.15, .24), 'pescoco': (1.325, 1.35), 'saia': lambda x, y, z: (y > .455) & ~((np.abs(x - .14) < .11) & (np.abs(z) < .11) & (y < .62)), 'fora': (.25, .6),
+    'preso': lambda X, y, z: (y > .44) & (np.abs(X) < np.interp(y, (.44, .6, .85, .95, .97, .98), (.35, .31, .25, .21, .2, 0)))},
+  'npc_intendente': {  # tira = a mão veio com um dedo a mais
+    'meio': {'quadril': (0, .72, 0), 'tronco': (0, .9, 0), 'cabeca': (0, 1.33, 0), 'capa': (0, 1.14, -.19)},
+    'lado': {'braco': (.27, 1.2, 0), 'antebraco': (.43, .99, .02), 'mao': (.58, .77, .09), 'ponta': (.67, .58, .1), 'palma': (.605, .67, .11), 'perna': (.17, .62, 0), 'canela': (.2, .42, .02), 'pe': (.26, .14, 0),
+             'dedo1': (.63, .69, .155), 'dedo1b': (.66, .63, .16), 'dedo1c': (.665, .575, .16), 'dedo2': (.63, .69, .105), 'dedo2b': (.665, .63, .107), 'dedo2c': (.67, .575, .107), 'dedo3': (.63, .69, .06), 'dedo3b': (.66, .635, .06), 'dedo3c': (.665, .585, .06),
+             'dedo4': (.62, .69, .02), 'dedo4b': (.65, .645, .008), 'dedo4c': (.655, .605, .005), 'polegar': (.52, .73, .17), 'polegarb': (.52, .69, .175), 'polegarc': (.53, .645, .175)},
+    'soma': {}, 'centro': 0, 'raio': (.17, .14, .12, .11), 'ombro': (.22, .32), 'saia': lambda x, y, z: (z > .13) & (x < .125) & (y > .36), 'fora': (.42, .5),
+    'tira': lambda p, n: (np.abs(p[:, 0]) > .57) & (p[:, 1] < .7) & (p[:, 2] > .182 + (.7 - p[:, 1]) * .18),
+    'preso': lambda X, y, z: (y < 1.08) & (y > .5) & (np.abs(X) < np.interp(y, (.5, .6, .85, .95, 1.05), (.4, .36, .3, .27, .24))),
+    'ondeCabeca': lambda x, y, z: passa(y - np.where((z > .19) & (x < .14), 1.275, np.interp(x, (0, .12, .16, .28), (1.31, 1.33, 1.35, 1.4))), -.015, .015),
+    'ondeCapa': lambda x, y, z: passa(y, 1.12, 1) * ((z < -.165 - (.95 - y) * .1) | (x > .33 + np.maximum(.6 - y, 0) * .35) & (z < np.interp(y, (.17, .5, .6, .8, 1.1), (.1, 0, -.05, -.1, -.14))))},
+  'npc_costureira': {
+    'meio': {'quadril': (0, .74, 0), 'tronco': (0, .9, 0), 'cabeca': (0, 1.28, 0), 'capa': (0, 1.18, -.2)},
+    'lado': {'braco': (.19, 1.13, 0), 'antebraco': (.32, .96, .01), 'mao': (.42, .84, .02), 'ponta': (.57, .71, .04), 'palma': (.47, .78, .03), 'perna': (.11, .62, .03), 'canela': (.11, .38, .02), 'pe': (.12, .14, 0),
+             'dedo1': (.49, .77, .075), 'dedo1b': (.52, .745, .085), 'dedo1c': (.55, .715, .095), 'dedo2': (.5, .765, .037), 'dedo2b': (.535, .735, .037), 'dedo2c': (.57, .7, .037), 'dedo3': (.49, .76, 0), 'dedo3b': (.52, .735, -.005), 'dedo3c': (.55, .705, -.01),
+             'dedo4': (.47, .765, -.025), 'dedo4b': (.49, .74, -.04), 'dedo4c': (.51, .715, -.05), 'polegar': (.43, .79, .08), 'polegarb': (.445, .76, .11), 'polegarc': (.45, .73, .14)},
+    'soma': {}, 'centro': .1, 'raio': (.12, .1, .085, .085), 'ombro': (.15, .24), 'saia': lambda x, y, z: (y > .46) & ~((np.abs(x - .11) < .1) & (np.abs(z - .03) < .1) & (y < .72)), 'fora': (.28, .6),
+    'preso': lambda X, y, z: cabelo_costureira(np.abs(X), y, z) | (y > .45) & (np.abs(X) < np.interp(y, (.46, .62, .75, .85, .9, .97, 1), (.47, .43, .36, .34, .28, .2, 0))),
+    'ondeCabeca': lambda x, y, z: np.where(cabelo_costureira(x, y, z), passa(y, 1, 1.38), passa(y - np.where((z > .1) | (x > .1), 1.262, 1.3), -.015, .015)),
+    'ondeCapa': lambda x, y, z: cabelo_costureira(x, y, z) * passa(y, 1.15, .85)},
+  'npc_bruxa': {  # o cabelo desce por cima da capa; as mechas da frente seguem a cabeça
+    'meio': {'quadril': (0, .6, 0), 'tronco': (0, .78, 0), 'cabeca': (0, 1.18, 0), 'capa': (0, .95, -.17)},
+    'lado': {'braco': (.2, 1.05, .03), 'antebraco': (.34, .88, .06), 'mao': (.46, .8, .15), 'ponta': (.6, .65, .2), 'palma': (.53, .73, .2), 'perna': (.12, .45, .02), 'canela': (.12, .28, .02), 'pe': (.12, .12, 0),
+             'dedo1': (.55, .74, .25), 'dedo1b': (.575, .7, .26), 'dedo1c': (.6, .66, .268), 'dedo2': (.56, .735, .215), 'dedo2b': (.59, .69, .225), 'dedo2c': (.612, .64, .23), 'dedo3': (.55, .73, .175), 'dedo3b': (.575, .685, .175), 'dedo3c': (.6, .635, .172),
+             'dedo4': (.53, .725, .145), 'dedo4b': (.55, .685, .135), 'dedo4c': (.567, .635, .13), 'polegar': (.475, .76, .245), 'polegarb': (.48, .73, .27), 'polegarc': (.485, .69, .29)},
+    'soma': {}, 'centro': 0, 'raio': (.13, .16, .12, .1), 'ombro': (.2, .3), 'saia': .2, 'fora': (.36, .6), 'punho': .08,
+    'preso': lambda X, y, z: cabelo_bruxa(np.abs(X), y, z) | (y < .95) & (np.abs(X) < np.interp(y, (.2, .35, .6, .7, .8, .88, .95), (.42, .4, .38, .33, .27, .24, .2))),
+    'ondeCabeca': lambda x, y, z: np.where(cabelo_bruxa(x, y, z), passa(y, .95, 1.3), np.where((x > .1) & (x < .28) & (y > .99) & (z > np.interp(y, (1, 1.1, 1.17), (.205, .16, .1))), passa(y, .97, 1.15), passa(y - np.where(z > .05, 1.165, 1.215), -.012, .012))),
+    'ondeCapa': lambda x, y, z: passa(y, .95, .85) * ~cabelo_bruxa(x, y, z) * ((z < np.interp(y, (.2, .7, .85, 1), (-.34, -.2, -.165, -.17))) | (y < .88) & (x > np.interp(y, (.2, .35, .5, .7, .85), (.42, .41, .36, .33, .3))) & (z < np.interp(y, (.2, .5, .7, .9), (.2, .08, .01, -.05))))},
+  'npc_sylas': {
+    'meio': {'quadril': (0, .62, 0), 'tronco': (0, .78, 0), 'cabeca': (0, 1.24, .03)},
+    'lado': {'braco': (.25, 1.08, -.03), 'antebraco': (.43, .9, .02), 'mao': (.56, .75, .09), 'ponta': (.72, .56, .16), 'palma': (.62, .66, .15), 'perna': (.14, .54, 0), 'canela': (.15, .3, 0), 'pe': (.16, .13, -.04),
+             'dedo1': (.65, .67, .22), 'dedo1b': (.68, .62, .235), 'dedo1c': (.7, .575, .24), 'dedo2': (.67, .66, .185), 'dedo2b': (.7, .61, .195), 'dedo2c': (.72, .56, .195), 'dedo3': (.67, .65, .145), 'dedo3b': (.7, .6, .15), 'dedo3c': (.715, .55, .15),
+             'dedo4': (.64, .65, .09), 'dedo4b': (.665, .6, .09), 'dedo4c': (.685, .565, .085), 'polegar': (.52, .7, .17), 'polegarb': (.525, .655, .22), 'polegarc': (.54, .6, .25)},
+    'soma': {}, 'centro': -.05, 'raio': (.17, .14, .14, .14), 'ombro': (.2, .32), 'saia': .55, 'fora': (.34, .5), 'preso': lambda X, y, z: (y > .55) & (np.abs(X) < np.interp(y, (.55, .8, .95, 1.05), (.34, .3, .23, 0))),
+    'ondeCabeca': lambda x, y, z: np.where(z > .17, passa(y - np.interp(z, (.17, .24, .3), (1.13, 1.06, 1.0)), -.012, .012), passa(y - np.interp(z, (-.12, -.05, .05, .17), (1.285, 1.265, 1.235, 1.13)), -.015, .015))},
+  'npc_grom': {  # a pele de lobo começa na cabeça e desce solta pelas costas até a cauda
+    'meio': {'quadril': (0, .62, 0), 'tronco': (0, .8, 0), 'cabeca': (0, 1.27, -.02), 'capa': (0, 1.05, -.25)},
+    'lado': {'braco': (.24, 1.08, .01), 'antebraco': (.4, .93, .02), 'mao': (.53, .77, .09), 'ponta': (.66, .6, .12), 'palma': (.585, .7, .11), 'perna': (.15, .5, 0), 'canela': (.15, .33, 0), 'pe': (.17, .12, -.02),
+             'dedo1': (.61, .7, .155), 'dedo1b': (.635, .655, .17), 'dedo1c': (.65, .61, .175), 'dedo2': (.62, .69, .125), 'dedo2b': (.645, .645, .133), 'dedo2c': (.665, .6, .138), 'dedo3': (.62, .69, .09), 'dedo3b': (.645, .645, .095), 'dedo3c': (.665, .6, .1),
+             'dedo4': (.61, .69, .06), 'dedo4b': (.63, .65, .058), 'dedo4c': (.65, .61, .058), 'polegar': (.525, .74, .15), 'polegarb': (.535, .7, .18), 'polegarc': (.545, .655, .2)},
+    'soma': {}, 'centro': .13, 'raio': (.13, .12, .13, .13), 'ombro': (.18, .28), 'saia': lambda x, y, z: (y > .44) | (x > .28) | (x < .09) & (y > .28), 'fora': (.42, .3), 'punho': .08,
+    'preso': lambda X, y, z: pelo_grom(np.abs(X), y, z) | (np.abs(X) < np.interp(y, (.32, .44, .6, .8, .95, 1), (.42, .42, .34, .27, .22, 0))) & ((y > .44) | (np.abs(X) > .28)),
+    'ondeCabeca': lambda x, y, z: np.where(pelo_grom(x, y, z), passa(y, 1.05, 1.4), np.where((x > .15) & (x < .37) & (z > .18) & (y < 1.3), passa(y, 1.05, 1.25), passa(y - np.where((z > .07) & (x < .2), 1.25, 1.3), -.012, .012))),
+    'ondeCapa': lambda x, y, z: pelo_grom(x, y, z) * passa(y, 1.1, .8)},
+  'npc_elara': {
+    'meio': {'quadril': (0, .74, 0), 'tronco': (0, .92, .02), 'cabeca': (0, 1.3, 0)},
+    'lado': {'braco': (.18, 1.17, -.03), 'antebraco': (.31, .98, -.02), 'mao': (.41, .87, 0), 'ponta': (.54, .71, .03), 'palma': (.46, .81, .01), 'perna': (.11, .6, -.02), 'canela': (.11, .35, -.02), 'pe': (.12, .13, -.04),
+             'dedo1': (.49, .79, .055), 'dedo1b': (.52, .75, .078), 'dedo1c': (.545, .715, .09), 'dedo2': (.5, .78, .025), 'dedo2b': (.525, .74, .038), 'dedo2c': (.545, .7, .043), 'dedo3': (.49, .775, -.01), 'dedo3b': (.515, .735, -.007), 'dedo3c': (.535, .7, -.005),
+             'dedo4': (.47, .77, -.035), 'dedo4b': (.485, .74, -.04), 'dedo4c': (.5, .71, -.042), 'polegar': (.435, .82, .06), 'polegarb': (.455, .78, .09), 'polegarc': (.475, .74, .105)},
+    'soma': {}, 'centro': .04, 'raio': (.11, .09, .08, .08), 'ombro': (.14, .23), 'saia': lambda x, y, z: (y > .31) & ~((np.abs(x - .11) < .09) & (np.abs(z + .02) < .1) & (y < .6)), 'fora': (.25, .6),
+    'preso': lambda X, y, z: (y > .31) & (np.abs(X) < np.interp(y, (.31, .5, .7, .85, .93, 1, 1.05), (.4, .37, .3, .23, .19, .17, 0))),
+    'ondeCabeca': lambda x, y, z: np.where((x > .06) & (x < .24) & (y < 1.33) & (z > np.interp(y, (1.05, 1.1, 1.2, 1.27, 1.33), (.22, .195, .125, .06, .03))), passa(y, 1.04, 1.28), passa(y - np.interp(z, (-.08, -.04), (1.255, 1.285)), -.012, .012))},
+  'npc_borin': {
+    'meio': {'quadril': (0, .6, 0), 'tronco': (0, .78, 0), 'cabeca': (0, 1.27, .02)},
+    'lado': {'braco': (.33, 1.12, -.05), 'antebraco': (.53, .93, -.03), 'mao': (.67, .78, .05), 'ponta': (.8, .53, .12), 'palma': (.71, .66, .1), 'perna': (.2, .55, 0), 'canela': (.22, .3, 0), 'pe': (.24, .15, -.05),
+             'dedo1': (.74, .66, .17), 'dedo1b': (.755, .6, .2), 'dedo1c': (.75, .545, .215), 'dedo2': (.78, .66, .14), 'dedo2b': (.8, .59, .15), 'dedo2c': (.795, .53, .152), 'dedo3': (.78, .65, .08), 'dedo3b': (.805, .58, .083), 'dedo3c': (.8, .525, .083),
+             'dedo4': (.76, .65, .015), 'dedo4b': (.78, .59, .015), 'dedo4c': (.775, .54, .015), 'polegar': (.6, .71, .15), 'polegarb': (.605, .65, .185), 'polegarc': (.61, .6, .19)},
+    'soma': {}, 'centro': -.02, 'raio': (.2, .17, .2, .2), 'ombro': (.27, .4), 'saia': .52, 'fora': (.42, .4), 'punho': .08, 'preso': lambda X, y, z: (y > .52) & (np.abs(X) < np.interp(y, (.52, .8, .95, 1.05), (.42, .4, .33, 0))),
+    'ondeCabeca': lambda x, y, z: passa(y - np.interp(z, (-.28, -.23, -.16, -.08, .05, .12, .16, .22, .28), (1.08, 1.21, 1.3, 1.315, 1.3, 1.2, 1.13, 1.06, .965)), -.015, .015)},
   'npc_merlin': {  # a barba é da cabeça: o corte acompanha a linha dela sobre o peito
     'meio': {'quadril': (0, .58, 0), 'tronco': (0, .72, 0), 'cabeca': (0, 1.12, .02), 'capa': (0, .88, -.2)},
     'lado': {'braco': (.28, .92, 0), 'antebraco': (.42, .8, .06), 'mao': (.53, .72, .13), 'ponta': (.64, .56, .18), 'palma': (.58, .61, .175), 'perna': (.16, .48, .02), 'canela': (.16, .3, .02), 'pe': (.18, .14, 0),
@@ -821,6 +895,9 @@ def arma(entrada, nome, tri=3000, lado=512):
     o.merge_vertices(merge_tex=True, merge_norm=True); partes = trimesh.graph.connected_components(o.face_adjacency, nodes=np.arange(len(o.faces))); o.update_faces(np.concatenate([p for p in partes if len(p) > 200])); o.remove_unreferenced_vertices()
     malha = rigido(o, nome, tri, lado, pts, nor, cor, None, {k: True for k in ('emPe', 'par', 'toca', 'oficio') if a.get(k)} if {'emPe', 'par', 'toca', 'oficio'} & a.keys() else {'arco': [round((a['centro'] - a['corda'][0]) * a['comprimento'] / 2, 3), *[round((y / 2 - (c0 + c1) / 2) * a['comprimento'], 3) for y in a['corda'][1:]]], 'aljava': a['aljava']} if 'corda' in a else None, tapa=((-9,) * 3, (9,) * 3) if 'afasta' in a else None); print('arma', *malha, 'couro', couro.sum())
 
+cabelo_costureira = lambda x, y, z: (y > .64) & (z < np.where(x > .36, -.075, np.interp(y, (.66, .8, .9, 1.2, 1.3, 1.36), (-.28, -.2, -.125, -.1, -.08, -.05))))
+cabelo_bruxa = lambda x, y, z: (y > .85) & (z < np.where(x > .25, np.interp(y, (.86, .95, 1), (-.14, -.09, -.06)), np.interp(y, (.86, 1, 1.15, 1.25), (-.235, -.225, -.18, -.12))))
+pelo_grom = lambda x, y, z: z < np.interp(y, (.3, .6, .7, .9, 1.06, 1.2, 1.35), (-.23, -.22, -.195, -.15, -.14, -.18, -.18))
 cabelo_flora = lambda y, z: (y > .83) & (z < np.interp(y, (1.2, 1.3), (-.097, -.05)))
 
 def banshee(p, cor):
@@ -844,7 +921,9 @@ def lyria(p, cor):
     return cor
 
 # Rosto dos moradores. pele = cor média que a pele deve ter, da altura 'acima' para cima. olhos = (centro x, centro y, largura, altura, cor da íris), iguais dos dois lados
-GENTE = {'npc_flora': {'acima': 1, 'cabelo': (lambda x, y, z: (x ** 2 + (y - 1.62) ** 2 + (z + .01) ** 2 < .27 ** 2) & (z < -.04) & (y < 1.74) | (x < .15) & (y > 1.03) & (y < 1.4) & (z < -.03) & (z > -.1), (.42, .17, .06), 'tudo'), 'espelha': (.03, .2, 1.4, 1.62)},
+GENTE = {'npc_elara': {'olhos': (.13, 1.53, .054, .056, (.5, .46, .44), 1)},
+         'npc_mercadora': {'olhos': (.108, 1.505, .05, .044, (.52, .29, .12), 1)},
+         'npc_flora': {'acima': 1, 'cabelo': (lambda x, y, z: (x ** 2 + (y - 1.62) ** 2 + (z + .01) ** 2 < .27 ** 2) & (z < -.04) & (y < 1.74) | (x < .15) & (y > 1.03) & (y < 1.4) & (z < -.03) & (z > -.1), (.42, .17, .06), 'tudo'), 'espelha': (.03, .2, 1.4, 1.62)},
          'npc_varek': {'pele': (.86, .6, .45), 'olhos': (.1, 1.573, .047, .037, (.62, .34, .1))},
          'npc_paracelso': {'pele': (.76, .53, .4), 'acima': 1.12, 'cabelo': (lambda x, y, z: (z < -.01) | (y > 1.66) & (z < .2), (.27, .26, .26)), 'olhos': (.145, 1.395, .088, .096, (.36, .62, .22), .42, .366)}}  # no fim: tamanho da íris e até que z vai o olho (o aro dos óculos fica na frente)
 
@@ -884,6 +963,11 @@ def monstro(entrada, nome, tri=4000, lado=512, desenho=None):
     if nome in GENTE: cor = gente(pts, nor, cor, **GENTE[nome])
     if nome == 'mob_banshee_dos_campos': cor = banshee(pts, cor)
     if nome == 'npc_lyria': cor = lyria(pts, cor)
+    if nome == 'npc_mercadora': k = (pts[:, 1] > 1.2) & (pts[:, 2] < .22) & (cor[:, 0] > .36) & (cor[:, 1] > cor[:, 0] * .38) & (cor[:, 1] < cor[:, 0] * .78) & (cor[:, 2] < cor[:, 0] * .52) & ((pts[:, 1] > 1.68) | (pts[:, 1] > 1.44) & (pts[:, 2] < -.08) | (np.abs(pts[:, 0]) > .27)) & ((pts[:, 2] > -.24) | (pts[:, 1] < 1.58)); cor[k] = np.clip(cor[k].max(1)[:, None] * 1.5, .45, 1) * (.95, .46, .13)  # o lenço veio marrom
+    if nome == 'npc_intendente': k = (pts[:, 1] > .29) & (pts[:, 1] < 1.1) & (pts[:, 2] < -.17 - (.95 - pts[:, 1]) * .1) & (np.abs(pts[:, 0]) < .3 + (.95 - pts[:, 1]) * .2); cor[k] = (.86 + .14 * np.cos(pts[k, 0] * 30))[:, None] * (.045, .2, .56)  # manchas douradas nas costas da capa
+    if nome == 'npc_costureira': k = (cor[:, 2] < cor[:, 0] * .55) & (cor[:, 1] > cor[:, 0] * .68) & (cor[:, 1] < cor[:, 0] * 1.05) & (cor[:, 0] > .2); cor[k] = np.clip(cor[k].max(1)[:, None] * 1.7, .35, 1) * (1, .78, .16)  # a fita métrica veio verde-oliva
+    if nome in ('npc_sylas', 'npc_grom'): k = (cor[:, 0] > (.6 if nome == 'npc_sylas' else .42)) & (cor[:, 2] > cor[:, 0] * .3) & (cor[:, 1] < cor[:, 0] * .78); print('pele', k.sum(), np.median(cor[k], 0)); cor[k] = np.clip(cor[k] * np.array((.92, .64, .49) if nome == 'npc_sylas' else (.8, .53, .4)) / np.median(cor[k], 0), 0, 1)  # a pele veio rosada
+    if nome == 'npc_refinador': k = (pts[:, 1] > .45) & (pts[:, 1] < .64) & (pts[:, 2] < -.05) & (cor[:, 2] > cor[:, 0] * .8); cor[k] = (.36, .17, .1)  # mancha branca atrás do avental
     if desenho: cor = por_rosto(pts, nor, cor, ROSTO[nome], desenho)
     o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor, MONSTROS.get(nome), tapa=ROSTO.get(nome, {}).get('tapa')))
 
