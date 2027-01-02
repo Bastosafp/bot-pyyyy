@@ -237,13 +237,11 @@
     // Jogador novo: a cena de abertura toca uma vez, antes de tudo.
     function abertura() {
         const p = window.perfilDadosGlobais;
-        if (!p || !mapaVisivel() || !window.EldoraCenas) return;
+        const tela = document.getElementById('tela-carregamento');
+        if (!p || !mapaVisivel() || !window.EldoraCenas || !window.Capital3D?.ativa() || (tela && tela.style.display !== 'none' && tela.style.opacity !== '0')) return; // espera o mapa abrir
         clearInterval(esperaAbertura);
-        if (Number(p.level || 1) > 1 || p.quests?.q1_varek_recruta) return;
-        const chave = `eldora-abertura-${localStorage.getItem('jogadorEldoraID') || ''}`;
-        if (localStorage.getItem(chave)) return;
-        localStorage.setItem(chave, '1');
-        window.EldoraCenas.abertura(localStorage.getItem('jogadorEldoraNome') || 'Você');
+        if (!window.EldoraCenas.vaiAbrir()) return;
+        window.EldoraCenas.abertura(localStorage.getItem('jogadorEldoraNome') || 'Você', p.gender);
     }
     const esperaAbertura = setInterval(abertura, 1000);
 

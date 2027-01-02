@@ -6,7 +6,7 @@
     const CSS = `
 #cena-fundo{position:fixed;inset:0;z-index:9999998;background:#05070d;transition:background .9s ease}
 #cena-fundo.luz{background:rgba(255,250,235,.96)}
-#cena-fundo.praca{background:rgba(5,7,13,.35)}
+#cena-fundo.quarto{background:rgba(5,7,13,.12)}
 #cena-respostas{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:9999999;display:grid;gap:10px;
  width:calc(100% - 24px);max-width:520px;margin:0 auto}
 #cena-respostas button{min-height:50px;padding:10px 16px;border-radius:12px;border:2px solid #c9a45c;text-align:left;cursor:pointer;
@@ -44,10 +44,18 @@
     const pausa = (ms) => new Promise((pronto) => setTimeout(pronto, ms));
     const falar = (falas) => window.EldoraDialogoRPG.sequencia(falas);
 
-    async function abertura(nome) {
-        const V = 'Capitão Varek';
+    // A cena toca uma vez, para quem ainda não falou com Varek.
+    const chave = () => `eldora-abertura-${localStorage.getItem('jogadorEldoraID') || ''}`;
+    function vaiAbrir() {
+        const p = window.perfilDadosGlobais || window.perfilInicial;
+        return !!p && Number(p.level || 1) <= 1 && !p.quests?.q1_varek_recruta && !localStorage.getItem(chave());
+    }
+
+    async function abertura(nome, genero) {
+        const A = 'Anselmo', filho = /^f/i.test(genero || '') ? 'minha filha' : 'meu filho';
         const fundo = abrirFundo();
         try {
+            window.Capital3D?.deitar?.();
             await falar([
                 ['', 'Escuro. Dois assobios curtos e um longo.'],
                 ['???', 'Ei. Achei a sua mão. Segura. Isso. Não solta.'],
@@ -58,26 +66,35 @@
             ]);
             fundo.className = 'luz';
             await pausa(1100);
-            fundo.className = 'praca';
+            fundo.className = 'quarto';
             await falar([
-                [V, 'Levanta, recruta. O chão da praça não é cama.'],
-                [V, 'Virei as costas um instante e você estava aí.'],
-                [V, 'Gente da fronteira, aposto. A Arquimaga avisou que viria mais.'],
+                [A, `${nome}. Acorda. Você estava falando dormindo outra vez.`],
+                [A, 'O mesmo sonho?'],
             ]);
             const resposta = await responder([
-                'Não lembro de fronteira nenhuma.', 'Alguém segurava a minha mão.', 'Quem assobiou?',
+                'Alguém segurava a minha mão.', 'Quem assobiou?', 'Não lembro de nada antes daqui.',
             ]);
             await falar([
-                [V, ['Ninguém lembra. É isso que me incomoda.', 'Quando olhei, não tinha ninguém.',
-                    'É o toque do portão. Os guardas usam toda hora.'][resposta]],
-                ['', 'Ele abre o caderno.'],
-                [V, `Nome: ${nome}. Origem...`],
-                [V, 'Deixo em branco. Um dia você me conta.'],
+                [A, ['Quando o capitão te achou na praça, a sua mão estava fechada. Como quem segura outra.',
+                    'Deve ser o portão. Os guardas assobiam a noite toda.',
+                    'Nem precisa. Da praça pra cá, eu lembro por nós dois.'][resposta]],
+            ]);
+            fundo.className = '';
+            await pausa(900);
+            window.Capital3D?.levantar?.();
+            fundo.className = 'quarto';
+            await falar([
+                [A, `Faz um inverno que você dorme nesta cama. Quem perguntar de onde você veio, eu digo: é ${filho}.`],
+                [A, 'E é verdade. Filho a gente não acha só no berço.'],
+                [A, 'O capitão Varek está chamando recrutas na praça. Vai lá ver o que ele quer.'],
+                [A, 'Depois volta pra casa. Este quarto é seu.'],
             ]);
         } finally {
+            localStorage.setItem(chave(), '1'); // só no fim: quem fechar no meio vê de novo
+            window.Capital3D?.levantar?.();
             fundo.remove();
         }
     }
 
-    window.EldoraCenas = { abertura };
+    window.EldoraCenas = { abertura, vaiAbrir };
 })();

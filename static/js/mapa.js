@@ -2122,7 +2122,13 @@ class MapaScene extends Phaser.Scene {
             }
         }
 
-        if (this.spawnX && this.spawnY) {
+        if (window.EldoraCenas?.vaiAbrir() && this.regiaoAtual === 'capital_eldora') {
+
+            // Jogador novo acorda no quarto em cima da Taverna: para os outros, está na porta dela.
+            this.player.setPosition(1385, 1315);
+
+        }
+        else if (this.spawnX && this.spawnY) {
 
             this.player.setPosition(
                 this.spawnX,
@@ -2138,7 +2144,7 @@ class MapaScene extends Phaser.Scene {
                 14 * 32 + 16
             );
 
-        }  
+        }
 
 
         // ==========================================

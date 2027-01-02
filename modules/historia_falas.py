@@ -32,6 +32,9 @@ FALAS = {
     "q1_varek_recruta": {
         "resumo": "Você ouve os mortos. Varek não ouve nada.",
         "aceite": [
+            (V, "Você é da casa do Anselmo. Fui eu que te levei pra lá, da praça."),
+            (N, "Ele abre o caderno, escreve o seu nome e para na linha de baixo."),
+            (V, "Origem... Deixo em branco. Um dia você me conta."),
             (V, "Anotei a sua escolha. Os slimes estão nas hortas. Derrube cinco e volte."),
             (N, "Você sai da Capital. Um ruído corre pela pradaria."),
             (MORTO, "Ainda há alguém..."),

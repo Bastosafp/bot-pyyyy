@@ -179,10 +179,10 @@
     const a = Object.assign({ boneco: b, material, m: b.grupo, pe, x, z, olha: 0, anda: false, lugar: 'cidade' }, o); a.giro = a.olha; atores.push(a); return a;
   }
   // Moradores que já têm corpo 3D e o tamanho de cada um. O modelo chega depois que o mapa abre; se falhar, entra o desenho.
-  const MORADOR_3D = { varek: 1.1, selene: 1.04, thorek: 1.05, paracelso: 1.06, flora: 1, lyria: 1, mercadora: 1.02, refinador: 1.04, intendente: 1.06, costureira: 1, bruxa: 1.02, sylas: 1.08, grom: 1.06, elara: 1, borin: 1.08, barda: 1.04, cliente1: 1.08, cliente2: 1.06, cliente3: 1.06, merlin: 1.12 }, ARMA_MORADOR = { selene: 'cajado_selene', thorek: 'martelo_thorek', merlin: 'cajado_merlin' }, NA_MAO = { paracelso: E => E.frasco(0x3fbf2c), flora: E => E.frasco(0x62d83a), mercadora: E => E.moeda(), refinador: E => E.tenaz(), intendente: E => E.pergaminho(), costureira: E => E.tesoura(), bruxa: E => E.colher(), sylas: E => E.machado(), grom: E => E.machado(0x5a3a22, 0x8d9096), elara: E => E.cesta(), borin: E => E.picareta() }, OFICIO = { thorek: 'trabalhar', bruxa: 'mexer' };
+  const MORADOR_3D = { varek: 1.1, selene: 1.04, thorek: 1.05, paracelso: 1.06, flora: 1, lyria: 1, mercadora: 1.02, refinador: 1.04, intendente: 1.06, costureira: 1, bruxa: 1.02, sylas: 1.08, grom: 1.06, elara: 1, borin: 1.08, barda: 1.04, anselmo: 1.1, cliente1: 1.08, cliente2: 1.06, cliente3: 1.06, merlin: 1.12 }, ARMA_MORADOR = { selene: 'cajado_selene', thorek: 'martelo_thorek', merlin: 'cajado_merlin' }, NA_MAO = { paracelso: E => E.frasco(0x3fbf2c), flora: E => E.frasco(0x62d83a), mercadora: E => E.moeda(), refinador: E => E.tenaz(), intendente: E => E.pergaminho(), costureira: E => E.tesoura(), bruxa: E => E.colher(), sylas: E => E.machado(), grom: E => E.machado(0x5a3a22, 0x8d9096), elara: E => E.cesta(), borin: E => E.picareta() }, OFICIO = { thorek: 'trabalhar', bruxa: 'mexer' };
   // gente da taverna: o corpo de uma classe, vestido com o primeiro conjunto dela
   const DA_CLASSE = {
-    barda: ['bardo_f', 'alaude_simples', ['colete_viajante', 'calcas_viajante', 'botas_macias', 'luvas_sem_dedos']], cliente1: ['guerreiro', 'espada_ferro', ['peitoral_ferro', 'calcas_ferro', 'botas_ferro', 'luvas_ferro']],
+    anselmo: ['bardo', null, ['colete_viajante', 'calcas_viajante', 'botas_macias']], barda: ['bardo_f', 'alaude_simples', ['colete_viajante', 'calcas_viajante', 'botas_macias', 'luvas_sem_dedos']], cliente1: ['guerreiro', 'espada_ferro', ['peitoral_ferro', 'calcas_ferro', 'botas_ferro', 'luvas_ferro']],
     cliente2: ['cacador', 'arco_batedor', ['peitoral_batedor', 'calcas_batedor', 'botas_batedor', 'luvas_batedor']], cliente3: ['monge', null, ['gi_iniciado', 'calcas_iniciado', 'sandalias_iniciado', 'faixas_iniciado']]
   };
   const retrato2d = async id => sprites[id] = sprites[id] || await carregar(window.SPRITES[id]);
@@ -290,7 +290,7 @@
     const d = SALAS[k], g = new T.Group(), s = d.construir(); O.fechar(g); d.grupo = g; cena.add(g); sala = Object.assign(d, s);
     if (d.fogo.length) particulas(d.fogo, 34, 2, 0xff7a22, g); for (const l of d.velas) { const b = brilho(0xffa64a, .75); b.position.copy(l); b.material.opacity = .8; g.add(b); }
     if (d.fogo.length) { const c = brilho(0xff7a22, 5); c.position.copy(d.fogo[0]); c.position.y = 1; c.material.opacity = .35; g.add(c); }
-    for (const [id, x, z, rota] of d.gente) { morador(id, x, z, { pose: true, braco: id === 'thorek' && sprites.thorek_braco && [sprites.thorek_braco, -.291, .445], alt: 2.2, piso: ['thorek', 'barda'].includes(id) || !NOMES[id] ? 0 : .42, lugar: k, rota, // quem atende no balcão fica num degrau
+    for (const [id, x, z, rota] of d.gente) { morador(id, x, z, { pose: true, braco: id === 'thorek' && sprites.thorek_braco && [sprites.thorek_braco, -.291, .445], alt: 2.2, piso: ['thorek', 'barda', 'anselmo'].includes(id) || !NOMES[id] ? 0 : .42, lugar: k, rota, // quem atende no balcão fica num degrau
       aceno: ACENO[id] }); if (!rota) d.redondos.push([x, z, .3]); }
     if (simples()) baratear(g); if (!d.luzes || d.luzes.length < 3) console.error('Sala com menos de 3 luzes: ' + k);
   }
@@ -298,15 +298,24 @@
     if (viajando || para === lugar) return; viajando = true; el('veu').classList.add('fechado');
     setTimeout(() => { trocar(para); setTimeout(() => { el('veu').classList.remove('fechado'); viajando = false; }, 120); }, 260);
   }
+  // jogador novo acorda na cama do quarto em cima da taverna, com Anselmo ao lado; levantar() o põe de pé
+  let visita = null;
+  function deitar() {
+    if (lugar !== 'quarto') trocar('quarto'); const B = window.Interior.CAMA; heroi.cama = true; heroi.x = B.x; heroi.z = B.z; heroi.olha = 0; focar(1);
+    if (!SALAS.quarto.coberta) { const f = new T.SphereGeometry(1, 24, 16), p = f.attributes.position, q = v => Math.sign(v) * Math.abs(v) ** .55; for (let i = 0; i < p.count; i++) p.setXYZ(i, q(p.getX(i)) * .84, q(p.getY(i)) * .5, q(p.getZ(i)) * .92); f.computeVertexNormals(); const c = new T.Mesh(f, new T.MeshStandardMaterial({ color: new T.Color(0x3f6f8f).convertSRGBToLinear(), roughness: .9 })); c.position.set(B.x, B.topo - .12, B.z + .36); c.receiveShadow = true; SALAS.quarto.grupo.add(SALAS.quarto.coberta = c); if (simples()) baratear(SALAS.quarto.grupo); }
+    SALAS.quarto.coberta.visible = true;
+    return morador('anselmo', -.55, -2.1, { pose: true, alt: 2.2, lugar: 'quarto' }).then(() => { visita = atores[atores.length - 1]; if (lugar !== 'quarto') trocar(lugar); });
+  }
+  function levantar() { const B = window.Interior.CAMA; heroi.cama = false; if (SALAS.quarto.coberta) SALAS.quarto.coberta.visible = false; [heroi.x, heroi.z] = B.pe; heroi.olha = 0; if (visita) { visita.x = .9; visita.z = -1.5; } }
   function trocar(para) {
-      camera[lugar] = { i: inclina, z: zoom }; const de = sala; if (de) de.grupo.visible = false; lugar = para; sala = null;
+      camera[lugar] = { i: inclina, z: zoom }; const de = sala; if (de) de.grupo.visible = false; const veio = lugar; lugar = para; sala = null; heroi.cama = false; if (visita) { visita.m.visible = visita.pe.visible = false; atores.splice(atores.indexOf(visita), 1); visita = null; }
       if (para !== 'cidade') { if (!SALAS[para].grupo) montarSala(para); sala = SALAS[para]; sala.grupo.visible = true; } const d = !!sala, c = camera[para] || { i: .6, z: 1 }; cidade.visible = !d;
-      caminho = null; heroi.x = d ? 0 : de.porta.x; heroi.z = d ? 4.2 : de.porta.z + .9; heroi.olha = d ? Math.PI : 0; giro = giroAlvo = 0; inclina = c.i; zoom = c.z; focar(1);
+      caminho = null; heroi.x = d ? 0 : de.porta.x; heroi.z = d ? 4.2 : de.porta.z + .9; heroi.olha = d ? Math.PI : 0; const volta = d && sala.escadas?.find(e => e.para === veio); if (volta) { heroi.x = volta.x; heroi.z = volta.z; heroi.olha = 0; } giro = giroAlvo = 0; inclina = c.i; zoom = c.z; focar(1);
       acertarLuzes(); mudando = 0; misturarLuz(1); ancora.set(1e9, 0);
       if (leve && fraca) escala = d ? 1 : .7; medir(); inicio = performance.now(); baixos = 0;
   }
   // ---------- montagem ----------
-  const NOMES = { varek: 'Capitão Varek', selene: 'Arquimaga Selene', thorek: 'Mestre-Artesão Thorek', paracelso: 'Alquimista Paracelso', merlin: 'Merlin', flora: 'Lojista Flora', lyria: 'Lyria', barda: 'Barda', refinador: 'Refinador', mercadora: 'Mercadora', intendente: 'Intendente', costureira: 'Costureira', ...W.nomes };
+  const NOMES = { varek: 'Capitão Varek', selene: 'Arquimaga Selene', thorek: 'Mestre-Artesão Thorek', paracelso: 'Alquimista Paracelso', merlin: 'Merlin', flora: 'Lojista Flora', lyria: 'Lyria', barda: 'Barda', anselmo: 'Anselmo', refinador: 'Refinador', mercadora: 'Mercadora', intendente: 'Intendente', costureira: 'Costureira', ...W.nomes };
   let viajando = false, sombraNova = true, perto = [], heroi = { x: W.inicio[0], z: W.inicio[1], olha: Math.PI, giro: Math.PI, anda: false }, fumaca, ar, portas = [], aves = [], borboletas = [];
   const carregar = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error('imagem não abriu')); i.src = src; });
   const respiro = t => { window.Motor.passo(t); return new Promise(r => setTimeout(r, 30)); };
@@ -323,7 +332,7 @@
     }
     // a porta de cada sala é a mais perto do ponto marcado em salas.js
     for (const d of Object.values(SALAS)) { const p = C.PORTAS.reduce((m, q) => Math.hypot(q.centro.x - d.perto[0], q.centro.z - d.perto[1]) < Math.hypot(m.centro.x - d.perto[0], m.centro.z - d.perto[1]) ? q : m); d.porta = { x: p.centro.x, z: p.centro.z }; }
-    if (window.Placas) { window.Placas.postes(SALAS); for (const k in SALAS) window.Placas.letreiro(k, SALAS[k], cidade); }
+    if (window.Placas) { window.Placas.postes(SALAS); for (const k in SALAS) if (!SALAS[k].dentroDe) window.Placas.letreiro(k, SALAS[k], cidade); }
     window.Terreno?.beiras(); O.fechar(cidade);
     for (const p of C.PORTAS) {
       if (p.solta) continue;
@@ -627,7 +636,7 @@
   // ---------- laço ----------
   let aqui = null, altura = 0, inicio = 0, proximo = null, acao = null, quadros = 0, marca = 0, baixos = 0, fps = 0; const alvoDaLuta = new T.Vector3(), alvo = new T.Vector3(W.inicio[0], 1.4, W.inicio[1]), ancora = new T.Vector2(1e9, 0), v3 = new T.Vector3();
   // na rua a câmera segue o herói; na taverna ela fica mais presa à sala, que não tem a parede da frente
-  function focar(k) { const d = !!sala; alvo.lerp(v3.set(heroi.x * (d ? .65 : 1), d ? 1.2 : 1.5 + window.Rio.altura(heroi.x, heroi.z) + Math.min(1, estatua.t) * 1.7 + (aqui && aqui[5] || 0), d ? heroi.z * (renasce?.ativo() ? .95 : .5) - .3 : heroi.z), k); }
+  function focar(k) { const d = !!sala; alvo.lerp(v3.set(heroi.x * (d ? (cam.aspect < 1 ? .78 : .65) : 1), d ? 1.2 : 1.5 + window.Rio.altura(heroi.x, heroi.z) + Math.min(1, estatua.t) * 1.7 + (aqui && aqui[5] || 0), d ? heroi.z * (renasce?.ativo() ? .95 : .5) - .3 : heroi.z), k); }
   function moverMorador(a, dt) {
     if (a.morador && a.lugar === lugar) viverMorador(a, dt);
     if (!a.rota || a.lugar !== lugar) return; if (falando === a || Math.hypot(heroi.x - a.x, heroi.z - a.z) < 1.9) { a.anda = false; a.olha = Math.atan2(heroi.x - a.x, heroi.z - a.z); return; }
@@ -638,7 +647,7 @@
   // entrada: x e y de -1 a 1, na direção da tela. ritmo(x, z, dx, dz) devolve quanto do passo o servidor aceita (0 a 1).
   function quadro(ms, dt, entrada, ritmo) {
     const dtPasso = Math.min(.1, dt); dt = Math.min(.05, dt); U.tempo.value += dt; const t = U.tempo.value, la = !!sala; let vx = 0, vz = 0;
-    const f = Math.hypot(entrada.x, entrada.y), preso = entrada.preso || viajando || !!falando || estatua.alvo > 0 || !!renasce?.ativo();
+    const f = Math.hypot(entrada.x, entrada.y), preso = entrada.preso || viajando || !!falando || estatua.alvo > 0 || !!renasce?.ativo() || !!heroi.cama;
     if (la) { giroAlvo = Math.min(.55, Math.max(-.55, giroAlvo)); inclina = Math.min(.95, Math.max(.42, inclina)); }
     if (preso) caminho = null;
     else if (f > .04) { caminho = null; const k = Math.min(1, f) / f, c = Math.cos(giro), s = Math.sin(giro); vx = (entrada.x * c + entrada.y * s) * k; vz = (entrada.y * c - entrada.x * s) * k; }
@@ -661,7 +670,7 @@
     if (la) perto = sala.luzes; else perto = C.LAMPADAS.map(l => [l, (l.x - fx) ** 2 + (l.z - fz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(a => a[0]);
     pontos.slice(0, 3).forEach((p, i) => { const l = perto[i]; if (!l) { p.intensity = 0; return; } p.position.copy(l); p.color.setHex(l.cor || 0xffa050).convertSRGBToLinear(); p.distance = la ? 14 : 11; p.intensity = (la ? (i ? .75 : 1.7) : luz.noite * 1.7 * Math.max(0, 1 - Math.hypot(l.x - fx, l.z - fz) / 13)) * (calmo ? 1 : .94 + .06 * Math.sin(t * 9 + i * 2)); });
     if (mudando > 0) { mudando -= dt * .55; misturarLuz(Math.min(1, dt * 3.4)); if (mudando <= 0) misturarLuz(1); }
-    renasce?.quadro(dt); morrendo.forEach(f => f()); atores.forEach(a => desenharAtor(a, dt, giro)); if (luta.grupo()) { if (heroi.corpo) { heroi.corpo.lugar = null; desenhar3d(heroi.corpo, dt); } luta.grupoEmCena(dt); } else if (luta.ativa()) { luta.mobEmCena(dt); if (heroi.corpo) luta.heroiEmCena(heroi.corpo, dt); } else if (heroi.corpo) { heroi.corpo.m.rotation.x = 0; Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar: heroi.sumido ? null : lugar }); desenhar3d(heroi.corpo, dt); }
+    renasce?.quadro(dt); morrendo.forEach(f => f()); atores.forEach(a => desenharAtor(a, dt, giro)); if (luta.grupo()) { if (heroi.corpo) { heroi.corpo.lugar = null; desenhar3d(heroi.corpo, dt); } luta.grupoEmCena(dt); } else if (luta.ativa()) { luta.mobEmCena(dt); if (heroi.corpo) luta.heroiEmCena(heroi.corpo, dt); } else if (heroi.corpo) { heroi.corpo.m.rotation.x = 0; Object.assign(heroi.corpo, { x: heroi.x, z: heroi.z, olha: heroi.olha, anda: heroi.anda, lugar: heroi.sumido ? null : lugar }); desenhar3d(heroi.corpo, dt); if (heroi.cama) { const B = window.Interior.CAMA; heroi.corpo.m.rotation.set(-Math.PI / 2, 0, 0); heroi.corpo.m.position.set(B.x, B.topo + .02, B.z + .72); heroi.corpo.pe.visible = false; } }
     for (const c of cristais) { c.o.rotation.y = t * c.v; const a = (c.a || 0) + t * .5; c.o.position.set(Math.cos(a) * c.r, c.y + Math.sin(t * 1.3 + (c.a || 0)) * .13, Math.sin(a) * c.r); }
     if (espiral) espiral.rotation.z = -t * .9; moverEstatua(dt, giro); if (!la) { window.Rio.mover(dt, t, heroi); window.Marcos.mover?.(dt, t); }
     for (const p of portas) { const d = Math.hypot(heroi.x - p.c.x, heroi.z - p.c.z) < 2.9 ? -1.75 : 0; p.a += (d - p.a) * Math.min(1, dt * 5); p.m.rotation.y = p.a; }
@@ -677,14 +686,15 @@
 
     proximo = null; let menor = 2.6; for (const a of atores) if (a.id && a.lugar === lugar) { const d = Math.hypot(a.x - heroi.x, a.z - heroi.z); if (d < menor) { menor = d; proximo = a; } }
     const dist2 = d => Math.hypot(heroi.x - d.porta.x, heroi.z - d.porta.z), porta = la ? null : Object.keys(SALAS).find(k => dist2(SALAS[k]) < 1.7); acao = null;
-    if (!la) for (const d of Object.values(SALAS)) { const q = dist2(d); d.letreiro.visible = q < 15; d.letreiro.material.opacity = Math.min(1, (15 - q) / 4); }
+    if (!la) for (const d of Object.values(SALAS)) if (d.letreiro) { const q = dist2(d); d.letreiro.visible = q < 15; d.letreiro.material.opacity = Math.min(1, (15 - q) / 4); }
     if (preso) acao = null;
+    else if (la && sala.escadas?.some(e => Math.hypot(heroi.x - e.x, heroi.z - e.z) < e.r && (acao = { tipo: 'entrar', sala: e.para, texto: e.texto }))) ;
     else if (proximo) acao = { tipo: 'npc', id: proximo.id, texto: 'Falar com ' + NOMES[proximo.id] };
     else if (CAPITAL && !la && !estatua.t && Math.hypot(heroi.x, heroi.z) < 4.6) acao = { tipo: 'cristal', texto: 'Tocar no Cristal de Mana' };
     else if (!la && C.PORTAL && Math.hypot(heroi.x - C.PORTAL.x, heroi.z - C.PORTAL.z) < 3) acao = { tipo: 'portal', texto: 'Usar o portal' };
     else if (!la && (W.acoes || []).some(a => Math.hypot(heroi.x - a.x, heroi.z - a.z) < a.r && (acao = a.ac))) ;
     else if (CAPITAL && !la && Math.hypot(heroi.x + 46, heroi.z - 32.6) < 3) acao = { tipo: 'coliseu', texto: 'Entrar no Coliseu' };
-    else if (la ? Math.hypot(heroi.x, heroi.z - 5) < 1.7 : porta) acao = la ? { tipo: 'sair', texto: 'Sair para a rua' } : { tipo: 'entrar', sala: porta, texto: 'Entrar: ' + SALAS[porta].placa };
+    else if (la ? !sala.dentroDe && Math.hypot(heroi.x, heroi.z - 5) < 1.7 : porta) acao = la ? { tipo: 'sair', texto: 'Sair para a rua' } : { tipo: 'entrar', sala: porta, texto: 'Entrar: ' + SALAS[porta].placa };
     quadros++; if (ms - marca > 1000) { fps = Math.round(quadros * 1000 / (ms - marca)); marca = ms; quadros = 0; if (ms - inicio > 2500) { baixos = fps < 25 ? baixos + 1 : 0; if (baixos > 1 && !leve && !escolheu) { qualidade(true); baixos = -2; } else if (baixos > 1 && (leve || escolheu || escolhida) && escala > .7) { escala -= .2; baixos = -1; medir(); } } }
   }
   // quem morreu volta no altar da catedral (catedral.js); só a Capital tem uma
@@ -708,7 +718,7 @@
   if (calmo) U.vento.value = 0;
   const escolhida = new URLSearchParams(location.search).get('qualidade'); escolheu = !!escolhida;
   const M = window.Motor = {
-    passo: () => {}, luta, abrirGrupo, fecharGrupo, heroi, atores, estatua, livre, irAte, rota, velocidade: W.passo, maisPerto, figura, porte: nome => PORTE[mobDe(nome)] || 1, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS, renascer,
+    passo: () => {}, luta, abrirGrupo, fecharGrupo, heroi, atores, estatua, livre, irAte, rota, velocidade: W.passo, maisPerto, figura, porte: nome => PORTE[mobDe(nome)] || 1, corpo3d, vizinho, quadro, pintar, paraTela, doDedo, girar, aproximar, colisoes, ir, medir, NOMES, SALAS, renascer, deitar: CAPITAL && deitar, levantar,
     lugar: () => lugar, acao: () => acao, giro: () => giro, fps: () => fps, leve: () => leve, indo: () => !!caminho, parar: () => { caminho = null; }, viajando: () => viajando,
     falar: id => { falando = id ? atores.find(a => a.id === id && a.lugar === lugar) || null : null; }, golpear: s => { if (falando) falando.golpe = s; },
     por: (x, z) => { const p = maisPerto(x, z); heroi.x = p[0]; heroi.z = p[1]; caminho = null; focar(1); ancora.set(1e9, 0); },

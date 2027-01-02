@@ -38,7 +38,7 @@
   }
   // poste com a tabuleta redonda, ao lado de cada porta. Todas saem da mesma imagem, para pesar pouco
   function postes(salas) {
-    const ks = Object.keys(salas), c = document.createElement('canvas'); c.width = LADO * COLUNAS; c.height = LADO * Math.ceil(ks.length / COLUNAS); const g = c.getContext('2d'); ks.forEach((k, i) => medalha(g, k, (i % COLUNAS + .5) * LADO, (Math.floor(i / COLUNAS) + .5) * LADO, LADO / 2));
+    const ks = Object.keys(salas).filter(k => !salas[k].dentroDe), c = document.createElement('canvas'); c.width = LADO * COLUNAS; c.height = LADO * Math.ceil(ks.length / COLUNAS); const g = c.getContext('2d'); ks.forEach((k, i) => medalha(g, k, (i % COLUNAS + .5) * LADO, (Math.floor(i / COLUNAS) + .5) * LADO, LADO / 2));
     const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4; O.MAT.placas = O.ajustar(new T.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .7, metalness: 0 }));
     ks.forEach((k, i) => {
       const d = salas[k], [dx, dz] = d.poste || [1.95, .5], x = d.porta.x + dx, z = d.porta.z + dz, s = -Math.sign(dx), bx = x + s * .62, FERRO = 0x2b2724;

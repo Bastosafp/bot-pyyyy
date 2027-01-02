@@ -93,7 +93,7 @@
     // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
     function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); const corpo = CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'); return { corpo, arma: armaDe(vestido), roupas: roupasDe(vestido, corpo) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 47, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 48, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -187,6 +187,7 @@
         ligarDedos(c); criarBotoes(c);
         c.quadro.style.visibility = 'visible';
         if (cena.isRespawn && !cena.jaRenasceu && M.renascer) { cena.jaRenasceu = true; c.renasce = 'espera'; M.renascer.preparar(); c.ultimo = [cena.player.x, cena.player.y]; }
+        if (window.EldoraCenas?.vaiAbrir()) { M.deitar?.(); escreverPosicao(c); } // jogador novo: a tela de carregamento já abre no quarto
         cena.tentarFinalizarCarregamentoMapa?.();
     }
 
@@ -199,7 +200,7 @@
     const telaAberta = () => { const t = el('tela-carregamento'); return !t || t.style.display === 'none' || t.style.opacity === '0'; };
     function renasceu() { estilo(); const d = document.createElement('div'); d.id = 'c3d-renasceu'; d.setAttribute('role', 'status'); d.textContent = 'Você renasceu'; el('game-container').append(d); setTimeout(() => d.remove(), 4200); }
     function bloqueado(cena) {
-        const taverna = el('hub-social'), fala = el('rpg-dialogo-container');
+        if (el('cena-fundo')) return true; const taverna = el('hub-social'), fala = el('rpg-dialogo-container');
         return !!(cena.isDead || cena.travadoNoPortal || cena.confirmacaoTransicaoAberta || cena.player?.isGathering || window.BruxaPocoes?.aberta || window.__mercadoAberto || window.__guildaAberta ||
             window.combateAbertoBloqueandoMapa || window.__eldoraDialogAberto || window.__oficinaRunasAberta || window.__coliseuPvPAb || window.__painelStatusAberto ||
             el('eldora-portal-overlay') || (taverna && getComputedStyle(taverna).display !== 'none') || (fala && fala.style.display === 'block'));
@@ -469,12 +470,12 @@
             return;
         }
         if (rua) {
-            const portas = Object.entries(M.SALAS).map(([k, s]) => ({ x: s.porta.x, z: s.porta.z, w: 1.4, h: 4, r: 1.7, z1: s.porta.z + 1, ac: { tipo: 'entrar', sala: k } }));
+            const portas = Object.entries(M.SALAS).filter(([, s]) => !s.dentroDe).map(([k, s]) => ({ x: s.porta.x, z: s.porta.z, w: 1.4, h: 4, r: 1.7, z1: s.porta.z + 1, ac: { tipo: 'entrar', sala: k } }));
             for (const p of portas.concat(R.toques)) {
                 const a = M.paraTela(p.x - p.w, 0, p.z), b = M.paraTela(p.x + p.w, p.h, p.z); if (!a.ve && !b.ve) continue;
                 if (px > Math.min(a.x, b.x) && px < Math.max(a.x, b.x) && py > b.y && py < a.y) { chegar(c, p.x, p.z1, p.r, () => agir(c, p.ac)); return; }
             }
-        } else if (Math.hypot(...(d => d ? [d[0], d[1] - 5] : [99, 0])(M.doDedo(px, py))) < 1.2) { chegar(c, 0, 5, 1.6, () => agir(c, { tipo: 'sair' })); return; }
+        } else if (!M.SALAS[M.lugar()].dentroDe && Math.hypot(...(d => d ? [d[0], d[1] - 5] : [99, 0])(M.doDedo(px, py))) < 1.2) { chegar(c, 0, 5, 1.6, () => agir(c, { tipo: 'sair' })); return; }
         const d = M.doDedo(px, py); if (!d) return;
         c.depois = null;
         if (!rua) { M.irAte(...M.maisPerto(...d)); return; }
@@ -482,7 +483,7 @@
     }
 
     // ---------- o que cada pessoa e lugar faz: sempre as telas e regras do próprio jogo ----------
-    const RETRATO = id => c3dSprites()['rosto_' + id];
+    const RETRATO = id => id === 'anselmo' ? '/static/capital3d/gente/anselmo.webp' : c3dSprites()['rosto_' + id];
     const c3dSprites = () => C?.quadro.contentWindow.SPRITES || {};
     const chamar = (nome, ...a) => { if (typeof window[nome] === 'function') window[nome](...a); else window.avisoEldora?.('Esta tela ainda não abriu. Tente de novo em instantes.'); };
     const objeto = (c, teste) => c.cena.children.list.find(o => o.input && teste(o));
@@ -505,6 +506,8 @@
         intendente: { texto: 'Clã forte se faz com gente e com organização.', op: [['Abrir o clã', () => chamar('abrirTelaCla')]] },
         mercadora: { texto: 'Aqui um aventureiro vende e o outro compra.', op: [['Abrir o mercado', c => c.cena.abrirMercadoReal()]] },
         costureira: { texto: 'Traga seus fragmentos de skin e saia daqui com cara de lenda.', op: [['Ver as skins', c => { const o = objeto(c, q => /^icone_loja_skins/.test(q.texture?.key || '')); if (o) acionar(c, o, true); }]] },
+        anselmo: { texto: 'A sopa está no fogo e a sua cama está feita. Precisa de alguma coisa?', op: [
+            ['Perguntar do quarto', c => dizer(c, 'Era do meu mais velho. Ele servia na Guarda. Um dia te conto.')], ['Perguntar do sonho', c => dizer(c, 'Você fala dormindo. Assobia também. Nunca te ensinei esse assobio.')]] },
         barda: { texto: 'Puxe uma cadeira! O fogo está bom e a noite ainda tem muita história.', op: [['Conversar com os aventureiros', () => el('btn-chat-mapa')?.click()], ['Ouvir os rumores', c => dizer(c, 'Os viajantes juram que a estrada sussurra à noite. Desde que a caravana parou de chegar, ninguém quer passar por lá sem companhia.')]] }
     };
     function falar(c, id) {
@@ -513,11 +516,11 @@
         const pedido = PEDIDO[missaoDe(id)];
         if (pedido) g = { texto: pedido[0], op: [[pedido[1], () => window.motorMissoesNPC?.interagir(id, M.NOMES[id], RETRATO(id))], ...(g.op || [[id === 'paracelso' ? 'Conversar' : 'Ver a loja', g]])] };
         if (typeof g === 'function') { g(c); return; }
-        c.falando = id; M.falar(id); const f = el('c3d-fala'); f.querySelector('img').src = RETRATO(id) || ''; f.querySelector('h2').textContent = M.NOMES[id]; dizer(c, g.texto, g.op); f.hidden = false;
+        c.falando = id; M.falar(id); const f = el('c3d-fala'); const foto = f.querySelector('img'); foto.src = RETRATO(id) || ''; foto.hidden = !RETRATO(id); f.querySelector('h2').textContent = M.NOMES[id]; dizer(c, g.texto, g.op); f.hidden = false;
     }
     function dizer(c, texto, op = []) {
         const f = el('c3d-fala'), ops = f.querySelector('.c3d-op'); f.querySelector('p').textContent = texto; ops.textContent = '';
-        for (const [t, fn] of [...op, ['Até logo', null]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { if (fn && t === 'Ouvir os rumores') { fn(c); return; } calar(c); fn?.(c); }; ops.append(b); }
+        for (const [t, fn] of [...op, ['Até logo', null]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { if (fn && /^(Ouvir os rumores|Perguntar d)/.test(t)) { fn(c); return; } calar(c); fn?.(c); }; ops.append(b); }
     }
     function calar(c) { c.falando = null; c.M.falar(null); el('c3d-fala').hidden = true; }
     function agir(c, a) {
@@ -563,6 +566,7 @@
 
     // ---------- para o resto do jogo ----------
     window.Capital3D = {
+        deitar: () => ativa() && !C.M.heroi.cama ? C.M.deitar?.() : null, levantar: () => { if (ativa()) C.M.levantar(); },
         retrato: nome => RETRATO(String(nome).toLowerCase()),
         preparar, segurar, ativa, usando: () => !!C, // usando: vale desde a abertura, para o servidor já conferir pela cidade 3D
         // posição na tela de um ponto do mapa 2D, para o que é desenhado em HTML
