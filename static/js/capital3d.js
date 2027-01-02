@@ -93,7 +93,7 @@
     // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
     function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); const corpo = CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'); return { corpo, arma: armaDe(vestido), roupas: roupasDe(vestido, corpo) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 48, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 49, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -528,6 +528,7 @@
         const { cena, M } = c;
         if (a.tipo === 'npc') falar(c, a.id);
         else if (a.tipo === 'entrar') M.ir(a.sala);
+        else if (a.tipo === 'bau') chamar('abrirBauFamilia');
         else if (a.tipo === 'sair') M.ir('cidade');
         else if (a.tipo === 'portal') { const p = cena.portalManager?.portais?.[0]; if (p) comHeroiEm(c, p.sprite.x + p.sprite.displayWidth / 2, p.sprite.y - 20, () => cena.portalManager.usarPortal(p)); }
         else if (a.tipo === 'coliseu') { const o = cena.interativo?.objetosInterativos.find(q => q.acao === 'abrir_coliseu_pvp'); if (o) cena.interativo.interagirComObjeto(o); }

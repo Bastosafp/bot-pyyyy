@@ -2728,6 +2728,52 @@ def api_cancelar_pedido_de_compra():
 
 
 # ==========================================
+# BAÚ DA FAMÍLIA (quarto em cima da Taverna)
+# ==========================================
+def _item_do_bau(chave, valor):
+    item, base, info = market_manager.dados_do_item(chave, valor)
+    return {
+        "chave": chave, "base_id": base, "nome": info.get("display_name") or base.replace("_", " ").title(), "qtd": market_manager._quantity(valor),
+        "tipo": info.get("type", "material"), "icon_url": info.get("icon_url"), "slot": info.get("slot", ""), "tool_type": info.get("tool_type"),
+        "raridade": item.get("rarity", info.get("rarity", "comum")), "refino": item.get("upgrade_level", 0) or 0,
+    }
+
+
+@webapp_bp.route('/api/bau/<acao>', methods=['POST'])
+def api_bau_familia(acao):
+    from modules import bau_familia
+    from modules.portal_auth import PlayerSessionError, current_account, require_csrf, require_player_identity
+    try:
+        require_csrf()
+        dados = request.get_json(silent=True)
+        if not isinstance(dados, dict):
+            return jsonify({"sucesso": False, "erro": "Dados inválidos."}), 400
+        heroi = str(dados.get('user_id') or '')
+        require_player_identity(heroi)
+        conta = current_account()['_id']
+        if acao == 'comprar':
+            bau_familia.comprar(heroi, conta, dados.get('nivel'))
+        elif acao in ('guardar', 'retirar'):
+            getattr(bau_familia, acao)(heroi, conta, dados.get('chave'), dados.get('quantidade'))
+        elif acao != 'ver':
+            return jsonify({"sucesso": False, "erro": "Ação desconhecida."}), 404
+        bau = bau_familia.ver(require_player_identity(heroi), conta)
+        for lado in ('itens', 'mochila'):
+            bau[lado] = sorted((_item_do_bau(k, v) for k, v in bau[lado].items()), key=lambda i: i["nome"])
+        return jsonify({"sucesso": True, "bau": bau})
+    except PlayerSessionError as erro:
+        return jsonify({"sucesso": False, "erro": str(erro)}), erro.status_code
+    except market_manager.MarketError as erro:
+        return jsonify({"sucesso": False, "erro": str(erro)})
+    except ValueError as erro:
+        return jsonify({"sucesso": False, "erro": str(erro)}), 403
+    except Exception:
+        from flask import current_app
+        current_app.logger.exception('Falha no baú da família')
+        return jsonify({"sucesso": False, "erro": "O baú não abriu. Tente novamente."}), 500
+
+
+# ==========================================
 # 3. ROTA: COMPRAR ITEM (USANDO O MOTOR DO MANAGER)
 # ==========================================
 @webapp_bp.route('/api/mercado/comprar', methods=['POST'])

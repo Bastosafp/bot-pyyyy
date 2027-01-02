@@ -130,6 +130,8 @@
         if (!hud || hud.offsetParent === null) return false;
         const diario = document.getElementById('modal-diario-quests');
         if (diario && getComputedStyle(diario).display !== 'none') return false;
+        const loja = document.getElementById('loja-premium-modal');
+        if (loja && getComputedStyle(loja).display !== 'none') return false;
         return !document.body.classList.contains('combate-aberto') && !window.__mercadoAberto;
     }
 

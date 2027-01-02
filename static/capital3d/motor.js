@@ -689,6 +689,7 @@
     if (!la) for (const d of Object.values(SALAS)) if (d.letreiro) { const q = dist2(d); d.letreiro.visible = q < 15; d.letreiro.material.opacity = Math.min(1, (15 - q) / 4); }
     if (preso) acao = null;
     else if (la && sala.escadas?.some(e => Math.hypot(heroi.x - e.x, heroi.z - e.z) < e.r && (acao = { tipo: 'entrar', sala: e.para, texto: e.texto }))) ;
+    else if (la && (acao = sala.pontos?.find(p => Math.hypot(heroi.x - p.x, heroi.z - p.z) < p.r) || null)) ;
     else if (proximo) acao = { tipo: 'npc', id: proximo.id, texto: 'Falar com ' + NOMES[proximo.id] };
     else if (CAPITAL && !la && !estatua.t && Math.hypot(heroi.x, heroi.z) < 4.6) acao = { tipo: 'cristal', texto: 'Tocar no Cristal de Mana' };
     else if (!la && C.PORTAL && Math.hypot(heroi.x - C.PORTAL.x, heroi.z - C.PORTAL.z) < 3) acao = { tipo: 'portal', texto: 'Usar o portal' };

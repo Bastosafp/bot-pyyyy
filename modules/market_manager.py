@@ -123,6 +123,31 @@ def _listing_is_sellable(listing):
     )
 
 
+def dados_do_item(key, original):
+    """(cópia do item, base no catálogo, dados do catálogo) de uma entrada da mochila."""
+    item = copy.deepcopy(original) if isinstance(original, dict) else {'base_id': key}
+    base = re.sub(r'_[a-fA-F0-9]{8}$', '', item.get('base_id') or key)
+    item['base_id'] = base
+    return item, base, ITEMS_DATA.get(base) or {}
+
+
+def item_unico(item, info):
+    # Peça com dados próprios (raridade, atributos) é única mesmo sem marca no catálogo; como pilha, perderia tudo.
+    if info.get('slot') and set(item) - {'base_id', 'quantity', 'qty', 'qtd'}: return True
+    return info.get('stackable') is False or info.get('type') in {'weapon','armor','helmet','boots','ring','necklace','earring','tool'} or (info.get('stackable') is not True and bool(item.get('durability') or item.get('upgrade_level') or item.get('enchantments')))
+
+
+def exigir_vendavel(player, key, original):
+    """Recusa o que não pode sair deste herói: item sem troca, tomo de aprimorar ou peça equipada."""
+    item, base, info = dados_do_item(key, original)
+    if not info: raise InvalidListing('Item não cadastrado no catálogo.')
+    if item.get('tradable') is False or base in SEM_COMERCIO or not _listing_is_sellable({'item': {'type': 'unique', 'item': item}}):
+        raise InvalidListing('Este item não pode ser comercializado.')
+    for campo in ('equipment', 'equipment_tools'):
+        if key in (player.get(campo) or {}).values(): raise InvalidListing('Desequipe este item antes.')
+    return item, base, info
+
+
 def _deliver(doc, payload, quantity):
     inv = doc.setdefault('inventory', {})
     if payload.get('type') == 'unique':
@@ -182,12 +207,7 @@ def create_listing(*, seller_id, item_id, total_price, quantity=1, currency='our
         if original is None: raise InvalidListing('Item não encontrado na mochila.')
         amount = _quantity(original)
         if quantity > amount: raise InsufficientQuantity(f'Você possui apenas {amount} unidades.')
-        item = copy.deepcopy(original) if isinstance(original, dict) else {'base_id': item_id}
-        base = re.sub(r'_[a-fA-F0-9]{8}$', '', item.get('base_id', item_id))
-        info = ITEMS_DATA.get(base)
-        if not info: raise InvalidListing('Item não cadastrado no catálogo.')
-        if info.get('tradable') is False or item.get('tradable') is False or base in SEM_COMERCIO:
-            raise InvalidListing('Este item não pode ser comercializado.')
+        item, base, info = exigir_vendavel(seller, item_id, original)
         moeda_configurada = str(info.get('market_currency', '')).strip().lower()
         moeda_obrigatoria = {
             'gold': 'ouro', 'ouro': 'ouro',
@@ -212,7 +232,7 @@ def create_listing(*, seller_id, item_id, total_price, quantity=1, currency='our
             if price < preco_minimo:
                 raise InvalidListing(f'O preço mínimo deste item é {preco_minimo} Gemas.')
         item['base_id'] = base
-        unique = info.get('stackable') is False or info.get('type') in {'weapon','armor','helmet','boots','ring','necklace','earring','tool'} or (info.get('stackable') is not True and bool(item.get('durability') or item.get('upgrade_level') or item.get('enchantments')))
+        unique = item_unico(item, info)
         if unique:
             if quantity != 1 or amount != 1: raise InvalidListing('Anuncie um equipamento por vez.')
             payload = {'type': 'unique', 'base_id': base, 'item': item}
