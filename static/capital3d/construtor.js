@@ -82,7 +82,7 @@
         if (d < a) { b = a; a = d; id = hash(cx, cy, 3); } else if (d < b) b = d;
       }
       const h = suave(.02, .3, b - a), g = ruido(u, v, 50, 50, 4), w = (.5 + .5 * suave(.02, .13, b - a)) * (.5 + .26 * id) * (.82 + .26 * g);
-      return [w * 1.06, w * 1.0, w * (.9 + .08 * id), h * .9 + g * .15];
+      const q = hash(id * 97, 5); return [w * (.9 + .16 * q), w * (.87 + .09 * q), w * (.88 - .12 * q), h * .9 + g * .15]; // pedras cinzentas e pedras de areia misturadas
     }, 5),
     grama: () => textura(512, (u, v) => {
       const a = ruido(u, v, 5, 5, 1), b = ruido(u, v, 22, 22, 2), c = ruido(u, v, 110, 60, 3), d = ruido(u, v, 60, 128, 4), w = .5 + .32 * c + .24 * d;
@@ -120,7 +120,7 @@
   const NUVEM = `uniform float uTempo; float nuvem(vec2 p){ p+=vec2(.6,.25)*uTempo; float n=sin(p.x*.1+sin(p.y*.07)*1.6)+sin(p.y*.12+sin(p.x*.06+1.3)*1.7)+.4*sin((p.x+p.y)*.31+2.); return 1.-.3*smoothstep(.35,1.35,n); }\n`;
   // recorte: o que ficar entre a câmera e o herói some num círculo pontilhado, para ele nunca se perder atrás de um telhado.
   // uFrente (herói e lado da câmera): só onde o Mundo pede muroPerto, some também o muro colado nele.
-  function ajustar(m, { recorte = true, vento = 0, semVirar = false } = {}) {
+  function ajustar(m, { recorte = true, vento = 0, semVirar = false, fundo = false } = {}) {
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uTempo: U.tempo, uVento: U.vento, uHeroi: U.heroi, uRaio: U.raio, uFrente: U.frente });
       if (recorte) s.vertexShader = 'varying vec2 vPlano;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n        vPlano=(modelMatrix*vec4(transformed,1.)).xz;');
@@ -129,6 +129,7 @@
         float fz=position.x*.7+position.z*.5; transformed.x+=(sin(uTempo*1.6+fz)+.5*sin(uTempo*3.7+fz*2.3))*uVento*${vento.toFixed(3)}*${semVirar ? 'uv.y' : '1.0'};`);
       let f = s.fragmentShader;
       if (semVirar) f = f.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'));
+      if (fundo) f = f.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=smoothstep(.02,.34,vColor.r);'); // a luz de dentro acompanha a cor: morre nas beiras do vão
       if (semVirar) f = f.replace(/\( gl_FrontFacing \) \? (\w+) : \w+/g, '$1');
       if (recorte) f = 'uniform vec3 uHeroi; uniform float uRaio; uniform vec4 uFrente; varying vec2 vPlano;\n' + f.replace('#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
@@ -137,7 +138,7 @@
           if(dh<uRaio && smoothstep(uRaio*.55,uRaio,dh)<=pt) discard;}`);
       s.fragmentShader = f;
     };
-    m.customProgramCacheKey = () => m.type + [recorte, vento, semVirar].join();
+    m.customProgramCacheKey = () => m.type + [recorte, vento, semVirar, fundo].join();
     return m;
   }
   // versão barata do mesmo material: luz por vértice, sem relevo. É o que o modo leve usa.
@@ -158,7 +159,7 @@
     MAT.metal = std({ roughness: .42, metalness: .55 });
     MAT.vidro = std({ roughness: .18, metalness: .1, emissive: 0xffa13a, emissiveIntensity: 0 });
     MAT.vidroEscuro = std({ roughness: .15, metalness: .1 });
-    MAT.interior = std({ emissive: 0xff8a2c, emissiveIntensity: .5 });
+    MAT.interior = std({ emissive: 0xff8a2c, emissiveIntensity: .5 }, { fundo: true });
     MAT.lanterna = std({ emissive: 0xff8a24, emissiveIntensity: 0 });
     MAT.brasa = std({ emissive: 0xff5a14, emissiveIntensity: 1.6 });
     MAT.alquimia = std({ emissive: 0x3dff8a, emissiveIntensity: 1.1 });

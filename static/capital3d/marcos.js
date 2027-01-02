@@ -10,8 +10,8 @@
     folhagem(150, .8, v => { const t = Math.pow(rnd(), 1.35), a = rnd(0, 6.283), r = (1 - t) * 1.05 * Math.sqrt(rnd(.4, 1)); v.set(x + Math.cos(a) * r, .7 + t * h, z + Math.sin(a) * r); }, [x, h * .42, z, h * .5], [0x2f6b3f, 0x3a7a48, 0x285a36]);
     C.REDONDOS.push([x, z, .5]);
   }
-  const estandarte = (x, y, z, w, h, cor) => { caixa('metal', x, y + h / 2, z, w + .3, .07, .07, OURO); caixa('pano', x, y, z, w, h, .04, cor); caixa('metal', x, y, z + .03, w * .4, w * .4, .03, OURO, { rz: .785 }); };
-  function escudo(x, y, z, r, cor) { cilindro('tabua', x, y, z, r, r, .1, cor, 20, { rx: Math.PI / 2 }); por('metal', new T.TorusGeometry(r, .07, 6, 24), TR(x, y, z + .04), OURO); for (const s of [1, -1]) { caixa('metal', x, y, z + .09, .09, r * 1.7, .03, 0xcfd6dc, { rz: s * .78 }); } }
+  const { estandarte } = C;
+  function escudo(x, y, z, r, k) { cilindro('madeira', x, y, z, r, r, .12, 0x5b3416, 24, { rx: Math.PI / 2 }); por('metal', new T.TorusGeometry(r, .07, 6, 28), TR(x, y, z + .05), OURO); por(window.Placas.brasao(k), new T.CircleGeometry(r * .98, 28), TR(x, y, z + .07)); }
   function estatua(x, z) {
     caixa('pedra', x, .35, z, .9, .7, .9, 0x9a968e); cilindro('pedra', x, 1.2, z, .17, .36, 1.1, 0xa9a59c, 10); bola('pedra', x, 1.95, z, .22, 0xb3afa6);
     for (const s of [1, -1]) caixa('pedra', x + s * .3, 1.45, z - .12, .34, .8, .08, 0xb3afa6, { rz: s * -.35 }); C.REDONDOS.push([x, z, .5]);
@@ -21,7 +21,7 @@
     casa(-42, -36, {
       w: 12, d: 6.5, andares: 2, eixo: 'x', sobe: 4.3, cor: 0xeadbc0, corTelha: 0x2f7a48, viga: 0x6b3f22, folhas: 0x2f6b43, porta: 0, larg: 1.7, altp: 2.4, chamines: [[-3.4, -.8], [3.4, -.8]], trapeiras: [0],
       alas: [{ cx: -5, cz: 1.5, w: 3.8, d: 5.6, eixo: 'z', sobe: 2.9 }, { cx: 5, cz: 1.5, w: 3.8, d: 5.6, eixo: 'z', sobe: 2.9 }],
-      extra: o => { escudo(0, 4.75, o.d / 2 + .6, .6, 0x2f7a48); for (const s of [1, -1]) estandarte(s * 2.1, 4.4, o.d / 2 + .5, .8, 2.2, 0x2f7a48); }
+      extra: o => { escudo(0, 4.75, o.d / 2 + .6, .78, 'guilda'); for (const s of [1, -1]) estandarte(s * 2.1, 4.4, o.d / 2 + .5, .9, 2.2, 0x2f7a48, 'guilda'); }
     });
     // quadro de missões ao lado da porta
     for (const s of [1, -1]) caixa('madeira', -37.6 + s * .95, .9, -32.9, .14, 1.8, .14, 0x7a5434); caixa('tabua', -37.6, 1.35, -32.9, 2, 1.1, .1, 0xa87a4a); for (let i = 0; i < 4; i++) caixa('liso', -38.3 + i * .46, 1.4 + (i % 2) * .12, -32.83, .32, .42, .02, 0xeadfc2, { rz: rnd(-.12, .12) });
@@ -86,23 +86,23 @@
       dentro(TR(cx, 0, cz, a), () => {
         const z = R - .5;
         if (!portao) { caixa('pedra', 0, 1.35, z, L, 2.7, 1, c, { ao: .7 }); caixa('liso', 0, 1.2, z + .5, L * .5, 1.7, .06, 0x241a14, { vista: true }); }
-        caixa('pedra', 0, 3.9, z, L, 2.1, 1, c); caixa('liso', 0, 3.85, z + .5, L * .5, 1.3, .06, 0x241a14, { vista: true });
-        caixa('pedra', 0, 2.78, z + .08, L + .1, .22, 1.2, PEDRA); caixa('pedra', 0, 5, z + .05, L + .1, .26, 1.25, PEDRA); if (i % 2) caixa('pedra', 0, 5.4, z, .8, .6, .5, c); else if (!portao) estandarte(0, 3.6, z + .62, .62, 2, AZUL);
+        caixa('pedra', 0, 3.9, z, L, 2.1, 1, c); if (!portao) caixa('liso', 0, 3.85, z + .5, L * .5, 1.3, .06, 0x241a14, { vista: true });
+        caixa('pedra', 0, 2.78, z + .08, L + .1, .22, 1.2, PEDRA); caixa('pedra', 0, 5, z + .05, L + .1, .26, 1.25, PEDRA); if (i % 2) caixa('pedra', 0, 5.4, z, .8, .6, .5, c); else if (!portao) estandarte(0, 3.6, z + .62, .74, 2, 0x8a2a24, 'coliseu');
         if (!portao) for (let k = 0; k < 3; k++) caixa('pedra', 0, .55 * (k + 1), z - .8 - (2 - k) * .5, L * (1 - .07 * (3 - k)), 1.1 * (k + 1), .56, 0xcdbf9f);
       });
       if (!portao) { const x = cx + Math.sin(a) * (R - 1.05), z = cz + Math.cos(a) * (R - 1.05); C.REDONDOS.push([x, z, 1.15]); }
     }
     for (const a of [.42, -.42, 1.85, -1.85, 2.75, -2.75]) torre(cx + Math.sin(a) * (R + .1), cz + Math.cos(a) * (R + .1), .9, 6, c, AZUL, { cone: 2.4 });
     for (const a of [.42, -.42]) C.REDONDOS.push([cx + Math.sin(a) * R, cz + Math.cos(a) * R, 1]);
-    dentro(TR(cx, 0, cz + R + .1), () => escudo(0, 4.1, .35, .7, AZUL));
+    dentro(TR(cx, 0, cz + R + .1), () => escudo(0, 4.1, .35, .95, 'coliseu'));
   }
 
   function sede() {
     dentro(TR(43, 0, 30.5), () => {
       const c = 0xe2d3b6, b = { cor: c, corAlta: 0xe9dcc0, baixa: 'pedra', alta: 'reboco', corTelha: AZUL, viga: 0x8a5a2c, balanco: 0 };
       volume(Object.assign({}, b, { w: 6, d: 6, andares: 3, eixo: 'z', sobe: 4.4, porta: 0, larg: 1.8, altp: 2.4 }));
-      for (const s of [1, -1]) { volume(Object.assign({}, b, { cx: s * 4.6, cz: .2, w: 3.6, d: 5, andares: 2, eixo: 'z', sobe: 2.6 })); torre(s * 6.8, 2.8, 1.25, 5.6, c, AZUL, { cone: 2.8 }); torre(s * 3.4, -3, 1.2, 10, c, AZUL, { cone: 3.2 }); estandarte(s * 2.2, 4, 3.2, .8, 2.4, AZUL); }
-      escudo(0, 5.6, 3.12, .8, AZUL);
+      for (const s of [1, -1]) { volume(Object.assign({}, b, { cx: s * 4.6, cz: .2, w: 3.6, d: 5, andares: 2, eixo: 'z', sobe: 2.6 })); torre(s * 6.8, 2.8, 1.25, 5.6, c, AZUL, { cone: 2.8 }); torre(s * 3.4, -3, 1.2, 10, c, AZUL, { cone: 3.2 }); estandarte(s * 2.2, 4, 3.2, .9, 2.4, AZUL, 'cla'); }
+      escudo(0, 5.6, 3.12, .95, 'cla');
     });
     C.SOLIDOS.push([34.8, 26, 51.2, 34.6]); estatua(40.6, 36); estatua(45.4, 36);
   }
@@ -113,7 +113,7 @@
       w: 8, d: 6, andares: 2, eixo: 'x', sobe: 3.4, cor: 0xe9dcc8, corTelha: v, viga: 0x8a5a2c, folhas: v, porta: .6, trapeiras: [-2.3, 1], chamines: [[-3, -.9]],
       extra: o => {
         torre(o.w / 2, o.d / 2 - .8, .95, 6.2, 0xe9dcc8, v, { cone: 2.4 });
-        dentro(TR(-2.7, 3, o.d / 2), () => toldo(0, .4, 2.4, 1.3, [v, 0xe9d9f5])); caixa('interior', -2.7, 1.9, o.d / 2 + .1, 2, 1.8, .06, 0x6a3f8f); caixa('madeira', -2.7, .92, o.d / 2 + .4, 2.3, .16, .8, 0x8a5a2c);
+        dentro(TR(-2.7, 3, o.d / 2), () => toldo(0, .4, 2.4, 1.3, [v, 0xe9d9f5])); C.vao(-2.7, 1.9, o.d / 2 + .14, 2, 1.8, 0x8a5fb0); caixa('madeira', -2.7, .92, o.d / 2 + .4, 2.3, .16, .8, 0x8a5a2c);
         [[-3.2, 0xf0e2ee], [-2.2, 0x3d3f7a]].forEach(([x, cor]) => { por('pano', new T.ConeGeometry(.34, .9, 10), TR(x, 1.45, o.d / 2 + .42), cor); cilindro('pano', x, 1.98, o.d / 2 + .42, .14, .17, .4, cor, 8); bola('liso', x, 2.3, o.d / 2 + .42, .12, 0xd9b48a); });
         placa(4.9, 3.6, 3.2, v, (x, y, z) => cilindro('metal', x, y, z, .2, .2, .04, OURO, 5, { rz: Math.PI / 2 }));
       }

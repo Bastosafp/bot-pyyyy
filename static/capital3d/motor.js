@@ -54,7 +54,7 @@
     sol.color.copy(luz.sol).convertSRGBToLinear(); sol.intensity = luz.fs; ceu.color.copy(luz.ceu).convertSRGBToLinear(); ceu.groundColor.copy(luz.chao).convertSRGBToLinear(); ceu.intensity = luz.fc;
     cena.fog.color.copy(luz.nevoa).convertSRGBToLinear(); cena.background.copy(cena.fog.color); render.toneMappingExposure = luz.exp;
     const acender = (m, v) => { m.emissiveIntensity = v; if (m.barato) m.barato.emissiveIntensity = v; };
-    acender(MAT.vidro, .08 + luz.noite * 1.05); acender(MAT.lanterna, .1 + luz.noite * 1.6); acender(MAT.interior, .3 + luz.noite * .5); MAT.poca.opacity = luz.noite * luz.noite * .85;
+    acender(MAT.vidro, .08 + luz.noite * 1.05); acender(MAT.lanterna, .1 + luz.noite * 1.6); acender(MAT.interior, .2 + luz.noite * .7); MAT.poca.opacity = luz.noite * luz.noite * .85;
     brilhos.forEach(b => { b.material.opacity = luz.noite * .75; }); sombraNova = true;
   }
 
@@ -78,7 +78,7 @@
         vec2 mu=(vUv+${(TAM / 2).toFixed(1)})/${TAM.toFixed(1)}; mu+=vec2(sin(vUv.y*1.9)+sin(vUv.y*4.3),sin(vUv.x*1.7)+sin(vUv.x*4.9))*.0011; float borda=texture2D(tCal,vUv*.36).g-.42;
         vec3 mk=texture2D(tMas,mu).rgb; misto=smoothstep(.44,.56,mk.r+borda*1.1);
         vec3 gm=g1.rgb*(.5+g2.g*3.4); gm=mix(gm,vec3(.16,.11,.065)*(.6+g1.g*3.),smoothstep(.02,.5,mk.r+borda*.4)*.75);
-        diffuseColor.rgb*=mix(gm,ca.rgb*vec3(.84,.82,.8)*(.75+g2.g*1.8),misto)*(1.-.62*mk.g)*(.45+.55*smoothstep(0.,.3,grama))*nuvem(vUv);`)
+        float guia=smoothstep(.99,.86,mk.r)*.42; diffuseColor.rgb*=mix(gm,ca.rgb*vec3(.8,.75,.69)*(.62+g2.g*2.3)*(1.-guia),misto)*(1.-.62*mk.g)*(.45+.55*smoothstep(0.,.3,grama))*nuvem(vUv);`)
         .replace('#include <normal_fragment_maps>', T.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vUv \)/g, 'texture2D( normalMap, vUv*.36 )').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*misto;'));
     };
     m.customProgramCacheKey = () => 'chao';
@@ -90,7 +90,7 @@
         vec4 g1=mapTexelToLinear(texture2D(map,vUv*.21)), tc=texture2D(tCal,vUv*.36), ca=mapTexelToLinear(tc);
         vec3 mk=texture2D(tMas,(vUv+${(TAM / 2).toFixed(1)})/${TAM.toFixed(1)}).rgb; float borda=tc.g-.42, onda=mk.b*.5;
         vec3 gm=g1.rgb*(.5+onda*3.4); gm=mix(gm,vec3(.16,.11,.065)*(.6+g1.g*3.),smoothstep(.02,.5,mk.r+borda*.4)*.75);
-        diffuseColor.rgb*=mix(gm,ca.rgb*vec3(.84,.82,.8)*(.75+onda*1.8),smoothstep(.44,.56,mk.r+borda*1.1))*(1.-.62*mk.g)*(.45+.55*smoothstep(0.,.3,grama))*nuvem(vUv);`);
+        float guia=smoothstep(.99,.86,mk.r)*.42; diffuseColor.rgb*=mix(gm,ca.rgb*vec3(.8,.75,.69)*(.62+onda*2.3)*(1.-guia),smoothstep(.44,.56,mk.r+borda*1.1))*(1.-.62*mk.g)*(.45+.55*smoothstep(0.,.3,grama))*nuvem(vUv);`);
     }; l.customProgramCacheKey = () => 'chaoLeve';
     const p = new T.PlaneGeometry(TAM * 1.7, TAM * 1.7).rotateX(-Math.PI / 2), uv = p.attributes.uv, po = p.attributes.position; for (let i = 0; i < 4; i++) uv.setXY(i, po.getX(i), po.getZ(i));
     mask.wrapS = mask.wrapT = T.ClampToEdgeWrapping;
@@ -114,7 +114,15 @@
     const p = new T.Mesh(new T.CircleGeometry(7, 64).rotateX(-Math.PI / 2), m); p.position.y = .035; p.receiveShadow = true; cidade.add(p);
     // pedestal de oito lados da arte original
     const P = 0xb3a78f, oito = (y, a, b, h, cor = P) => O.cilindro('ponte', 0, y, 0, a, b, h, cor, 8, { ry: Math.PI / 8, ao: .8 });
-    oito(.12, 3, 3.1, .24, 0x9c907a); oito(.5, 2.1, 2.3, .55); oito(1.1, 1.75, 1.8, .75, 0x998d78); oito(1.58, 2.15, 1.8, .24); oito(1.8, 1.8, 2.1, .2); oito(1.93, 1.5, 1.55, .08, 0xc4b99f);
+    oito(.12, 3, 3.1, .24, 0x8a7f6b); oito(.5, 2.1, 2.3, .55, 0x9c8f78); oito(1.1, 1.75, 1.8, .75, 0x5f6b82); oito(1.58, 2.15, 1.8, .24, 0x9c8f78); oito(1.8, 1.8, 2.1, .2, 0x8a7f6b); oito(1.93, 1.5, 1.55, .08, 0x5f6b82);
+    MAT.runa = O.ajustar(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, emissive: new T.Color(0x2f9cff).convertSRGBToLinear(), emissiveIntensity: .9 })); const OURO = 0xd9ab4a;
+    for (const [y, r] of [[.8, 2.13], [1.72, 2.16], [1.92, 1.83]]) oito(y, r, r, .07, OURO);
+    for (let i = 0; i < 8; i++) O.dentro(O.TR(0, 0, 0, i * Math.PI / 4), () => { // em cada lado: uma runa acesa, flores no degrau e uma quina dourada
+      const z = 1.78 * .924, R = [[[0, .4, 0], [.1, .22, .8], [-.1, .22, -.8]], [[-.1, .36, 0], [.1, .36, 0], [0, .26, 1.1]], [[0, .4, 0], [0, .22, 1.57]], [[0, .24, .78], [0, .24, -.78], [0, .4, 0]]][i % 4];
+      O.caixa('metal', 0, 1.1, z - .02, .78, .6, .05, OURO); O.caixa('liso', 0, 1.1, z + .01, .68, .5, .05, 0x24324c); for (const [x, h, g] of R) O.caixa('runa', x, 1.1, z + .05, .055, h, .03, 0xbfe6ff, { rz: g });
+      O.folhagem(9, .34, v => v.set(rnd(-.72, .72), rnd(.26, .48), rnd(2.38, 2.66)), [0, .1, 2.5, .5], [0x5f8a35, 0x4c7a2c, 0x76993d]); for (let k = 0; k < 7; k++) O.bola('liso', rnd(-.75, .75), rnd(.44, .6), rnd(2.4, 2.68), .06, [0x6fb6ff, 0xf4f0e8, 0xf6c945][(k + i) % 3]);
+      O.dentro(O.TR(0, 0, 0, Math.PI / 8), () => { O.cilindro('metal', 0, 1.1, 1.8, .07, .07, .74, OURO, 6); O.por('metal', new T.OctahedronGeometry(.13), O.TR(0, 2.1, 1.86), 0x4ab8ff); });
+    });
     const mc = new T.MeshStandardMaterial({ color: 0x1565d0, emissive: 0x0336a0, emissiveIntensity: .8, roughness: .12, metalness: .15, flatShading: true });
     mc.color.convertSRGBToLinear();
     const cr = (r, h, x, y, z) => { const g = new T.OctahedronGeometry(r), o = new T.Mesh(g, mc); o.scale.set(1, h, 1); o.position.set(x, y, z); o.castShadow = r > .4; cidade.add(o); return o; };

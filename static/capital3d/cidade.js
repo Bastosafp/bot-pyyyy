@@ -64,10 +64,22 @@
     });
   }
 
+  // fundo de um vão aberto: aceso no meio e escuro nas beiras, para parecer fundo
+  function vao(x, y, z, w, h, cor) {
+    const p = [], n = [], u = [], c = [], ix = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const a = i / 3 * 2 - 1, b = j / 3 * 2 - 1, l = (Math.abs(a) > .9 || j === 3) ? .13 : j ? 1 : .5; p.push(a * w / 2, b * h / 2, 0); n.push(0, 0, 1); u.push(0, 0); c.push(l, l, l); }
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const k = j * 4 + i; ix.push(k, k + 1, k + 5, k, k + 5, k + 4); }
+    por('interior', malha(p, n, u, c, ix), TR(x, y, z), cor);
+  }
+  // estandarte de duas pontas com barra dourada e o emblema da casa
+  function estandarte(x, y, z, w, h, cor, k) {
+    const pano = (q, d, m, c) => { const a = w / 2 + q, t = h / 2, b = -h / 2 - q; por(m, malha([-a, t, 0, a, t, 0, a, b, 0, 0, b + w * .42, 0, -a, b, 0], Array(5).fill([0, 0, 1]).flat(), [0, 1, 1, 1, 1, 0, .5, .2, 0, 0], null, [0, 3, 1, 1, 3, 2, 0, 4, 3]), TR(x, y, z + d), c); };
+    caixa('metal', x, y + h / 2, z, w + .34, .08, .08, 0xd9ab4a); for (const s of [1, -1]) bola('metal', x + s * (w / 2 + .19), y + h / 2, z, .09, 0xd9ab4a);
+    pano(.05, 0, 'liso', 0xe0b24e); pano(-.03, .025, 'liso', cor); /* liso, e não pano: some na frente do herói */ if (k) por(window.Placas.brasao(k), new T.CircleGeometry(w * .36, 20), TR(x, y + h * .12, z + .06));
+  }
   function porta(x, o) {
     const w = o.larg ?? 1.15, h = o.altp ?? 2.15;
     dentro(TR(x, 0, 0), () => {
-      caixa('interior', 0, h / 2, .02, w, h, .04, 0x7a4a22);
+      vao(0, h / 2, .05, w, h, 0x9a6634);
       for (const s of [1, -1]) caixa('pedra', s * (w / 2 + .14), h / 2, .1, .3, h, .34, PEDRA);
       caixa('pedra', 0, h + .14, .1, w + .72, .32, .4, PEDRA); caixa('pedra', 0, h + .2, .16, .3, .46, .42, 0xb3a68d);
       for (let i = 0; i < 3; i++) caixa('pedra', 0, -.1 - i * .2, .3 + i * .3, w + .7 + i * .3, .2, .6 + i * .3 - .2, PEDRA);
@@ -211,6 +223,48 @@
     });
     SOLIDOS.push([x - R, z - R, x + R, z + R - .1]);
   }
+  // ---------- o que dá vida aos gramados ----------
+  const solido = (x, z, a, b) => SOLIDOS.push([x - a, z - b, x + a, z + b]);
+  function poco(x, z) {
+    dentro(TR(x, 0, z), () => {
+      cilindro('pedra', 0, .45, 0, 1, 1.1, .9, 0xb5a88f, 14, { ao: .6 }); cilindro('pedra', 0, .95, 0, 1.15, 1.1, .16, PEDRA, 14); cilindro('liso', 0, 1.035, 0, .82, .82, .02, 0x16324a, 14);
+      for (const s of [1, -1]) caixa('madeira', s * .98, 1.7, 0, .16, 1.9, .16, 0x7a5434); cilindro('madeira', 0, 2.2, 0, .1, .1, 2, 0x8a6038, 8, { rz: Math.PI / 2 }); cilindro('madeira', 1.25, 2.2, 0, .04, .04, .4, 0x5b3a22, 6, { rz: Math.PI / 2 }); caixa('madeira', 1.45, 2.05, 0, .06, .4, .06, 0x5b3a22);
+      telhado(0, 2.5, 0, 2.2, 1.7, 'x', .8, 0x9c4d5c, { beira: .25, parede: 'madeira', corParede: 0x8a6442 }); cilindro('liso', .1, 1.75, 0, .02, .02, .8, 0xc9b48a, 5); cilindro('tabua', .1, 1.25, 0, .2, .15, .3, 0x9a6b3f, 10);
+      cilindro('tabua', 1.5, .18, .5, .22, .16, .36, 0x9a6b3f, 10);
+    }); REDONDOS.push([x, z, 1.3]);
+  }
+  function carroca(x, z, r, carga) {
+    dentro(TR(x, 0, z, r), () => {
+      caixa('tabua', 0, .78, 0, 2.6, .12, 1.3, 0x9a6b3f); for (const s of [1, -1]) { caixa('tabua', 0, 1.06, s * .64, 2.6, .46, .07, 0x8a5c36); caixa('tabua', s * 1.28, 1.06, 0, .07, .46, 1.3, 0x8a5c36); caixa('madeira', 2.05, .62, s * .42, 1.7, .09, .09, 0x6b4a30, { rz: -.2 }); }
+      for (const s of [1, -1]) dentro(TR(-.35, .58, s * .78), () => { por('madeira', new T.TorusGeometry(.52, .06, 6, 18), null, 0x5b3a22); cilindro('metal', 0, 0, 0, .11, .11, .16, 0x3a3633, 8, { rx: Math.PI / 2 }); for (let i = 0; i < 4; i++) caixa('madeira', 0, 0, 0, .05, 1, .05, 0x6b4a30, { rz: i * .785 }); });
+      if (carga === 'feno') { por('liso', new T.SphereGeometry(.5, 12, 8).applyMatrix4(new T.Matrix4().makeScale(2.3, 1.5, 1.15)), TR(0, 1.1, 0), 0xc9a24a); folhagem(60, .5, v => { const a = rnd(0, 6.28), b = rnd(.1, 1); v.set(Math.cos(a) * 1.15 * Math.sqrt(1 - b * b), 1.1 + b * .78, Math.sin(a) * .6 * Math.sqrt(1 - b * b)); }, [0, .8, 0, 1], [0xe0bd62, 0xc9a24a, 0xf0d68a]); }
+      else if (carga === 'flores') { folhagem(40, .5, v => v.set(rnd(-1.1, 1.1), rnd(1.15, 1.5), rnd(-.5, .5)), [0, .9, 0, .8], VERDES); for (let i = 0; i < 34; i++) bola('liso', rnd(-1.15, 1.15), rnd(1.4, 1.72), rnd(-.52, .52), .085, FLORES[i % 4]); }
+      else for (let i = 0; i < 9; i++) por('liso', new T.SphereGeometry(.24, 9, 6).applyMatrix4(new T.Matrix4().makeScale(1, .78, 1)), TR(-.95 + (i % 5) * .46, i > 4 ? 1.36 : 1.02, i > 4 ? 0 : i % 2 ? .28 : -.28), i % 3 ? 0xd9782c : 0xe8963c);
+    }); solido(x, z, 2, 1);
+  }
+  function varal(x, z, L) { // roupa secando ao vento
+    for (const s of [1, -1]) { cilindro('madeira', x + s * L / 2, 1.05, z, .06, .08, 2.1, 0x7a5434, 7); caixa('madeira', x + s * L / 2, 2.05, z, .08, .08, .6, 0x7a5434); REDONDOS.push([x + s * L / 2, z, .25]); }
+    viga3(x - L / 2, 2.02, z, x + L / 2, 1.99, z, .018); const C = [0xf0e6d0, 0x6f9ac0, 0xc25a4a, 0xe0c070, 0xf0e6d0, 0x7fa05a];
+    for (let i = 0, a = -L / 2 + .5; a < L / 2 - .5; i++) { const w = rnd(.5, .8), h = rnd(.75, 1.15); por('liso', new T.PlaneGeometry(w, h), TR(x + a + w / 2, 1.98 - h / 2, z, rnd(-.05, .05)), C[(i + Math.round(Math.abs(x))) % 6]); a += w + rnd(.12, .28); }
+  }
+  function horta(x, z) {
+    dentro(TR(x, 0, z), () => {
+      for (const s of [1, -1]) { for (const y of [.35, .68]) { caixa('madeira', 0, y, s * 1.5, 5, .08, .06, 0x9a7448); caixa('madeira', s * 2.5, y, 0, .06, .08, 3, 0x9a7448); } for (let i = 0; i < 6; i++) caixa('madeira', -2.5 + i, .42, s * 1.5, .12, .9, .12, 0x80572f); }
+      for (let f = 0; f < 3; f++) { caixa('liso', 0, .1, -.9 + f * .9, 4.5, .2, .55, 0x5a3c22); for (let i = 0; i < 8; i++) { const a = -2 + i * .57, b = -.9 + f * .9; if (f === 1) { por('liso', new T.SphereGeometry(.2, 8, 6).applyMatrix4(new T.Matrix4().makeScale(1, .8, 1)), TR(a, .3, b), i % 2 ? 0x8fc060 : 0x7fb050); folhagem(5, .36, v => v.set(a + rnd(-.16, .16), rnd(.22, .34), b + rnd(-.16, .16)), [a, .1, b, .3], [0x8fc060, 0x6fa045]); } else { folhagem(6, .32, v => v.set(a + rnd(-.1, .1), rnd(.24, .62), b + rnd(-.1, .1)), [a, .1, b, .4], VERDES); if (f) bola('liso', a + .08, .42, b + .12, .08, 0xd8402c); } } }
+    }); solido(x, z, 2.6, 1.6);
+  }
+  function lenha(x, z) {
+    dentro(TR(x, 0, z), () => { for (let l = 0; l < 4; l++) for (let i = 0; i < 6 - l; i++) { const a = -.75 + l * .15 + i * .3, y = .16 + l * .26; cilindro('madeira', a, y, 0, .145, .145, 1, [0x8a6038, 0x7a5434, 0x9a7044][(i + l) % 3], 8, { rx: Math.PI / 2 }); por('liso', new T.CircleGeometry(.12, 8), TR(a, y, .505), 0xd9b27a); } cilindro('madeira', 1.5, .25, .1, .32, .36, .5, 0x8a6038, 10); dentro(TR(1.5, .62, .1, .4, 0, .5), () => { caixa('madeira', 0, .2, 0, .06, .8, .06, 0xa87a4a); caixa('metal', .1, -.14, 0, .3, .2, .05, 0xb9c0c8); }); });
+    solido(x + .3, z, 1.5, .6);
+  }
+  function jardim(x, z, s = 1) { // ilha de flores com pedras na borda
+    dentro(TR(x, 0, z), () => {
+      for (let i = 0; i < 16; i++) { const a = i * .3927; por('pedra', new T.DodecahedronGeometry(.24 * rnd(.8, 1.15)), TR(Math.cos(a) * 1.9 * s, .1, Math.sin(a) * 1.15 * s, a), 0xb5a88f); }
+      por('liso', new T.CircleGeometry(1, 20), new T.Matrix4().makeScale(1.85 * s, 1, 1.1 * s).multiply(TR(0, .09, 0, 0, -Math.PI / 2)), 0x5a3c22);
+      arbusto(0, -.2 * s, 1.1 * s); arbusto(-1 * s, 0, .8 * s); arbusto(1 * s, .1, .8 * s, rnd() < .5 ? LILAS : VERDES);
+      for (let i = 0; i < 42; i++) { const a = rnd(0, 6.283), r = Math.sqrt(rnd(.2, 1)); bola('liso', Math.cos(a) * 1.65 * r * s, rnd(.28, .55), Math.sin(a) * .95 * r * s, .085, FLORES[Math.floor(a * 1.27) % 4]); }
+    }); solido(x, z, 1.9 * s, 1.1 * s);
+  }
   function bandeirolas(x1, y1, z1, x2, y2, z2) {
     const n = 15, C = [0x2f5fb3, 0xd9ab4a, 0xb8383a, 0xf0e6d0], P = t => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t - Math.sin(Math.PI * t) * 1.1, z1 + (z2 - z1) * t];
     for (let i = 0; i < n; i++) {
@@ -245,7 +299,7 @@
     // fileira do norte
     casa(-14, -21, { // Loja do Reino, da Flora
       w: 8.4, d: 6.2, andares: 2, eixo: 'x', sobe: 3.3, cor: 0xe9d2a6, baixa: 'pedra', corAlta: 0xf3e6c8, corTelha: 0xb8333f, viga: 0x6b3a1e, folhas: 0xa3212f, porta: 0, trapeiras: [0], chamines: [[3.3, -.8]],
-      extra: o => { for (const s of [-2.8, 2.8]) dentro(TR(s, 3.05, o.d / 2), () => toldo(0, .4, 2.3, 1.3, [0xa3212f, 0xf3d68a])); for (const s of [1, -1]) { caixa('pano', s * 1.35, 4.9, o.d / 2 + .42, .7, 1.7, .04, 0x2c4fae); caixa('metal', s * 1.35, 5.8, o.d / 2 + .44, .9, .07, .07, 0xd9ab4a); } canteiro2(-3.2, 3.9); canteiro2(3.2, 3.9); }
+      extra: o => { for (const s of [-2.8, 2.8]) dentro(TR(s, 3.05, o.d / 2), () => toldo(0, .4, 2.3, 1.3, [0xa3212f, 0xf3d68a])); for (const s of [1, -1]) estandarte(s * 1.35, 4.9, o.d / 2 + .44, .8, 1.7, 0x2c4fae, 'reino'); canteiro2(-3.2, 3.9); canteiro2(3.2, 3.9); }
     }); casa(-29, -21, Object.assign({}, escura, { w: 8, corTelha: 0x3c4152, cor: 0xe3c779 })); casa(14, -21, { // Casa de alquimia do Paracelso
       w: 9, d: 6.2, andares: 2, eixo: 'x', sobe: 3.6, cor: 0xe5d8c0, baixa: 'pedra', corAlta: 0xe6ecd2, corTelha: 0x3d7a5c, viga: 0x4d3a24, folhas: 0x6b4f9a, porta: -2.6, chamines: [[3.4, -.9]], hera: [-1], alas: [{ cx: 1.6, cz: 1.2, w: 3.6, d: 5, eixo: 'z', sobe: 2.5 }],
       extra: o => { dentro(TR(3.9, 0, o.d / 2 + 1.5), () => { cilindro('metal', 0, .55, 0, .62, .42, .8, 0x34363b, 14); cilindro('alquimia', 0, .96, 0, .56, .56, .05, 0x7dffb0, 14); for (let i = 0; i < 6; i++) caixa('madeira', Math.cos(i) * .4, .08, Math.sin(i * 1.7) * .4, .5, .12, .12, 0x4d3322, { ry: i }); LAMPADAS.push(mundo(0, 1.4, 0)); }); REDONDOS.push([17.9, -19.5, .8]); }
@@ -256,13 +310,13 @@
     casa(-12.5, 29, { // Forja do Thorek
       w: 10, d: 7, andares: 1, eixo: 'x', sobe: 3.8, cor: 0xb9aa94, baixa: 'pedra', corTelha: 0x474b5c, viga: 0x4d3322, porta: -3.8, corPorta: 0x54402f, trapeiras: [-2.8, 2.8], chamines: [[3.4, -.8]],
       oficina(x, v, h) { // vãos abertos: boca do forno e ferramentas
-        caixa('interior', x, h * .42, .04, v - .3, h * .8, .05, 0x3a2214); caixa('madeira', x, h * .86, .12, v, .24, .3, 0x4d3322);
+        vao(x, h * .42, .07, v - .3, h * .8, 0x5a3820); caixa('madeira', x, h * .86, .12, v, .24, .3, 0x4d3322);
         if (Math.abs(x) < 1.5) { caixa('pedra', x, .5, .5, 1.7, 1, 1, 0x8f8372); caixa('brasa', x, 1.03, .5, 1.2, .1, .7, 0xff7a2c); caixa('brasa', x, 1.1, .1, 1.2, 1, .06, 0xff9a4c); LAMPADAS.push(mundo(x, 1.6, 1.6)); }
         else for (let i = 0; i < 4; i++) { caixa('madeira', x - .6 + i * .4, 1.5, .2, .06, 1, .06, 0x7a5434); caixa('metal', x - .6 + i * .4, 2, .22, .26, .2, .1, 0x8f959c); }
       },
       extra: o => {
         dentro(TR(0, 0, o.d / 2 + 1.7), () => { cilindro('madeira', 1.6, .3, 0, .34, .4, .6, 0x7a5434, 10); caixa('metal', 1.6, .74, 0, .9, .24, .36, 0x4a4e55); caixa('metal', 2.15, .78, 0, .4, .14, .24, 0x4a4e55); REDONDOS.push([-10.9, 30.7, .6]); });
-        barril(4.4, 4.4); caixote(-4.9, 4.6, .8); for (const s of [-1, 4.8]) dentro(TR(s, 2, o.d / 2 + .42), () => caixa('pano', 0, 0, 0, .9, 1.7, .04, 0xb8383a));
+        barril(4.4, 4.4); caixote(-4.9, 4.6, .8); for (const s of [-1, 4.8]) estandarte(s, 2.1, o.d / 2 + .42, .9, 1.5, 0xb8383a, 'forja');
       }
     });
     casa(12.5, 29, { // Casa de Refino
@@ -280,7 +334,7 @@
       volume(Object.assign({}, base, { w: 9, d: 9, andares: 4, eixo: 'z', sobe: 5.5, porta: 0, larg: 2.2, altp: 2.5, cz: 1 }));
       for (const s of [1, -1]) { volume(Object.assign({}, base, { cx: s * 9.5, w: 10, d: 6.5, andares: 3, eixo: 'x', sobe: 3.4 })); torre(s * 5.2, 5.2, 1.5, 13, c, azul, { cone: 5 }); torre(s * 15, 3, 2.1, 11, c, azul, { cone: 5.5 }); torre(s * 6, -4.5, 1.7, 17, c, azul, { cone: 6 }); }
       for (let i = 0; i < 4; i++) caixa('pedra', 0, .15 * (4 - i) - .05, 7 + i * .55, 6 + i, .3, 1.4, PEDRA);
-      for (const s of [1, -1]) caixa('pano', s * 2.7, 6, 5.62, 1.1, 4.4, .05, azul);
+      for (const s of [1, -1]) estandarte(s * 2.7, 6, 5.64, 1.3, 4.4, azul, 'reino');
     });
     SOLIDOS.push([-18, -53, 18, -40.5]);
     for (const s of [1, -1]) { arvore(s * 9, -36.5, 1.05); arvore(s * 16, -37, 1.2); for (let i = 0; i < 5; i++) arbusto(s * (3.6 + i * 1.3), -37.5, .9); }
@@ -292,8 +346,14 @@
       for (let x = 6; x < 54; x += 1.5) caixa('pedra', s * x, 5.4, z - .75, .8, .8, .35, c);
       for (const x of [4.6, 24, 53]) torre(s * x, z, x < 5 ? 1.9 : 1.6, x < 5 ? 8 : 6.4, c, 0x2c5cc0);
     }
-    caixa('pedra', 0, 5.6, z, 7, 2, 1.8, c); caixa('pano', 0, 5.4, z - 1, 1.4, 2.4, .04, 0x2c5cc0); for (let x = -2.4; x < 2.6; x += .6) caixa('metal', x, 4.3, z, .1, .9, .1, 0x35322f); // grade erguida: dá para sair
+    caixa('pedra', 0, 5.6, z, 7, 2, 1.8, c); for (const s of [1, -1]) dentro(TR(0, 5.3, z, s > 0 ? 0 : Math.PI), () => estandarte(0, 0, 1, 1.5, 2.2, 0x2c5cc0, 'reino')); for (let x = -2.4; x < 2.6; x += .6) caixa('metal', x, 4.3, z, .1, .9, .1, 0x35322f); // grade erguida: dá para sair
     for (const s of [1, -1]) caixa('pedra', s * 58, 2.4, z, 8, 4.8, 1.6, c);
+    // contrafortes, estandartes e a hera que desce do alto, dos dois lados do muro
+    for (const s of [1, -1]) for (let x = 9; x < 52; x += 7.2) {
+      for (const l of [1, -1]) { caixa('pedra', s * x, 1.7, z + l * .95, 1.1, 3.4, .5, 0xc9bb9c, { ao: .6 }); caixa('pedra', s * x, 3.5, z + l * .9, 1.3, .22, .6, PEDRA); }
+      const h = s * (x + 3.6), e = rnd() < .5; if (e) estandarte(h, 2.9, z + .86, 1, 2.2, 0x2c5cc0, 'reino');
+      for (const l of e ? [-1] : [1, -1]) folhagem(34, .6, v => { const a = rnd(); v.set(h + rnd(-1.5, 1.5) * (1 - a * .6), 5.2 - a * a * 4.2, z + l * (.9 + rnd(0, .14))); }, [h, 3.4, z + l * .1, 1.8], VERDES);
+    }
     SOLIDOS.push([-64, z - 1.6, -2.7, z + 2], [2.7, z - 1.6, 64, z + 2]);
   }
   function rua() {
@@ -305,11 +365,16 @@
     for (const [x, z] of [[-24, 21], [-30, 21], [22, 22], [25, 24]]) canteiro(x, z);
     banco(-5.2, -4.7, .5); banco(8, 3.6, -1.2); banco(-27, 21.2); banco(23.5, 27);
     bandeirolas(-3.6, 4.2, 13, 3.6, 4.2, 17.5); bandeirolas(-7.2, 4.2, 5.4, -3.6, 4.2, 13); bandeirolas(7.2, 4.2, 5.4, 3.6, 4.2, 17.5); bandeirolas(-3.6, 4.2, -12, 3.6, 4.2, -15); bandeirolas(-7.2, 4.2, -2.9, -3.6, 4.2, -12); bandeirolas(7.2, 4.2, -2.9, 3.6, 4.2, -15);
+    // a vida da rua, toda nos gramados: nada no caminho de quem anda
+    poco(-12, 20); carroca(12.5, 19.9, .1, 'feno'); carroca(-44.5, 4.6, .12, 'abobora'); carroca(25.2, 20.1, Math.PI - .08, 'flores');
+    horta(-15.5, -13); horta(-52, 9.5); horta(50, 21.6); varal(40.5, 21, 5.4); varal(-54, 5, 5); lenha(-44, 9.4); lenha(35.4, 20.3);
+    for (const s of [1, -1]) { jardim(s * 5.3, 9.6, .75); jardim(s * 5, -28.6, .75); jardim(s * 5, 20.6, .7); banco(s * 4.6, -20.9 - s * .6, -s * .5); }
+    jardim(-30, -13); banco(-27.5, -14.7); banco(17.3, -14.7); banco(45.4, 20.4); banco(-49, 5);
     // canteiros de casa: arbustos e flores junto às paredes
     for (const s of SOLIDOS.slice(0, 40)) if (s[2] - s[0] < 14) for (let i = 0; i < 3; i++) { const e = rnd() < .5; arbusto(e ? s[0] - .3 : s[2] + .3, rnd(s[1] + .5, s[3] - .8), rnd(.6, .95), rnd() < .25 ? FLORES : VERDES); }
   }
 
   // ruas pavimentadas: [x, z, largura, comprimento]
   const RUAS = [[0, 5, 5, 94], [0, 0, 116, 4.6], [0, -17.6, 112, 4.2], [0, 15.6, 116, 4.2], [-42, -32.2, 4, 4], [-46.5, -30.2, 13, 3], [-52, -24, 3, 15], [53, -24.5, 3.4, 15], [-24, 33.4, 46, 3.4], [-46, 32.4, 3.4, 3], [30.8, 27.5, 3.2, 24], [37, 38.4, 15.6, 3], [43, 36, 3.2, 4], [6.2, -4.6, 3, 5], [-13, 32, 24, 4], [13, 32, 24, 4], [-27, 25.5, 14, 13], [-20, 24, 3, 14], [0, -37, 12, 8]];
-  O.telhado = telhado; window.Cidade = { construir, volume, torre, casa, toldo, placa, arvore, arbusto, poste, banco, barril, caixote, barraca, LILAS, SOLIDOS, REDONDOS, PORTAS, FUMACA, LAMPADAS, RUAS };
+  O.telhado = telhado; window.Cidade = { construir, volume, torre, casa, toldo, placa, arvore, arbusto, poste, banco, barril, caixote, barraca, estandarte, vao, LILAS, SOLIDOS, REDONDOS, PORTAS, FUMACA, LAMPADAS, RUAS };
 })();
