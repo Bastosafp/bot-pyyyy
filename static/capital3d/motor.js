@@ -305,13 +305,6 @@
       acertarLuzes(); mudando = 0; misturarLuz(1); ancora.set(1e9, 0);
       if (leve && fraca) escala = d ? 1 : .7; medir(); inicio = performance.now(); baixos = 0;
   }
-  // plaquinha com o nome em cima da porta, como no mapa atual
-  function plaquinha(d) {
-    const c = document.createElement('canvas'), g = c.getContext('2d'), F = '700 44px Alegreya, Georgia, serif'; g.font = F; c.width = Math.ceil(g.measureText(d.placa).width) + 56; c.height = 76; g.font = F;
-    g.fillStyle = '#2b1a10'; g.fillRect(0, 0, c.width, 76); g.strokeStyle = '#e9b957'; g.lineWidth = 5; g.strokeRect(5, 5, c.width - 10, 66); g.fillStyle = '#f7eedb'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(d.placa, c.width / 2, 40);
-    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.minFilter = T.LinearFilter; t.generateMipmaps = false; const s = new T.Sprite(new T.SpriteMaterial({ map: t, fog: false, toneMapped: false, depthTest: false })); s.scale.set(c.width / 76 * .62, .62, 1); s.position.set(d.porta.x, 3.5, d.porta.z + .5); s.renderOrder = 5; cidade.add(s); d.letreiro = s;
-  }
-
   // ---------- montagem ----------
   const NOMES = { varek: 'Capitão Varek', selene: 'Arquimaga Selene', thorek: 'Mestre-Artesão Thorek', paracelso: 'Alquimista Paracelso', merlin: 'Merlin', flora: 'Lojista Flora', lyria: 'Lyria', barda: 'Barda', refinador: 'Atendente do Refino', mercadora: 'Atendente do Mercado', intendente: 'Atendente da Sede', costureira: 'Atendente da Loja', ...W.nomes };
   let viajando = false, sombraNova = true, perto = [], heroi = { x: W.inicio[0], z: W.inicio[1], olha: Math.PI, giro: Math.PI, anda: false }, fumaca, ar, portas = [], aves = [], borboletas = [];
@@ -328,10 +321,12 @@
       O.por('capim', O.malha([-s, 0, 0, s, 0, 0, s, s * 1.3, 0, -s, s * 1.3, 0], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [.6, .6, .6, .6, .6, .6, 1.12, 1.12, 1.12, 1.12, 1.12, 1.12], [0, 1, 2, 0, 2, 3]), O.TR(x, CAPITAL ? 0 : window.Rio.altura(x, z), z, r), cap[i % 4]);
       if (i % 14 === 0 && W.flores) W.flores(x, z, i / 14); else if (i % 14 === 0) for (let k = 0; k < 4; k++) O.caixa('liso', x + rnd(-.5, .5), rnd(.22, .4), z + rnd(-.5, .5), .1, .06, .1, [0xf4f0e8, 0xf6c945, 0xd96bd0][i % 3], { ry: k, encostada: true });
     }
-    window.Terreno?.beiras(); O.fechar(cidade);
     // a porta de cada sala é a mais perto do ponto marcado em salas.js
-    for (const d of Object.values(SALAS)) { const p = C.PORTAS.reduce((m, q) => Math.hypot(q.centro.x - d.perto[0], q.centro.z - d.perto[1]) < Math.hypot(m.centro.x - d.perto[0], m.centro.z - d.perto[1]) ? q : m); d.porta = { x: p.centro.x, z: p.centro.z }; plaquinha(d); }
+    for (const d of Object.values(SALAS)) { const p = C.PORTAS.reduce((m, q) => Math.hypot(q.centro.x - d.perto[0], q.centro.z - d.perto[1]) < Math.hypot(m.centro.x - d.perto[0], m.centro.z - d.perto[1]) ? q : m); d.porta = { x: p.centro.x, z: p.centro.z }; }
+    if (window.Placas) { window.Placas.postes(SALAS); for (const k in SALAS) window.Placas.letreiro(k, SALAS[k], cidade); }
+    window.Terreno?.beiras(); O.fechar(cidade);
     for (const p of C.PORTAS) {
+      if (p.solta) continue;
       const g = new T.BoxGeometry(p.w, p.h, .09).translate(p.w / 2, p.h / 2, 0), n = g.attributes.position.count, c = O.corLin(p.cor), a = []; for (let i = 0; i < n; i++) a.push(c.r, c.g, c.b);
       g.setAttribute('color', new T.Float32BufferAttribute(a, 3)); const m = new T.Mesh(g, MAT.tabua), gr = new T.Group(); m.receiveShadow = true;
       const mac = new T.Mesh(new T.SphereGeometry(.06, 8, 6), new T.MeshStandardMaterial({ color: 0xd9ab4a, roughness: .35, metalness: .6 })); mac.position.set(p.w - .14, p.h * .47, .09); m.add(mac);
@@ -351,9 +346,8 @@
   async function moradoresDaCapital(S, im) {
     await Promise.all(['estatua'].map(async k => { im[k] = sprites[k] = await carregar(S[k]); }));
     criarEstatua(im.estatua);
-    // lugares tirados de static/js/mapa.js; o Merlin saiu de trás do toldo da feira, que o escondia
-    morador('varek', -5.6, 14.4, { pose: true, alt: 2.1 }); morador('selene', -2.6, -37, { pose: true, alt: 2.05, aceno: ACENO.selene }); morador('merlin', -23.7, 28.3, { pose: true, alt: 2.25 }); morador('flora', -8.3, -19.2, { id: 'flora', pose: true, alt: 2.05, aceno: ACENO.flora });
-    morador('paracelso', 1.5, -8.4, { pose: true, alt: 2.05, aceno: ACENO.paracelso, rota: [[1.5, -8.4], [-5, -8.4]] });
+    // lugares tirados de static/js/mapa.js; quem vende atende dentro da própria loja (salas.js)
+    morador('varek', -5.6, 14.4, { pose: true, alt: 2.1 }); morador('selene', -2.6, -37, { pose: true, alt: 2.05, aceno: ACENO.selene });
   }
 
   // ---------- câmera ----------

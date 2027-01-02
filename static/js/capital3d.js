@@ -93,7 +93,7 @@
     // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
     function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); const corpo = CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'); return { corpo, arma: armaDe(vestido), roupas: roupasDe(vestido, corpo) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 45, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 46, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -254,12 +254,13 @@
     function horaDoDia(d) { const h = d.getHours() + d.getMinutes() / 60; return h >= 19.6 || h < 5.5 ? 'noite' : h >= 16.5 || h < 7.5 ? 'tarde' : 'dia'; }
 
     // os moradores do Phaser acompanham os da cidade: seta de missão, marcadores e distância usam a posição deles
+    const portaDe = (M, k) => Object.values(M.SALAS || {}).find(s => s.gente.some(g => g[0] === k))?.porta; // quem trabalha num prédio só ganha corpo quando alguém entra: até lá, está na porta
     function moverNpcs(c) {
         const npcs = c.cena.motorNPC?.npcs || {}, dentro = c.M.lugar();
         for (const k in npcs) {
             const n = npcs[k]; if (!n || !n.active) continue;
-            const a = c.M.atores.find(o => o.id === k); if (!a) continue;
-            const porta = a.lugar !== 'cidade' && c.M.SALAS[a.lugar].porta, [x, y] = a.lugar === dentro && porta ? posicao2d(c) : porta ? para2d(porta.x, porta.z) : para2d(a.x, a.z);
+            const a = c.M.atores.find(o => o.id === k), porta = (!a || a.lugar !== 'cidade') && portaDe(c.M, k); if (!a && !porta) continue;
+            const [x, y] = a?.lugar === dentro && porta ? posicao2d(c) : porta ? para2d(porta.x, porta.z) : para2d(a.x, a.z);
             n.setPosition(x, y); n.label?.setPosition(x, y - 30);
         }
     }
@@ -391,7 +392,7 @@
         }
         for (const k in cena.motorNPC?.npcs || {}) { // nome e marca de missão dos moradores
             const n = cena.motorNPC.npcs[k]; if (!n || (o !== n.label && o !== n.marcadorMissao)) continue;
-            const g = c.gente.find(q => q.npc === k), porta = !g && rua && k === 'thorek' && M.SALAS.forja.porta;
+            const g = c.gente.find(q => q.npc === k), porta = !g && rua && portaDe(M, k);
             if (!g && !(porta && o === n.marcadorMissao)) return null;
             const t = g ? M.paraTela(g.x, g.alt, g.z) : M.paraTela(porta.x, 4.2, porta.z), sobe = o === n.label ? 10 : n.y - 40 - o.y + (n.label ? 24 : 6);
             return t.ve && t.frente < 34 ? { x: t.x, y: t.y - sobe } : null;

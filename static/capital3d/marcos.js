@@ -28,18 +28,54 @@
     C.SOLIDOS.push([-38.7, -33.1, -36.5, -32.7]); cipreste(-49.3, -33.2); cipreste(-34.4, -33.6);
   }
 
+  // Catedral gótica: nave alta entre duas torres, com naves baixas dos lados, arcobotantes, portal fundo e rosácea
   function igreja() {
+    const G = window.Gotico, c = 0xe6dac4, m = 0xd3c4a8, t = 0x3f9488; G.preparar();
     dentro(TR(53, 0, -36), () => {
-      const c = 0xd8ccb4, t = 0x77734f;
-      volume({ w: 7, d: 8, andares: 2, eixo: 'z', sobe: 3, cor: c, corAlta: c, baixa: 'pedra', alta: 'pedra', corTelha: t, viga: 0, balanco: 0, porta: 0, larg: 1.8, altp: 2.5, corPorta: 0x6b4226, empena: 'pedra' });
-      for (const [x, z] of [[-3.7, 3.7], [3.7, 3.7], [-3.7, -3.6], [3.7, -3.6]]) torre(x, z, .85, 6.4, c, t, { cone: 2 });
-      torre(0, -1, 1.9, 11.5, c, t, { cone: 3.4 });
-      for (let i = 0; i < 4; i++) { const a = i * 1.571; caixa('liso', Math.sin(a) * 1.9, 10, -1 + Math.cos(a) * 1.9, 1.3, 1.7, .1, 0x3a2a1c, { ry: a }); } cilindro('metal', 0, 9.9, .98, .22, .5, .7, OURO, 12);
-      cilindro('vidro', 0, 5.2, 4.2, 1.15, 1.15, .1, 0x6f8fa6, 24, { rx: Math.PI / 2 }); por('pedra', new T.TorusGeometry(1.18, .17, 6, 24), TR(0, 5.2, 4.26), PEDRA); for (let i = 0; i < 4; i++) caixa('pedra', 0, 5.2, 4.27, .08, 2.3, .06, PEDRA, { rz: i * .785 });
-      for (const s of [1, -1]) estandarte(s * 2.35, 4.6, 4.3, 1.15, 2.8, 0x2f7a48);
+      const agua2 = (x1, y1, x2, y2, z1, z2) => { const L = z2 - z1, S = Math.hypot(x2 - x1, y2 - y1), s = Math.sign(x1 - x2), n = [s * (y2 - y1) / S, Math.abs(x2 - x1) / S, 0]; por('telha', O.malha([x1, y1, z1, x1, y1, z2, x2, y2, z2, x2, y2, z1], [...n, ...n, ...n, ...n], [0, 0, L * .3, 0, L * .3, S * .3, 0, S * .3], null, s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]), null, t); };
+      // nave
+      caixa('cantaria', 0, .3, -.7, 10, .6, 8.9, m, { ao: .6 }); caixa('cantaria', 0, 3.9, -.7, 5.4, 6.6, 8.6, c); for (const s of [1, -1]) { caixa('cantaria', s * 2.72, 7.1, -.7, .24, .24, 8.7, m); agua2(s * 2.95, 7.05, 0, 10.5, -5.1, 3.5); }
+      for (const z of [3.6, -5]) por('cantaria', O.malha([-2.7, 7.2, z, 2.7, 7.2, z, 0, 10.35, z], [0, 0, z, 0, 0, z, 0, 0, z].map(Math.sign), [0, 0, 1.62, 0, .81, .95], null, z > 0 ? [0, 1, 2] : [0, 2, 1]), null, c);
+      for (const s of [1, -1]) caixa('cantaria', s * 1.4, 8.92, 3.62, 4.3, .24, .34, m, { rz: -s * .862 }); for (let z = -4.6; z < 3.2; z += .6) por('metal', new T.ConeGeometry(.07, .3, 5), TR(0, 10.62, z), OURO); G.cristal(0, 11.1, 3.6, 1);
+      for (const s of [1, -1]) {
+        // nave baixa, janelas, contrafortes e arcobotantes
+        caixa('cantaria', s * 3.65, 2, -1.1, 1.9, 2.9, 6.6, c, { ao: .8 }); caixa('cantaria', s * 4.62, 3.4, -1.1, .2, .2, 6.7, m); agua2(s * 4.85, 3.4, s * 2.7, 4.9, -4.5, 2.2); for (const z of [-4.42, 2.12]) por('cantaria', O.malha([s * 4.6, 3.4, z, s * 2.7, 3.4, z, s * 2.7, 4.75, z], [0, 0, z, 0, 0, z, 0, 0, z].map(Math.sign), [0, 0, .6, 0, .6, .4], null, s * z > 0 ? [0, 2, 1] : [0, 1, 2]), null, c);
+        for (const z of [-4.2, -2.1, 0]) { caixa('cantaria', s * 4.8, 1.9, z, .56, 3.8, .42, m, { ao: .7 }); caixa('cantaria', s * 4.9, .6, z, .66, 1.2, .52, m); G.pinaculo(s * 4.8, 3.8, z, .95, m); caixa('cantaria', s * 3.75, 5.02, z, 2.5, .2, .24, m, { rz: -s * .62 }); }
+        dentro(TR(s * 4.6, 0, -1.05, s * Math.PI / 2), () => { [-2.1, 0].forEach((x, i) => G.vitral(-s * x, 1.25, 0, .72, 1.1, i % 2)); }); dentro(TR(s * 2.7, 0, -1.05, s * Math.PI / 2), () => { [-2.1, 0, 2.1].forEach((x, i) => G.vitral(-s * x, 5.1, 0, .66, 1, (i + 1) % 2)); });
+        // torre da frente
+        dentro(TR(s * 3.5, 0, 2.7), () => {
+          G.prisma('cantaria', 0, 0, 0, 1.52, 1.62, .9, m); G.prisma('cantaria', 0, .9, 0, 1.3, 1.34, 8.5, c); for (const [y, r] of [[3.5, 1.44], [6.3, 1.44], [9.3, 1.6]]) { G.prisma('cantaria', 0, y, 0, r, 1.3, .2, m); G.prisma('cantaria', 0, y + .2, 0, 1.32, r, .1, m); }
+          for (let i = -2; i < 3; i++) dentro(TR(0, 0, 0, i * Math.PI / 4), () => { const z = 1.3 * .924; if (Math.abs(i) < 2 || i * s > 0) { G.vitral(0, 4.1, z, .5, 1.25, (i + 4) % 2); G.chapa('liso', 0, 6.95, z + .04, .56, 1.3, 0x1d1a2a); G.moldura('cantaria', 0, 6.95, z, .56, 1.3, 0, .12, .15, m); } if (!i) { G.moldura('cantaria', 0, 1.25, z - .05, .7, 1.2, 0, .12, .16, m); por('metal', new T.SphereGeometry(.17, 10, 7, 0, 6.283, 0, 1.7), TR(0, 7.5, z + .1), OURO); } });
+          for (let i = 0; i < 8; i++) { const a = (i + .5) * Math.PI / 4; G.pinaculo(Math.sin(a) * 1.4, 9.55, Math.cos(a) * 1.4, .72, m); } G.ponta(0, 9.6, 0, 1.3, 5.4, t, 'telha'); G.cristal(0, 15.5, 0, .9);
+        });
+      }
+      // agulha no meio do telhado e a abside, no fundo
+      G.prisma('cantaria', 0, 9.6, -1.6, .5, .6, 1.9, c); G.prisma('cantaria', 0, 11.5, -1.6, .66, .5, .16, m); G.ponta(0, 11.6, -1.6, .55, 3.4, t, 'telha');
+      G.prisma('cantaria', 0, .3, -5, 2.5, 2.6, 5.4, c); G.prisma('cantaria', 0, 5.6, -5, 2.72, 2.5, .22, m); G.prisma('telha', 0, 5.8, -5, .05, 2.8, 2.8, t, 8, .34); for (const i of [3, 4, 5]) dentro(TR(0, 0, -5, i * Math.PI / 4), () => G.vitral(0, 1.7, 2.34, .8, 1.9, i % 2));
+      // portal: três arcos, cada um mais para fora que o outro, com a porta no fundo
+      dentro(TR(0, .6, 3.6), () => {
+        const w = 1.8, p = 2.2; caixa('interior', 0, 1.1, .02, w, p, .04, 0x7a4a22); G.florao(0, p, .05, w, 0); caixa('cantaria', 0, p + .05, .1, w, .2, .2, m);
+        [[0, .22, .28, m], [.22, .44, .48, c], [.44, .68, .68, m]].forEach(([a, b, d, cor]) => G.moldura('cantaria', 0, 0, 0, w, p, a, b, d, cor)); for (const [e, z] of [[.22, .3], [.44, .5]]) G.moldura('metal', 0, 0, z, w, p, e - .03, e + .03, .03, OURO);
+        for (const s of [1, -1]) { for (const [x, z] of [[1.12, .42], [1.36, .64]]) { cilindro('cantaria', s * x, 1.1, z, .07, .07, 2, c, 10); G.prisma('cantaria', s * x, 2.05, z, .14, .08, .16, m); G.prisma('cantaria', s * x, 0, z, .1, .15, .16, m); } G.pinaculo(s * 1.85, 2.3, .4, 1.1, m); caixa('cantaria', s * 1.85, 1.15, .36, .42, 2.5, .6, m, { ao: .75 }); caixa('lanterna', s * 1.85, 1.75, .78, .2, .34, .2, 0xffd9a0); por('metal', new T.ConeGeometry(.2, .2, 4), TR(s * 1.85, 2.02, .78, .785), 0x2b2724); C.LAMPADAS.push(mundo(s * 1.85, 1.75, 1)); }
+        for (let i = 0; i < 4; i++) caixa('cantaria', 0, -.08 - i * .15, .6 + i * .18, 4 + i * .5, .15, .9 + i * .36, i % 2 ? c : m);
+        C.PORTAS.push({ p: mundo(-w / 2 + .02, 0, .1), q: new T.Quaternion(), w: w - .04, h: p, cor: 0x7a4a2a, centro: mundo(0, 0, 1.4) });
+      });
+      G.rosacea(0, 6.72, 3.62, 1.15, m); for (const s of [1, -1]) caixa('cantaria', s * 1.15, 5.45, 3.66, 2, .14, .16, m); G.moldura('cantaria', 0, 8.35, 3.6, .5, .4, 0, .1, .12, m); G.florao(0, 8.35, 3.63, .5, .4);
     });
-    C.SOLIDOS.push([48, -41, 58, -31.7]); estatua(50, -30.6); estatua(56, -30.6); for (const s of [1, -1]) for (let i = 0; i < 3; i++) arbusto(53 + s * 2.4, -28.6 + i * 1.7, .7, i === 1 ? [0xf6c945, 0x5f8a35] : undefined);
-    arvore(46.5, -33, 1.2, C.LILAS);
+    C.SOLIDOS.push([47.9, -43.8, 58.1, -31.7]); anjo(50, -30.4); anjo(56, -30.4); for (const s of [1, -1]) for (let i = 0; i < 3; i++) arbusto(53 + s * 2.4, -28.4 + i * 1.7, .7, i === 1 ? [0xf6c945, 0x5f8a35] : undefined);
+    arvore(45.4, -33, 1.2, C.LILAS); cipreste(60, -31.4, 5.6); cipreste(60.4, -36, 6.4); cipreste(60, -40.6, 5.8); cipreste(45.6, -38.6, 6.2);
+  }
+  function anjo(x, z) { // guardião de asas abertas segurando um cristal
+    const G = window.Gotico, p = 0xf4eee2, b = 0xe2d5bc; dentro(TR(x, 0, z), () => {
+      G.prisma('cantaria', 0, 0, 0, .55, .62, .25, b); G.prisma('cantaria', 0, .25, 0, .42, .46, .6, p); G.prisma('cantaria', 0, .85, 0, .5, .42, .14, b);
+      por('cantaria', new T.LatheGeometry([[.36, 0], [.3, .2], [.2, .6], [.15, .82], [.2, 1.05], [.19, 1.2], [.07, 1.3], [.06, 1.36]].map(q => new T.Vector2(...q)), 16), TR(0, .99, 0), p); por('cantaria', new T.SphereGeometry(.14, 14, 10), TR(0, 2.46, .02), p); por('metal', new T.TorusGeometry(.19, .02, 6, 24), TR(0, 2.68, -.02, 0, 1.3), OURO);
+      for (const s of [1, -1]) { // asa: ombro arredondado e penas que caem, cada vez mais curtas
+        por('cantaria', new T.SphereGeometry(.5, 10, 6).applyMatrix4(new T.Matrix4().makeScale(.16, .62, .12)), TR(s * .3, 2.32, -.17, 0, 0, -s * .75), p);
+        for (let i = 0; i < 6; i++) por('cantaria', new T.SphereGeometry(.5, 8, 6).applyMatrix4(new T.Matrix4().makeScale(.15, 1.25 - i * .13, .06)), TR(s * (.66 - i * .075), 1.98 - i * .02, -.2 + i * .012, 0, 0, s * (.2 - i * .03)), p);
+        por('cantaria', new T.CylinderGeometry(.045, .07, .4, 8), TR(s * .12, 2, .16, 0, 1.15, s * .45), p);
+      }
+      por('metal', new T.OctahedronGeometry(.12), TR(0, 2, .36), 0x4ab8ff);
+    }); C.REDONDOS.push([x, z, .55]);
   }
 
   function coliseu(cx, cz, R) {
@@ -92,8 +128,8 @@
   }
 
   // [x, z, raio, nome no alto, quanto a câmera sobe para não ficar atrás de uma casa]
-  const LUGARES = [[0, 0, 6.5, 'Praça do Cristal de Mana'], [0, -38, 9, 'Castelo de Eldora'], [-42, -32, 9, 'Guilda dos Aventureiros', .3], [53, -30, 7, 'Catedral de Eldora'], [-46, 26, 9, 'Coliseu'], [43, 36, 8, 'Sede do Clã', .1], [-43, -2, 5.5, 'Loja de Skins', .2], [13, -2, 5.5, 'Mercado do Aventureiro', .2], [-14.5, -1.5, 5, 'Taverna de Eldora', .32],
-    [-12.5, 31, 6, 'Forja'], [12.5, 31, 6, 'Refino'], [-28, 26, 5.5, 'Tenda do Merlin'], [6.2, -6, 3.2, 'Portal das Regiões'], [0, 43, 5, 'Portão da Capital'], [0, 57, 7, 'Ponte para a Pradaria Inicial']];
+  const LUGARES = [[0, 0, 6.5, 'Praça do Cristal de Mana'], [0, -38, 9, 'Castelo de Eldora'], [-42, -32, 9, 'Guilda dos Aventureiros', .3], [53, -30, 7, 'Catedral de Eldora'], [-46, 26, 9, 'Coliseu'], [43, 36, 8, 'Sede do Clã', .1], [-43, -2, 5.5, 'Loja de Skins', .2], [13, -2, 5.5, 'Mercado do Aventureiro', .34], [-14, -18.6, 5.5, 'Loja do Reino', .34], [13, -18.6, 5.5, 'Casa de Alquimia', .34], [-14.5, -1.5, 5, 'Taverna de Eldora', .32],
+    [-12.5, 31, 6, 'Forja'], [12.5, 31, 6, 'Refino'], [-27, 32, 5.5, 'Tenda do Merlin', .24], [6.2, -6, 3.2, 'Portal das Regiões'], [0, 43, 5, 'Portão da Capital'], [0, 57, 7, 'Ponte para a Pradaria Inicial']];
   function construir() { guilda(); igreja(); coliseu(-46, 24.6, 6.9); sede(); skins(); portal(6.2, -8); window.Rio.ponte(); for (const [x, z] of [[-48.5, -25], [50.5, -25], [-38, 30.2], [33.5, 36.5], [-2.8, 48], [2.8, 48]]) poste(x, z); banco(-36, 29.8, .4); }
   window.Marcos = { construir, portal, LUGARES };
 })();

@@ -12,7 +12,8 @@
     por(mat, g, TR(x, y + h / 2, 0), hex);
   }
   function parede(L, e) {
-    const VIGA = e.viga, esc = { pedra: .42, tijolo: .5, reboco: .28, tabua: .5 }; painel(e.baixo[0], 0, 0, L, 1.2, e.baixo[1], esc[e.baixo[0]]); painel(e.alto[0], 0, 1.2, L, H - 1.2, e.alto[1], esc[e.alto[0]]);
+    const VIGA = e.viga, esc = { pedra: .42, tijolo: .5, reboco: .28, tabua: .5, cantaria: .3 }; painel(e.baixo[0], 0, 0, L, 1.2, e.baixo[1], esc[e.baixo[0]]); painel(e.alto[0], 0, 1.2, L, H - 1.2, e.alto[1], esc[e.alto[0]]);
+    if (e.liso) return; // parede de pedra, sem o madeirame das casas
     viga(-L / 2, 1.2, L / 2, 1.2, .06, .2, VIGA); viga(-L / 2, H - .1, L / 2, H - .1, .08, .28, VIGA);
     const n = Math.round(L / 2.6); for (let i = 0; i <= n; i++) caixa('madeira', -L / 2 + i * L / n, H / 2, .06, .24, H, .2, VIGA, { encostada: true });
   }
@@ -103,7 +104,7 @@
     MAT.janelaCeu = MAT.janelaCeu || new T.MeshBasicMaterial({ color: 0xffffff, fog: false });
     MAT.raio = MAT.raio || new T.MeshBasicMaterial({ color: 0xffd9a0, vertexColors: true, transparent: true, opacity: .2, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
     e = Object.assign({}, PEDRAS, e); solidos = []; redondos = []; velas = []; fogo = []; luzes = []; const antes = [C.SOLIDOS.length, C.REDONDOS.length];
-    if (e.piso === 'pedra') dentro(TR(0, 0, Z, 0, -Math.PI / 2), () => painel('pedra', 0, 0, X * 2, Z * 2, e.corPiso || 0x8d8478, .3));
+    if (e.piso === 'pedra') dentro(TR(0, 0, Z, 0, -Math.PI / 2), () => painel(e.pedra || 'pedra', 0, 0, X * 2, Z * 2, e.corPiso || 0x8d8478, .3));
     // assoalho de tábuas desencontradas
     else for (let i = 0; i < 28; i++) for (let z = -Z - rnd(0, 1.6); z < Z;) {
       const c = Math.min(rnd(1.5, 2.6), Z - z), a = Math.max(z, -Z), L = z + c - a, w = X * 2 / 28; if (L > .05) {
@@ -113,7 +114,7 @@
     }
     caixa('pedra', 0, -.32, 0, X * 2 + .7, .6, Z * 2 + .7, 0x3f342c);
     dentro(TR(0, 0, -Z), () => { parede(X * 2, e); (e.fundo || []).forEach(janela); }); dentro(TR(-X, 0, 0, Math.PI / 2), () => parede(Z * 2, e)); dentro(TR(X, 0, 0, -Math.PI / 2), () => { parede(Z * 2, e); if (e.lados !== false) { janela(-1.375); janela(1.375); } });
-    for (const s of [1, -1]) { caixa('pedra', s * (X / 2 + .55), .16, Z + .12, X - 1.1, .5, .35, 0x8f8372); caixa('madeira', s * (X / 2 + .55), .44, Z + .12, X - 1.1, .08, .45, e.viga); caixa('madeira', s * 1.1, .55, Z + .12, .25, 1.1, .4, e.viga); }
+    for (const s of [1, -1]) { caixa(e.pedra || 'pedra', s * (X / 2 + .55), .16, Z + .12, X - 1.1, .5, .35, 0x8f8372); caixa(e.pedra || 'madeira', s * (X / 2 + .55), .44, Z + .12, X - 1.1, .08, .45, e.viga); caixa(e.pedra || 'madeira', s * 1.1, .55, Z + .12, .25, 1.1, .4, e.viga); }
     if (e.trave !== false) caixa('madeira', 0, H + .1, -2.4, X * 2, .32, .3, e.viga); mobiliar();
     solidos.push(...C.SOLIDOS.splice(antes[0])); redondos.push(...C.REDONDOS.splice(antes[1]));
     return { solidos, redondos, velas, fogo, luzes, limites: [-X + .4, -Z + .4, X - .4, Z - .3] };

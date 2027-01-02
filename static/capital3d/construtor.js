@@ -147,7 +147,7 @@
     b.onBeforeCompile = m.onBeforeCompile; b.customProgramCacheKey = () => 'barato' + m.customProgramCacheKey();
     b.caro = m; m.barato = b; return b;
   }
-  const MAT = {}, ESCALA = { pedra: .42, tijolo: .5, reboco: .28, madeira: .7, tabua: .8, ponte: .5, arco: .42 };
+  const MAT = {}, ESCALA = { pedra: .42, tijolo: .5, reboco: .28, madeira: .7, tabua: .8, ponte: .5, arco: .42, cantaria: .3 };
   function criarMateriais() {
     const std = (o, a) => ajustar(o.emissive ? Object.assign(new T.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .9, metalness: 0 }, o)), { emissive: new T.Color(o.emissive).convertSRGBToLinear() }) : new T.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .9, metalness: 0 }, o)), a);
     for (const k of ['telha', 'pedra', 'tijolo', 'reboco', 'madeira', 'tabua']) MAT[k] = std(TEX[k]());

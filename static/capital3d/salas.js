@@ -1,7 +1,7 @@
 // O interior de cada prédio com serviço. perto: onde fica a porta na rua. gente: quem atende e quem só faz companhia.
 (function () {
   'use strict';
-  const O = window.Oficina, C = window.Cidade, I = window.Interior, { T, rnd, TR, dentro, caixa, cilindro, bola, por } = O;
+  const O = window.Oficina, C = window.Cidade, I = window.Interior, { T, rnd, TR, dentro, caixa, cilindro, bola, por, folhagem } = O;
   const { sala, vela, cadeira, lustre, bater, luz, chama, X, Z } = I, ESCURA = 0x4d3322, VIGA = 0x6b4527, CLARA = 0xa87848, OURO = 0xd9ab4a, ACO = 0xb9c0c8, FERRO = 0x3a3d42;
   const deitar = (x, y, z) => TR(x, y, z, 0, -Math.PI / 2);
 
@@ -41,6 +41,60 @@
   }
 
   // ---------- salas ----------
+  function bau(x, z, r, cor = 0x7a4a26) { // baú aberto, transbordando de ouro
+    dentro(TR(x, 0, z, r), () => { caixa('tabua', 0, .32, 0, 1.2, .64, .8, cor); por('tabua', new T.CylinderGeometry(.4, .4, 1.2, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), TR(0, .72, -.42, 0, -1.9), cor); for (const s of [-.5, 0, .5]) caixa('metal', s, .33, .02, .1, .68, .82, OURO); caixa('metal', 0, .62, 0, 1.02, .1, .62, 0xf0c24a); for (let i = 0; i < 26; i++) cilindro('metal', rnd(-.46, .46), .7 + rnd(0, .08), rnd(-.26, .26), .08, .08, .025, 0xf6cf55, 8, { rx: rnd(-.5, .5) }); }); bater([], [[x, z, .7]]);
+  }
+  const gema = (x, y, z, r, cor, alto = 1.5) => por('metal', new T.OctahedronGeometry(r).applyMatrix4(new T.Matrix4().makeScale(.8, alto, .8)), TR(x, y, z, x * 3), cor);
+  function frasco(x, y, z, s, cor) { por('vidroEscuro', new T.SphereGeometry(.13 * s, 10, 8), TR(x, y + .12 * s, z), cor); cilindro('vidroEscuro', x, y + .29 * s, z, .04 * s, .05 * s, .16 * s, cor, 8); cilindro('madeira', x, y + .39 * s, z, .05 * s, .04 * s, .07 * s, 0xb98650, 7); }
+  function vaso(x, z, flores) { cilindro('liso', x, .32, z, .3, .2, .64, 0x3f6f9f, 14); cilindro('metal', x, .62, z, .31, .31, .06, OURO, 14); folhagem(22, .5, v => v.set(x + rnd(-.38, .38), rnd(.7, 1.3), z + rnd(-.38, .38)), [x, .5, z, .7], [0x5f8a35, 0x7da23f]); for (let i = 0; i < 12; i++) bola('liso', x + rnd(-.4, .4), rnd(.9, 1.45), z + rnd(-.3, .4), .08, flores[i % flores.length]); bater([], [[x, z, .35]]); }
+
+  // Loja do Reino, da Flora: gemas, baús e flores
+  const reino = () => sala({ fundo: [-6, 6], trave: false, alto: ['reboco', 0xe9dcc0], baixo: ['tabua', 0x8f2f35], viga: 0x6b3a1e, piso: [0xa8743f, 0x9a6838, 0xb37e49, 0x8f6034] }, () => {
+    const AZUL = 0x2c4fae, VERMELHO = 0xa3212f;
+    // vitrine real: coroa no alto e gemas de todas as cores nas prateleiras
+    estante(0, -5.05, 7, 3, (x, y, z, i) => { const c = [0x4ab8ff, 0xff5a6a, 0x5ad08a, 0xc98aff, 0xffc64a][Math.floor(rnd(0, 5))]; if (rnd() < .55) { caixa('pano', x + .18, y + .05, z, .42, .1, .38, i % 2 ? AZUL : VERMELHO); gema(x + .18, y + .26, z + .02, .13, c); return .56; } caixa('tabua', x + .22, y + .14, z, .44, .28, .34, 0x7a4a26); caixa('metal', x + .22, y + .15, z + .18, .1, .12, .02, OURO); caixa('metal', x + .22, y + .29, z, .46, .03, .36, OURO); return .6; });
+    dentro(TR(0, 3.55, -Z + .5), () => { caixa('tabua', 0, 0, -.14, 2.6, .9, .1, VERMELHO); for (const s of [1, -1]) { caixa('metal', 0, s * .45, -.1, 2.7, .07, .1, OURO); caixa('metal', s * 1.3, 0, -.1, .07, .9, .1, OURO); } caixa('metal', 0, -.18, 0, .9, .16, .12, OURO); for (let i = -2; i < 3; i++) { por('metal', new T.ConeGeometry(.1, i % 2 ? .3 : .44, 6), TR(i * .2, .06, 0), OURO); bola('metal', i * .2, i % 2 ? .22 : .3, 0, .05, 0xfff0b8); } });
+    balcao(0, -2.1, 5.6, VERMELHO, 0xc08a52, 0x6b3a1e); moedas(-1.9, 1.16, -1.95, 24); for (const [x, c] of [[.9, 0x4ab8ff], [1.4, 0xff5a6a], [1.9, 0x5ad08a]]) { cilindro('metal', x, 1.22, -2, .15, .2, .1, OURO, 12); gema(x, 1.5, -2, .15, c); } caixa('liso', -.9, 1.18, -1.95, .6, .05, .44, 0xf3e8cb, { ry: .15 }); vela(2.5, 1.16, -2.25); vela(-2.5, 1.16, -2.25); luz(0, 3, -1);
+    // pedestais com as gemas grandes
+    for (const [x, z, c] of [[-4.6, .4, 0x4ab8ff], [4.6, .4, 0xc98aff]]) { cilindro('pedra', x, .1, z, .62, .7, .2, 0xd8ccb2, 16); cilindro('pedra', x, .55, z, .36, .46, .8, 0xe6dcc6, 16); cilindro('pedra', x, 1, z, .56, .4, .14, 0xd8ccb2, 16); por('metal', new T.TorusGeometry(.44, .04, 6, 24), deitar(x, 1.08, z), OURO); gema(x, 1.72, z, .36, c, 1.6); for (let i = 0; i < 4; i++) gema(x + Math.cos(i * 1.57) * .34, 1.24, z + Math.sin(i * 1.57) * .34, .11, c); bater([], [[x, z, .65]]); }
+    bau(-6.7, -3, .5); bau(6.7, -3, -.5); bau(6.8, 2.6, -1.1, 0x5a3420); vaso(-3.9, -3.9, [0xff8aa8, 0xffffff, 0xffd35c]); vaso(3.9, -3.9, [0xffd35c, 0xff8aa8, 0xffffff]); vaso(-7, 4, [0xc98aff, 0xffffff]); vaso(7, 4.3, [0xff6a5a, 0xffd35c]);
+    for (const s of [1, -1]) dentro(TR(s * (X - .12), 0, -.6, -s * Math.PI / 2), () => bandeira(0, 2.8, 0, 1.1, 2.1, s > 0 ? AZUL : VERMELHO)); dentro(TR(-6.9, 0, 1.4, 1.2), () => { caixa('tabua', 0, .45, 0, 1.5, .9, .8, 0x7a4a26); for (let i = 0; i < 4; i++) cilindro('liso', -.5 + i * .32, 1, 0, .07, .07, .7, 0xf3e8cb, 8, { rx: Math.PI / 2 }); }); bater([[-7.6, .6, -6.2, 2.2]]);
+    luz(-4.8, 2.8, 2.4); luz(4.8, 2.8, 2.4); lustre(-2.9, 3.3); tapete(0, 2, 3.4, 5, AZUL); cilindro('metal', 0, .035, 2, .5, .5, .01, OURO, 24);
+  });
+
+  // Tenda do Merlin: panos listrados, estrelas, livros e a bola de cristal
+  const tenda = () => sala({ fundo: [], lados: false, alto: ['tabua', 0x33265f], baixo: ['tabua', 0x4a3420], viga: 0x8a6238, piso: [0x7f5630, 0x74502c, 0x8a5c30, 0x6b4826] }, () => {
+    const ROXO = 0x5a35a0, CREME = 0xe8d8b0, estrela = (x, y, z, r) => { for (const a of [0, .785]) caixa('metal', x, y, z, r, r, .03, 0xffd35c, { rz: a }); };
+    const panos = L => { const n = Math.round(L / .8); for (let i = 0; i < n; i++) { const x = -L / 2 + (i + .5) * L / n; cilindro('liso', x, 2.65, .2, L / n * .56, L / n * .5, 3.5, i % 2 ? CREME : ROXO, 10); por('liso', new T.SphereGeometry(L / n * .58, 10, 6).applyMatrix4(new T.Matrix4().makeScale(1, .6, .8)), TR(x, 4.15, .42), i % 2 ? ROXO : CREME); } caixa('metal', 0, 4.35, .5, L, .08, .08, OURO); };
+    dentro(TR(0, 0, -Z), () => { panos(X * 2); for (const [x, y, r] of [[-6.2, 3, .24], [-2.6, 3.3, .18], [2.4, 3.2, .22], [6.4, 2.9, .2]]) estrela(x, y, .78, r); }); for (const s of [1, -1]) dentro(TR(s * X, 0, 0, -s * Math.PI / 2), () => panos(Z * 2));
+    // mesa da bola de cristal e balcão
+    balcao(1.6, -2, 4.6, 0x3a2a86, 0x9a6b3f, 0x5a3a24); estrela(1.6, .55, -1.6, .34); cilindro('metal', 2.9, 1.24, -2, .18, .26, .16, OURO, 14); bola('liso', 2.9, 1.24, -2, .1, OURO); por('alquimia', new T.SphereGeometry(.27, 18, 14), TR(2.9, 1.55, -2), 0x8fd0ff); caixa('liso', .7, 1.2, -1.95, .7, .08, .5, 0x7a2f2f, { ry: .2 }); caixa('liso', .7, 1.25, -1.95, .62, .03, .44, 0xf3e8cb, { ry: .2 }); moedas(-.1, 1.16, -1.9, 12); vela(3.6, 1.16, -2.2); luz(2.4, 2.6, -.8);
+    estante(-4.6, -4.75, 4.6, 3, (x, y, z, i) => { if (i === 1 || rnd() < .25) { frasco(x + .1, y, z, 1, [0xff5a6a, 0x4ab8ff, 0x5ad08a, 0xffc64a][Math.floor(rnd(0, 4))]); return .34; } return livros(x, y, z); });
+    estante(5.6, -4.75, 3.4, 2.4, (x, y, z, i) => { if (i % 2) { for (let k = 0; k < 3; k++) cilindro('liso', x + .14 + (k % 2) * .1, y + .08 + k * .09, z, .05, .05, .42, 0xefe0b8, 7, { rx: Math.PI / 2 }); return .5; } frasco(x + .12, y, z, 1.15, [0xc98aff, 0xff8a3c, 0x4be08a][Math.floor(rnd(0, 3))]); return .38; });
+    // globo dos astros, baús de viagem e luneta
+    dentro(TR(-5.6, 0, .6), () => { cilindro('madeira', 0, .08, 0, .5, .58, .16, VIGA, 14); cilindro('madeira', 0, .5, 0, .07, .1, .8, VIGA, 8); por('liso', new T.SphereGeometry(.46, 20, 14), TR(0, 1.36, 0), 0x2f4f9a); for (const [a, b] of [[0, 0], [1.2, .5], [.5, 1.4]]) por('metal', new T.TorusGeometry(.58, .025, 6, 36), TR(0, 1.36, 0, a, b), OURO); for (let i = 0; i < 9; i++) bola('metal', Math.cos(i * 2.4) * .44 * Math.cos(i * .7), 1.36 + Math.sin(i * .7) * .42, Math.sin(i * 2.4) * .44 * Math.cos(i * .7), .035, 0xfff0b8); }); bater([], [[-5.6, .6, .62]]);
+    dentro(TR(6, 0, 1.4, -.6), () => { for (let i = 0; i < 3; i++) caixa('madeira', Math.cos(i * 2.09) * .3, .62, Math.sin(i * 2.09) * .3, .06, 1.3, .06, VIGA, { rz: Math.cos(i * 2.09) * .4, rx: -Math.sin(i * 2.09) * .4 }); cilindro('metal', 0, 1.5, 0, .1, .15, 1.3, OURO, 12, { rx: -1.05 }); cilindro('vidroEscuro', 0, 1.18, .57, .15, .15, .04, 0x8fd0ff, 12, { rx: -1.05 }); }); bater([], [[6, 1.4, .6]]);
+    bau(-6.5, 3.4, 1); C.caixote(6.6, 3.9, .9); C.caixote(6.5, 3.8, .55, .9); C.barril(5.5, 4.4); saco(-5.3, 4.4, 0x8a6aa0); for (const [x, z] of [[-3, -2.6], [5, -.9]]) { cilindro('metal', x, .7, z, .03, .05, 1.4, OURO, 6); caixa('lanterna', x, 1.55, z, .22, .3, .22, 0xffd9a0); por('metal', new T.ConeGeometry(.22, .2, 6), TR(x, 1.8, z), OURO); bater([], [[x, z, .2]]); }
+    luz(-4.2, 2.6, 1.2); luz(4.6, 2.6, 2.4); tapete(0, 2, 5, 4.8, ROXO); for (const [x, z, r] of [[0, 2, .5], [-1.6, .5, .2], [1.6, .5, .2], [-1.6, 3.5, .2], [1.6, 3.5, .2]]) caixa('liso', x, .036, z, r, .01, r, 0xffd35c, { ry: .785 });
+  });
+
+  // Casa de alquimia do Paracelso: caldeirão, alambique e ervas secando
+  const alquimia = () => sala({ fundo: [6], piso: 'pedra', corPiso: 0x8f9488, baixo: ['pedra', 0x8d8a76], alto: ['reboco', 0xd6dcc0], viga: 0x4d3a24 }, () => {
+    const VERDE = 0x2f6b55;
+    dentro(TR(-4, 0, -2.3), () => { // caldeirão grande sobre brasas
+      for (let i = 0; i < 10; i++) por('pedra', new T.DodecahedronGeometry(.22), TR(Math.cos(i * .628) * 1.1, .14, Math.sin(i * .628) * 1.1, i), 0x8f8372); cilindro('brasa', 0, .1, 0, .8, .9, .12, 0xff7a2c, 14); por('metal', new T.SphereGeometry(.95, 20, 12, 0, 6.283, 1.05, 2.1), TR(0, 1.05, 0), 0x34363b); por('metal', new T.TorusGeometry(.84, .09, 8, 28), deitar(0, 1.5, 0), 0x45484f); cilindro('alquimia', 0, 1.42, 0, .8, .8, .05, 0x1f7a4a, 24); for (const [x, z, r] of [[-.3, .2, .13], [.25, -.1, .17], [.1, .4, .1], [-.2, -.35, .09]]) por('alquimia', new T.SphereGeometry(r, 10, 6), TR(x, 1.46, z), 0x3fae72); caixa('madeira', .35, 1.95, -.1, .08, 1.3, .08, CLARA, { rz: -.35 });
+    }); bater([], [[-4, -2.3, 1.35]]); luz(-4, 2.2, -.9);
+    estante(-3.4, -5.05, 6.4, 3.3, (x, y, z, i) => { const c = [0xff5a6a, 0x4ab8ff, 0x5ad08a, 0xffc64a, 0xc98aff, 0xff8a3c][Math.floor(rnd(0, 6))]; if (rnd() < .2) { cilindro('liso', x + .14, y + .15, z, .15, .12, .3, 0xb98a5a, 10); return .38; } frasco(x + .1, y, z, rnd(.9, 1.3), c); return .34; });
+    // bancada com o alambique
+    balcao(2.9, -1.9, 5, VERDE, 0xa87848, 0x4d3a24); por('vidroEscuro', new T.SphereGeometry(.28, 14, 10), TR(1.5, 1.62, -1.9), 0xff8a5a); cilindro('metal', 1.5, 1.24, -1.9, .1, .18, .14, 0x3a3d42, 10); cilindro('vidroEscuro', 1.5, 1.98, -1.9, .06, .1, .24, 0xffb08a, 8); por('metal', new T.TorusGeometry(.4, .035, 6, 16, Math.PI), TR(1.9, 2.06, -1.9), 0xc98a4a); for (let i = 0; i < 4; i++) por('metal', new T.TorusGeometry(.13, .025, 6, 16), deitar(2.3, 1.55 + i * .12, -1.9), 0xc98a4a); frasco(2.3, 1.16, -1.9, 1.1, 0x4be08a);
+    cilindro('pedra', 3.5, 1.27, -1.9, .2, .14, .22, 0xcfc6b4, 12); caixa('madeira', 3.58, 1.46, -1.9, .06, .36, .06, CLARA, { rz: -.5 }); caixa('liso', 4.4, 1.19, -1.85, .62, .06, .46, 0x2f5a3a, { ry: -.2 }); caixa('liso', 4.4, 1.23, -1.85, .54, .03, .4, 0xf3e8cb, { ry: -.2 }); vela(5.1, 1.16, -2.1); luz(3, 2.8, -.5);
+    // maços de ervas pendurados na trave
+    for (let i = 0; i < 7; i++) { const x = .8 + i * .95, c = [0x6f8a45, 0x9a6f9f, 0xc9a04a, 0x8aa85a][i % 4]; cilindro('liso', x, 4, -2.4, .015, .015, .34, 0xd8c49a, 4); for (let k = 0; k < 5; k++) cilindro('liso', x + Math.cos(k * 1.257) * .07, 3.56, -2.4 + Math.sin(k * 1.257) * .07, .025, .07, .6, c, 6, { rz: -Math.cos(k * 1.257) * .2, rx: Math.sin(k * 1.257) * .2 }); cilindro('liso', x, 3.82, -2.4, .06, .06, .06, 0xa3212f, 8); }
+    // mesa de colheita: cogumelos, raízes e cestos
+    caixa('madeira', -5.9, .84, 2, 2.2, .1, 1.5, CLARA); for (const a of [1, -1]) for (const b of [1, -1]) caixa('madeira', -5.9 + a * .95, .4, 2 + b * .6, .13, .8, .13, VIGA); for (const [x, z, s, c] of [[-6.5, 1.7, 1, 0xc8303a], [-6.2, 2.1, .7, 0xc8303a], [-5.7, 1.6, .9, 0x4a8fd0], [-5.3, 2, .65, 0x4a8fd0]]) { cilindro('liso', x, .89 + .12 * s, z, .05 * s, .07 * s, .24 * s, 0xf0e6d0, 8); por('liso', new T.SphereGeometry(.17 * s, 12, 7, 0, 6.283, 0, 1.6), TR(x, .89 + .22 * s, z), c); for (let i = 0; i < 4; i++) bola('liso', x + Math.cos(i * 1.57) * .1 * s, .89 + .34 * s, z + Math.sin(i * 1.57) * .1 * s, .025, 0xffffff); } bater([[-7.1, 1.2, -4.7, 2.8]]);
+    C.barril(-7, 4.2); C.barril(-6.2, 4.6); saco(6.9, 4.2, 0x8aa070); saco(6.1, 4.5); vaso(7, 1.6, [0xc98aff, 0xffffff]); vaso(7, .2, [0x4ab8ff, 0xffffff]); estante(6.9, -5.05, 1.6, 2.2, livros); luz(4.6, 2.7, 2.6); lustre(-1, 3.2); tapete(0, 2.6, 3, 3.6, VERDE); cilindro('liso', 0, .036, 2.6, .55, .55, .01, OURO, 24); cilindro('liso', 0, .04, 2.6, .44, .44, .01, VERDE, 24);
+  });
+
   const forja = () => sala({ piso: 'pedra', corPiso: 0x7d766c, baixo: ['pedra', 0x857b6e], alto: ['pedra', 0x9a8f80], viga: ESCURA }, () => {
     fornalha(-4.3, 4.4, 0xff9a4c);
     // fole ao lado do forno
@@ -93,7 +147,7 @@
     // mesa do conselho
     cilindro('madeira', -4.8, .92, .4, 1.5, 1.45, .12, CLARA, 24); cilindro('madeira', -4.8, .45, .4, .25, .5, .84, VIGA, 10); cilindro('liso', -4.8, .99, .4, 1.05, 1.05, .02, 0xe6d3a0, 24); caixa('metal', -4.8, 1.01, .4, .3, .02, .3, AZUL, { ry: .785 }); for (let i = 0; i < 5; i++) { const a = i * 1.257 + .3; cilindro('metal', -4.8 + Math.cos(a) * .7, 1.08, .4 + Math.sin(a) * .7, .05, .08, .16, [AZUL, 0xb8383a][i % 2], 8); } vela(-4.8, 1, -.7); bater([], [[-4.8, .4, 1.5]]); cadeira(-6.8, .4, Math.PI / 2); cadeira(-4.8, 2.4, Math.PI); cadeira(-2.9, .9, -1.8);
     // tesouro
-    for (const [x, z, r] of [[6.9, -3.2, -.5], [7, -1.7, -.8]]) dentro(TR(x, 0, z, r), () => { caixa('tabua', 0, .32, 0, 1.2, .64, .8, 0x7a4a26); por('tabua', new T.CylinderGeometry(.4, .4, 1.2, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), TR(0, .72, -.42, 0, -1.9), 0x7a4a26); for (const s of [-.5, 0, .5]) caixa('metal', s, .33, .02, .1, .68, .82, OURO); caixa('metal', 0, .62, 0, 1.02, .1, .62, 0xf0c24a); for (let i = 0; i < 26; i++) cilindro('metal', rnd(-.46, .46), .7 + rnd(0, .08), rnd(-.26, .26), .08, .08, .025, 0xf6cf55, 8, { rx: rnd(-.5, .5) }); }); bater([], [[6.9, -3.2, .7], [7, -1.7, .7]]);
+    bau(6.9, -3.2, -.5); bau(7, -1.7, -.8);
     balcao(4.9, 1.4, 3.2, 0x2f4a7a); caixa('liso', 4.2, 1.17, 1.4, .6, .02, .7, 0xf3e8cb); caixa('liso', 5.4, 1.2, 1.35, .5, .1, .4, 0x7a2f2f); vela(6.1, 1.16, 1.3); lustre(-3, 3.2); luz(5.2, 2.8, 1);
     dentro(TR(-X + .12, 0, -2.6, Math.PI / 2), () => bandeira(0, 2.8, 0, 1.1, 2.2, AZUL)); dentro(TR(-X + .12, 0, 2.6, Math.PI / 2), () => bandeira(0, 2.8, 0, 1.1, 2.2, AZUL));
   });
@@ -134,6 +188,9 @@
     guilda: { nome: 'Guilda dos Aventureiros', placa: 'Guilda', perto: [-42, -32], construir: guilda, gente: [['lyria', 3.3, -2.95, [[3.3, -2.95], [.6, -2.95]]]] },
     cla: { nome: 'Sede do Clã', placa: 'Sede do Clã', perto: [43, 34.5], construir: cla, gente: [['intendente', 4.9, .45]] },
     mercado: { nome: 'Mercado do Aventureiro', placa: 'Mercado', perto: [13, 0], construir: mercado, gente: [['mercadora', 0, -3.05]] },
-    skins: { nome: 'Loja de Skins', placa: 'Loja de Skins', perto: [-42.4, 0], construir: skins, gente: [['costureira', 4.4, -2.15]] }
+    skins: { nome: 'Loja de Skins', placa: 'Loja de Skins', perto: [-42.4, 0], construir: skins, gente: [['costureira', 4.4, -2.15]] },
+    reino: { nome: 'Loja do Reino', placa: 'Loja do Reino', perto: [-14, -20], construir: reino, gente: [['flora', 0, -3.05]] },
+    merlin: { nome: 'Tenda do Merlin', placa: 'Tenda do Merlin', perto: [-27, 32.6], construir: tenda, gente: [['merlin', 1.2, -3]] },
+    alquimia: { nome: 'Casa de Alquimia do Paracelso', placa: 'Alquimia', perto: [11.4, -20], construir: alquimia, gente: [['paracelso', 3, -2.85]] }
   };
 })();

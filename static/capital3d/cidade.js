@@ -195,6 +195,22 @@
     });
     SOLIDOS.push([x - 1.5, z - 1, x + 1.5, z + 1]);
   }
+  // canteiro baixo, encostado na parede da loja
+  const canteiro2 = (x, z) => { caixa('madeira', x, .24, z, 1.9, .48, .6, 0x7a5434); arbusto(x - .45, z, .62); arbusto(x + .45, z, .62); for (let i = 0; i < 12; i++) bola('liso', x + rnd(-.85, .85), rnd(.6, .95), z + rnd(-.1, .34), .075, FLORES[i % 4]); bloquear(x - .5, z, .5); bloquear(x + .5, z, .5); };
+  function tenda(x, z) { // a tenda redonda do Merlin, com a entrada virada para a rua
+    const R = 2.7, N = 16, ROXO = 0x5a35a0, CREME = 0xf2e4c0, OURO = 0xd9ab4a, P = (r, y, a) => [Math.sin(a) * r, y, Math.cos(a) * r];
+    const gomo = (r0, y0, r1, y1, i, cor, a = (i - .5) * 2 * Math.PI / N, b = a + 2 * Math.PI / N) => { const m = (a + b) / 2, d = Math.hypot(r0 - r1, y1 - y0), n = [Math.sin(m) * (y1 - y0) / d, (r0 - r1) / d, Math.cos(m) * (y1 - y0) / d]; por('liso', malha([...P(r0, y0, a), ...P(r0, y0, b), ...P(r1, y1, b), ...P(r1, y1, a)], [...n, ...n, ...n, ...n], Array(8).fill(0), null, [0, 1, 2, 0, 2, 3]), null, cor); };
+    dentro(TR(x, 0, z), () => {
+      for (let i = 0; i < N; i++) { const c = i % 2 ? CREME : ROXO, d = i % 2 ? ROXO : CREME; if (i > 1 && i < N - 1) gomo(R + .12, 0, R, 2.4, i, c); gomo(R + .42, 2.3, 1.55, 3.7, i, d); gomo(1.55, 3.7, .1, 5.5, i, d); gomo(R + .34, 1.95, R + .42, 2.3, i, c); const a = i * 2 * Math.PI / N; bola('metal', ...P(R + .4, 1.92, a), .07, OURO); }
+      for (const s of [1, -1]) gomo(R + .12, 0, R, 2.4, 0, CREME, s > 0 ? .42 : -.6, s > 0 ? .6 : -.42);
+      por('metal', new T.TorusGeometry(R + .42, .05, 5, 32), TR(0, 2.32, 0, 0, Math.PI / 2), OURO); cilindro('metal', 0, 5.8, 0, .04, .05, .9, OURO, 6); for (const a of [0, .785]) caixa('metal', 0, 6.35, 0, .36, .36, .08, 0xffd35c, { rz: a }); por('pano', malha([.05, 6, 0, .05, 5.55, 0, 1, 5.78, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1], Array(6).fill(0), null, [0, 1, 2]), null, 0x4aa8ff);
+      // entrada: fundo aceso, cortinas abertas e um arco de madeira
+      dentro(TR(0, 0, R - .05), () => { caixa('interior', 0, 1.1, -.25, 1.9, 2.2, .05, 0x6a3f8f); for (const s of [1, -1]) { for (let i = 0; i < 3; i++) por('liso', new T.CylinderGeometry(.1, .2 - i * .03, 2.2, 8), TR(s * (1.05 - i * .2), 1.1, .02 + i * .04, 0, 0, s * (.06 + i * .07)), i % 2 ? CREME : ROXO); caixa('metal', s * .82, .95, .16, .5, .07, .1, OURO, { rz: s * .2 }); caixa('madeira', s * 1.22, 1.15, .16, .13, 2.3, .13, 0x7a5434); caixa('lanterna', s * 1.22, 1.75, .34, .18, .26, .18, 0xffd9a0); caixa('metal', s * 1.22, 1.92, .34, .25, .06, .25, 0x2b2724); LAMPADAS.push(mundo(s * 1.22, 1.75, .6)); } caixa('madeira', 0, 2.3, .16, 2.7, .15, .15, 0x7a5434); PORTAS.push({ solta: true, centro: mundo(0, 0, 1) }); }); // solta: abertura de pano, sem folha de madeira
+      for (const s of [1, -1]) dentro(TR(Math.sin(s * .95) * (R + .1), 1.35, Math.cos(.95) * (R + .1), s * .95), () => { for (const a of [0, .785]) caixa('metal', 0, 0, .05, .5, .5, .03, 0xffd35c, { rz: a }); });
+      caixote(3.3, 1.9, .75); caixote(3.3, 1.9, .5, .75); barril(-3.35, 1.9);
+    });
+    SOLIDOS.push([x - R, z - R, x + R, z + R - .1]);
+  }
   function bandeirolas(x1, y1, z1, x2, y2, z2) {
     const n = 15, C = [0x2f5fb3, 0xd9ab4a, 0xb8383a, 0xf0e6d0], P = t => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t - Math.sin(Math.PI * t) * 1.1, z1 + (z2 - z1) * t];
     for (let i = 0; i < n; i++) {
@@ -227,7 +243,13 @@
       }
     });
     // fileira do norte
-    casa(-14, -21, verde); casa(-29, -21, Object.assign({}, escura, { w: 8, corTelha: 0x3c4152, cor: 0xe3c779 })); casa(14, -21, amarela); casa(30, -21, turquesa); casa(-43, -21, amarela); casa(43, -21, amarela);
+    casa(-14, -21, { // Loja do Reino, da Flora
+      w: 8.4, d: 6.2, andares: 2, eixo: 'x', sobe: 3.3, cor: 0xe9d2a6, baixa: 'pedra', corAlta: 0xf3e6c8, corTelha: 0xb8333f, viga: 0x6b3a1e, folhas: 0xa3212f, porta: 0, trapeiras: [0], chamines: [[3.3, -.8]],
+      extra: o => { for (const s of [-2.8, 2.8]) dentro(TR(s, 3.05, o.d / 2), () => toldo(0, .4, 2.3, 1.3, [0xa3212f, 0xf3d68a])); for (const s of [1, -1]) { caixa('pano', s * 1.35, 4.9, o.d / 2 + .42, .7, 1.7, .04, 0x2c4fae); caixa('metal', s * 1.35, 5.8, o.d / 2 + .44, .9, .07, .07, 0xd9ab4a); } canteiro2(-3.2, 3.9); canteiro2(3.2, 3.9); }
+    }); casa(-29, -21, Object.assign({}, escura, { w: 8, corTelha: 0x3c4152, cor: 0xe3c779 })); casa(14, -21, { // Casa de alquimia do Paracelso
+      w: 9, d: 6.2, andares: 2, eixo: 'x', sobe: 3.6, cor: 0xe5d8c0, baixa: 'pedra', corAlta: 0xe6ecd2, corTelha: 0x3d7a5c, viga: 0x4d3a24, folhas: 0x6b4f9a, porta: -2.6, chamines: [[3.4, -.9]], hera: [-1], alas: [{ cx: 1.6, cz: 1.2, w: 3.6, d: 5, eixo: 'z', sobe: 2.5 }],
+      extra: o => { dentro(TR(3.9, 0, o.d / 2 + 1.5), () => { cilindro('metal', 0, .55, 0, .62, .42, .8, 0x34363b, 14); cilindro('alquimia', 0, .96, 0, .56, .56, .05, 0x7dffb0, 14); for (let i = 0; i < 6; i++) caixa('madeira', Math.cos(i) * .4, .08, Math.sin(i * 1.7) * .4, .5, .12, .12, 0x4d3322, { ry: i }); LAMPADAS.push(mundo(0, 1.4, 0)); }); REDONDOS.push([17.9, -19.5, .8]); }
+    }); casa(30, -21, turquesa); casa(-43, -21, amarela); casa(43, -21, amarela);
     // fileira da rua de baixo
     casa(-10.6, 12.6, geminada); casa(-15.8, 12.6, geminada); casa(-25, 12.6, escura); casa(-36, 12.6, laranja);
     casa(12, 12.6, enxaimel); casa(23.5, 12.6, escura); casa(34, 12.6, laranja); casa(44.5, 12.6, escura); casa(54, 12.6, enxaimel);
@@ -243,9 +265,11 @@
         barril(4.4, 4.4); caixote(-4.9, 4.6, .8); for (const s of [-1, 4.8]) dentro(TR(s, 2, o.d / 2 + .42), () => caixa('pano', 0, 0, 0, .9, 1.7, .04, 0xb8383a));
       }
     });
-    casa(12.5, 29, { // Casa de alquimia do Paracelso
+    casa(12.5, 29, { // Casa de Refino
       w: 9, d: 6.6, andares: 2, eixo: 'x', sobe: 3.6, cor: 0xe5d8c0, baixa: 'pedra', corAlta: 0xefe2ca, corTelha: 0xb52f45, viga: 0x5a3224, folhas: 0x4d6b4a, porta: -2.6, chamines: [[3.4, -.9]], hera: [-1], alas: [{ cx: 1.6, cz: 1.2, w: 3.6, d: 5.4, eixo: 'z', sobe: 2.5 }],
-      extra: o => { dentro(TR(3.9, 0, o.d / 2 + 1.5), () => { cilindro('metal', 0, .55, 0, .62, .42, .8, 0x34363b, 14); cilindro('alquimia', 0, .96, 0, .56, .56, .05, 0x7dffb0, 14); for (let i = 0; i < 6; i++) caixa('madeira', Math.cos(i) * .4, .08, Math.sin(i * 1.7) * .4, .5, .12, .12, 0x4d3322, { ry: i }); LAMPADAS.push(mundo(0, 1.4, 0)); }); REDONDOS.push([16.4, 30.5, .8]); }
+      extra: o => { dentro(TR(3.9, 0, o.d / 2 + 1.5), () => { // cadinho de metal derretido e lingotes prontos
+        cilindro('pedra', 0, .25, 0, .72, .8, .5, 0x8f8372, 12); cilindro('metal', 0, .8, 0, .58, .4, .66, 0x34363b, 14); cilindro('brasa', 0, 1.12, 0, .5, .5, .04, 0xffb03a, 14); LAMPADAS.push(mundo(0, 1.6, 0));
+        for (const [x, c] of [[-1.5, 0xb9c0c8], [-2.3, 0xb87333]]) for (let i = 0; i < 5; i++) caixa('metal', x + (i % 3 - 1) * .24 + (i > 2 ? .12 : 0), .1 + (i > 2 ? .17 : 0), .1, .2, .16, .6, c); }); REDONDOS.push([16.4, 30.5, .85], [14.7, 30.6, .5]); }
     });
     castelo(); muralha(); rua();
   }
@@ -276,7 +300,7 @@
     for (const [x, z] of [[-7.2, -2.9], [7.2, -2.9], [-7.2, 5.4], [7.2, 5.4], [-3.6, 13], [3.6, 17.5], [-3.6, 25], [3.6, 33], [-3.6, 38], [-3.6, -12], [3.6, -15], [-3.6, -26], [3.6, -31], [-21.5, 3], [20, 3], [-36, 3], [35, 3], [-20, 17.8], [18, 17.8], [30, 17.8], [-31, 17.8], [45, 3], [-48, 3], [28, 30]]) poste(x, z);
     for (const [x, z, s, l] of [[-7.4, -9, 1.15, 1], [7.4, -13, 1, 1], [20.2, -6, 1.1, 1], [-22.5, -7, 1, 0], [35.3, -6, 1, 1], [-37, -8, 1.2, 0], [-6.2, 24, 1, 0], [6.2, 24.5, 1.1, 1], [20, 25, 1.25, 0], [-20.5, 32, 1.2, 0], [26, 31, 1.1, 1], [22, 38, 1.2, 0], [-32, 37.5, 1.3, 0], [-54, 36, 1.2, 0], [-7, -23, 1.1, 0], [6.6, -24, 1.1, 1], [22, -24, 1, 0], [-21.5, -25, 1.1, 1], [37, -26, 1.1, 0], [-36, -24, 1.1, 0], [-48, 8, 1.2, 0], [49, 2, 1.2, 1], [-27, -35, 1.4, 0], [30, -36, 1.4, 0], [37, -34, 1.3, 1], [8, 38, 1.1, 0], [-9, 38.5, 1.1, 1], [-29.5, 8, 1, 1], [28.7, 8, .95, 0]]) arvore(x, z, s, l ? LILAS : VERDES);
     // feira, no gramado onde hoje só há uma barraca
-    barraca(-24, 24.5, [0xb8383a, 0xf5ead2], [0xc9302c, 0xe8a22c, 0x7fa83a]); barraca(-29.5, 24.5, [0xe8dcc0, 0xf5ead2], [0x8a4fd0, 0x3f9fe0, 0xe0483f]); barraca(-26.7, 29.8, [0x3f8a5a, 0xf5ead2], [0xd9b98a, 0xc9803a, 0xefe0c0]);
+    barraca(-24, 24.5, [0xb8383a, 0xf5ead2], [0xc9302c, 0xe8a22c, 0x7fa83a]); barraca(-29.5, 24.5, [0xe8dcc0, 0xf5ead2], [0x8a4fd0, 0x3f9fe0, 0xe0483f]); tenda(-27, 28.9);
     for (const [x, z] of [[-21.4, 25.4], [-32, 25.6]]) { caixote(x, z); caixote(x + .1, z, .5, .7); barril(x + .1, z + 1.1); }
     for (const [x, z] of [[-24, 21], [-30, 21], [22, 22], [25, 24]]) canteiro(x, z);
     banco(-5.2, -4.7, .5); banco(8, 3.6, -1.2); banco(-27, 21.2); banco(23.5, 27);
