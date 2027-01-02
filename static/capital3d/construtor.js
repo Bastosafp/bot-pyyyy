@@ -177,7 +177,7 @@
   const mundo = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(topo());
   const cores = {};
   const corLin = h => cores[h] || (cores[h] = new T.Color(h).convertSRGBToLinear());
-  const QUARTEIRAO = 26, MIUDO = .5; // peças com raio menor que MIUDO ficam em malhas à parte, que o modo leve esconde ao longe
+  const QUARTEIRAO = 16, MIUDO = .5; // peças com raio menor que MIUDO ficam em malhas à parte, que o modo leve esconde ao longe
 
   function por(mat, g, m, hex = 0xffffff, ao = 1) {
     const M = m ? topo().clone().multiply(m) : topo(), N = new T.Matrix3().getNormalMatrix(M), e = M.elements;
@@ -211,6 +211,7 @@
       const m = new T.Mesh(g, L.grupos ? L.grupos.map(q => q[2]) : MAT[L.mat]); m.name = L.mat; if (L.miudo) { g.computeBoundingSphere(); m.userData.miudo = true; }
       m.castShadow = !['capim', 'poca', 'interior', 'raio', 'janelaCeu'].includes(L.mat); m.receiveShadow = L.mat !== 'poca';
       if (MAT[L.mat].sombra) m.customDepthMaterial = MAT[L.mat].sombra;
+      if (L.mat === 'ramo') { const a = L.i, c = []; for (let i = 0; i < a.length; i += 12) c.push(a[i], a[i + 7], a[i + 2], a[i + 2], a[i + 7], a[i + 11]); m.userData.perto = g.index; m.userData.longe = new T.BufferAttribute(new Uint32Array(c), 1); } // de longe, cada galho perde a dobra do meio
       if (L.mat === 'poca') m.renderOrder = 2;
       cena.add(m); delete LOTES[k];
     }

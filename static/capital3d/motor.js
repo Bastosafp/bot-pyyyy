@@ -424,6 +424,7 @@
       m, material, id: modelo.id,
       viver(x, y, z, tam) { // devolve a altura do pulo, para a sombra encolher
         const t = agora(), dt = Math.min(.1, t - antes), dx = heroi.x - x, dz = heroi.z - z, longe = Math.hypot(dx, dz), perto = lugar === 'cidade' && longe < 5; antes = t; base = [x, y, z, tam]; if (sai) sai.visible = longe < (leve ? 7 : 12); rosto(t, false);
+        if (modelo.geoLonge) m.geometry = simples() && longe > (m.geometry === modelo.geo ? 7 : 6) ? modelo.geoLonge : modelo.geo;
         if (t - t0 > ritmo) { t0 = t; ritmo = perto ? rnd(1, 1.5) : rnd(2.4, 4.6); if (!perto) olha = rnd(-.9, .9); }
         const d = (perto ? Math.atan2(dx, dz) : olha) - giro, r = giro + Math.max(-.75, Math.min(.75, Math.atan2(Math.sin(d), Math.cos(d)))) - gira; // nunca dá as costas para a câmera: o rosto é a graça dele
          gira += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 6);
@@ -432,7 +433,7 @@
         por(alto * tam * .42, estica, tam); return alto;
       },
       posar(x, y, z, tam, ang, p, dt) { // na luta, quem manda na pose é luta.js
-        const t = agora(), d = ang - gira; antes = t; base = [x, y, z, tam]; olha = ang; if (sai) sai.visible = true; rosto(t, p.dor > t); gira += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10);
+        const t = agora(), d = ang - gira; antes = t; base = [x, y, z, tam]; olha = ang; if (sai) sai.visible = true; m.geometry = modelo.geo; rosto(t, p.dor > t); gira += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10);
         mola.value.set(calmo ? 0 : .06 * Math.sin(t * 3), 0); por(p.alto, p.acao || calmo ? p.estica : 1 + .05 * Math.sin(t * 4), tam); m.rotation.x = -.12 + p.inclina; m.rotation.y += p.gira;
       },
       morrer() { // derrete no lugar
@@ -576,8 +577,10 @@
     medir();
   }
   // no leve, as miudezas de quarteirões longe do herói somem: a essa distância a névoa já as cobre
-  const LONGE = 14, LONGE_ALTO = 26; let miudezas = null;
+  const LONGE = 14, LONGE_ALTO = 26, PERTO_GALHO = 4; let miudezas = null, galhos = null;
   function esconderMiudezas() {
+    galhos = galhos || cidade.children.filter(o => o.userData.longe);
+    for (const o of galhos) { const e = o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere), q = simples() && Math.hypot(e.center.x - ancora.x, e.center.z - ancora.y) - e.radius > PERTO_GALHO ? o.userData.longe : o.userData.perto; if (o.geometry.index !== q) o.geometry.setIndex(q); }
     miudezas = miudezas || cidade.children.filter(o => o.userData.miudo);
     for (const o of miudezas) { const e = o.geometry.boundingSphere; o.visible = !simples() || Math.hypot(e.center.x - ancora.x, e.center.z - ancora.y) - e.radius < (leve ? LONGE : LONGE_ALTO); }
   }

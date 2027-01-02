@@ -115,14 +115,24 @@ window.criarTerreno = function (d) {
       if (perto) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', T.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vUv \)/g, 'texture2D( normalMap, vUv*.27 )').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*max(misto,duro);'));
     };
     M.onBeforeCompile = pintura(true); M.customProgramCacheKey = () => 'chaoRegiao'; const leve = O.barato(M); leve.onBeforeCompile = pintura(false); leve.customProgramCacheKey = () => 'chaoRegiaoLeve';
-    // em 16 pedaços, para a placa só desenhar os que a câmera vê
-    const P = N / 4, no = new T.Vector3(), h = (i, j) => alturas[Math.min(N, Math.max(0, j)) * (N + 1) + Math.min(N, Math.max(0, i))];
-    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+    // em 64 pedaços, para a placa só desenhar os que a câmera vê
+    const PARTES = 8, P = N / PARTES, no = new T.Vector3(), h = (i, j) => alturas[Math.min(N, Math.max(0, j)) * (N + 1) + Math.min(N, Math.max(0, i))];
+    // onde o chão é liso, um quadrado grande faz o papel de até 64 pequenos
+    const W = N + 1, dir = new Float32Array(W * W * 3), tinta = new Float32Array(W * W * 2), canto = new Uint8Array(W * W), blocos = [], DESVIO = [.04, .09, .09, .09, .06, .06], campo = (c, i, j) => { const k = j * W + i; return c === 0 ? alturas[k] : c < 4 ? dir[k * 3 + c - 1] : tinta[k * 2 + c - 4]; };
+    for (let J = 0; J <= N; J++) for (let I = 0; I <= N; I++) { const k = J * W + I, y = h(I, J); no.set(h(I - 1, J) - h(I + 1, J), 2 * CEL, h(I, J - 1) - h(I, J + 1)).normalize(); no.toArray(dir, k * 3); tinta[k * 2] = suave(.8, .62, no.y) * Math.max(suave(d.coberto ? .6 : 2, d.coberto ? 2 : 4.5, y), suave(.6, 2, -y)); tinta[k * 2 + 1] = d.nevasca ? suave(.56, .74, no.y) : suave(d.neve || 15.5, (d.neve || 15.5) + 3.5, y + 2 * no.y); }
+    const liso = (i, j, s) => DESVIO.every((e, c) => { const a = campo(c, i, j), b = campo(c, i + s, j), f = campo(c, i, j + s), g = campo(c, i + s, j + s); for (let v = 0; v <= s; v++) for (let t = 0; t <= s; t++) { const x = t / s, z = v / s; if (Math.abs(campo(c, i + t, j + v) - (x + z <= 1 ? a + (b - a) * x + (f - a) * z : g + (f - g) * (1 - x) + (b - g) * (1 - z))) > e) return false; } return true; });
+    const repartir = (i, j, s) => { if (s > 1 && !liso(i, j, s)) { s /= 2; repartir(i, j, s); repartir(i + s, j, s); repartir(i, j + s, s); repartir(i + s, j + s, s); return; } blocos.push([i, j, s]); for (const [a, b] of [[0, 0], [s, 0], [0, s], [s, s]]) canto[(j + b) * W + i + a] = 1; };
+    const MAIOR = P % 8 ? P % 4 ? 1 : 4 : 8; for (let j = 0; j < N; j += MAIOR) for (let i = 0; i < N; i += MAIOR) repartir(i, j, MAIOR);
+    for (let a = 0; a < PARTES; a++) for (let b = 0; b < PARTES; b++) {
       const p = [], q = [], u = [], cor = [], ix = [];
+      for (const [I, J, s] of blocos) if (I >= a * P && I < (a + 1) * P && J >= b * P && J < (b + 1) * P) {
+        const k = (J - b * P) * (P + 1) + I - a * P, volta = []; // a beirada passa por todo canto de bloco vizinho: sem isso abriria fresta
+        for (let t = 0; t < s; t++) if (canto[(J + t) * W + I]) volta.push(k + t * (P + 1)); for (let t = 0; t < s; t++) if (canto[(J + s) * W + I + t]) volta.push(k + s * (P + 1) + t); for (let t = s; t > 0; t--) if (canto[(J + t) * W + I + s]) volta.push(k + t * (P + 1) + s); for (let t = s; t > 0; t--) if (canto[J * W + I + t]) volta.push(k + t);
+        if (volta.length === 4) ix.push(k, k + s * (P + 1), k + s, k + s, k + s * (P + 1), k + s * (P + 1) + s); else { const m = k + s / 2 * (P + 1) + s / 2; volta.forEach((v, n) => ix.push(m, v, volta[(n + 1) % volta.length])); }
+      }
       for (let j = 0; j <= P; j++) for (let i = 0; i <= P; i++) {
         const I = a * P + i, J = b * P + j, x = I * CEL - LADO / 2, z = J * CEL - LADO / 2, y = h(I, J); no.set(h(I - 1, J) - h(I + 1, J), 2 * CEL, h(I, J - 1) - h(I, J + 1)).normalize();
         p.push(x, y, z); q.push(no.x, no.y, no.z); u.push(x, z); cor.push(suave(.8, .62, no.y) * Math.max(suave(d.coberto ? .6 : 2, d.coberto ? 2 : 4.5, y), suave(.6, 2, -y)), d.nevasca ? suave(.56, .74, no.y) : suave(d.neve || 15.5, (d.neve || 15.5) + 3.5, y + 2 * no.y), y / 30);
-        if (i < P && j < P) { const k = j * (P + 1) + i; ix.push(k, k + P + 1, k + 1, k + 1, k + P + 1, k + P + 2); }
       }
       const o = new T.Mesh(malha(p, q, u, cor, ix), M); o.receiveShadow = true; o.renderOrder = 1; o.name = 'chao'; grupo.add(o);
     }
