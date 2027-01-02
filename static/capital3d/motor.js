@@ -370,9 +370,9 @@
 
   // ---------- outros jogadores, criaturas e portais: o desenho do Phaser em pé no mundo 3D ----------
   // Monstros que já têm modelo (modelos/mob_<id>): o desenho do Phaser vale até o modelo chegar, e continua valendo se ele falhar.
-  const MOBS_3D = ['pequeno_slime', 'slime_verde', 'slime_terra', 'slime_escuridao', 'goblin_batedor', 'slime_azul', 'slime_brilhante', 'slime_venenoso', 'slime_eletrico', 'slime_magma', 'rei_slime'], BRILHO = { slime_terra: .08, slime_azul: .2, slime_eletrico: .2, slime_venenoso: .28, slime_magma: .12, slime_brilhante: .2, rei_slime: .15 }, PORTE = { rei_slime: 1.7 }, TRACO = { slime_eletrico: 'faisca', slime_magma: 'brasa', slime_venenoso: 'bolha', slime_brilhante: 'cintila' }, ARMA_MOB = { goblin_batedor: 'faca_goblin' }, modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
+  const MOBS_3D = ['pequeno_slime', 'slime_verde', 'slime_terra', 'slime_escuridao', 'goblin_batedor', 'slime_azul', 'slime_brilhante', 'slime_venenoso', 'slime_eletrico', 'slime_magma', 'rei_slime', 'lobo_magro', 'lobo_alfa', 'xama_goblin', 'cogumelo_gigante', 'ent_jovem', 'espectro_do_bosque'], BRILHO = { slime_terra: .08, slime_azul: .2, slime_eletrico: .2, slime_venenoso: .28, slime_magma: .12, slime_brilhante: .2, rei_slime: .15 }, PORTE = { rei_slime: 1.7, lobo_alfa: 1.3, cogumelo_gigante: 1.35, ent_jovem: 1.35 }, TRACO = { slime_eletrico: 'faisca', slime_magma: 'brasa', slime_venenoso: 'bolha', slime_brilhante: 'cintila' }, ARMA_MOB = { goblin_batedor: 'faca_goblin', xama_goblin: 'cajado_xama' }, modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
   const mobDe = nome => /^ss_mob_/.test(nome || '') && MOBS_3D.find(id => nome.endsWith('_' + id));
-  function pedirMob(id) { const p = modelosMob[id] = modelosMob[id] || { m: null }; if (!p.pedido) p.pedido = Promise.all([window.Esqueleto.carregar('mob_' + id), ARMA_MOB[id] && window.Esqueleto.carregar(ARMA_MOB[id])]).then(([m, arma]) => { m.id = id; if (TRACO[id]) m.traco = TRACO[id]; if (arma) m.arma = { ...arma, material: pintura3d(arma) }; if (m.ossos) { m.geo.computeBoundingSphere(); m.geo.boundingSphere.radius *= 1.4; } p.m = m; }).catch(e => { console.error(e); }); return p; }
+  function pedirMob(id) { const p = modelosMob[id] = modelosMob[id] || { m: null }; if (!p.pedido) p.pedido = Promise.all([window.Esqueleto.carregar('mob_' + id), ARMA_MOB[id] && window.Esqueleto.carregar(ARMA_MOB[id])]).then(([m, arma]) => { m.id = id; if (TRACO[id]) m.traco = TRACO[id]; if (arma) m.arma = { ...arma, material: pintura3d(arma) }; if (m.ossos) { m.geo.computeBoundingSphere(); m.geo.boundingSphere.radius *= 1.4; if (m.geoLonge) m.geoLonge.boundingSphere = m.geo.boundingSphere; } p.m = m; }).catch(e => { console.error(e); }); return p; }
   // o traço de cada slime: um punhado de pontos que sai da pele, num desenho só por monstro, calculado na placa de vídeo
   const TRACOS = { // quantos, tamanho, soma luz?, movimento (p = ponto na pele, k = vida de 0 a 1, a = força), desenho (q de -1 a 1)
     faisca: [9, .28, true, 'float n=floor(t*5.+s.x*9.); k=fract(t*5.+s.x*9.); p*=1.06+.1*fract(n*.37+s.y); a=step(.62,fract(sin(n*12.9+s.y*78.)*43758.5))*(1.-k*.7); giro=n*2.1+s.y*6.;', 'float z=abs(q.x-(abs(fract(q.y*1.5+.25)-.5)*1.1-.28)); c=mix(vec3(1.,.78,.12),vec3(1.,1.,.85),smoothstep(.16,.03,z)); f=smoothstep(.24,.05,z)*smoothstep(1.,.7,abs(q.y));'],
@@ -446,26 +446,27 @@
   }
   // monstro com corpo de gente: anda para onde vai, encara o jogador que chega perto e de vez em quando ameaça com um golpe
   function gente(modelo) {
-    const material = pintura3d(modelo), b = window.Esqueleto.criar({ ...modelo, material }), m = b.grupo; b.contorno.visible = false; b.corpo.frustumCulled = true; m.name = 'monstro'; cena.add(m);
+    const material = pintura3d(modelo), b = (modelo.patas ? window.Bicho : window.Esqueleto).criar({ ...modelo, material }), m = b.grupo; b.contorno.visible = false; b.corpo.frustumCulled = true; m.name = 'monstro'; cena.add(m);
     if (modelo.arma) { b.segurar(modelo.arma); b.ossos.maoD.children[b.ossos.maoD.children.length - 1].children[1].visible = false; }
-    let olha = rnd(-.7, .7), gira = olha, antes = agora(), troca = antes + rnd(2, 5), golpe = 0, andou = 0, ux = null, uz = null;
+    let olha = rnd(-.7, .7), gira = olha, antes = agora(), troca = antes + rnd(2, 5), golpe = 0, andou = 0, ux = null, uz = null, ligeiro = 0;
     return {
       m, material, gente: true, deNovo() { b.recomecar(); },
       posar(x, y, z, tam, ang, p, dt) {
         const d = ang - gira; antes = agora(); olha = ang; ux = uz = null; gira += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10);
-        m.position.set(x, y + p.alto, z); m.rotation.set(0, gira, 0, 'YXZ'); m.scale.setScalar(tam / 2); material.transparent = false; b.mover(p.agora ? 'correr' : p.faz, calmo && !p.acao ? 0 : dt);
+        b.corpo.geometry = modelo.geo; m.position.set(x, y + p.alto, z); m.rotation.set(0, gira, 0, 'YXZ'); m.scale.setScalar(tam / 2); material.transparent = false; b.mover(p.agora ? 'correr' : p.faz, calmo && !p.acao ? 0 : dt);
       },
       viver(x, y, z, tam) {
         const t = agora(), dt = Math.min(.1, t - antes), dx = heroi.x - x, dz = heroi.z - z, longe = Math.hypot(dx, dz), perto = lugar === 'cidade' && longe < 5; antes = t;
-        if (ux !== null && Math.hypot(x - ux, z - uz) > .002) { andou = t; olha = Math.atan2(x - ux, z - uz); } ux = x; uz = z; const anda = t - andou < .15;
+        if (ux !== null && Math.hypot(x - ux, z - uz) > .002) { ligeiro += (Math.hypot(x - ux, z - uz) / Math.max(.008, dt) - ligeiro) * .2; andou = t; olha = Math.atan2(x - ux, z - uz); } ux = x; uz = z; const anda = t - andou < .15;
         if (!anda && perto) olha = Math.atan2(dx, dz); if (t > troca) { troca = t + (perto ? rnd(2.5, 4.5) : rnd(3, 6)); if (perto && !anda && !calmo) golpe = t + window.Esqueleto.GOLPE; else if (!anda) olha = giro + rnd(-.9, .9); }
         const r = olha - gira; gira += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 7); m.position.set(x, y, z); m.rotation.y = gira; m.scale.setScalar(tam / 2); material.transparent = material.opacity < 1;
-        if (longe < 16) b.mover(anda ? 'andar' : t < golpe ? 'atacar' : 'parado', calmo && !anda ? 0 : dt); return 0;
+        if (modelo.geoLonge) b.corpo.geometry = simples() && longe > (b.corpo.geometry === modelo.geo ? 7 : 6) ? modelo.geoLonge : modelo.geo;
+        if (longe < 16) b.mover(anda ? (modelo.patas && ligeiro > 2.4 ? 'correr' : 'andar') : t < golpe ? 'atacar' : 'parado', calmo && !anda ? 0 : dt); return 0;
       },
-      morrer() { // cai de costas e some
+      morrer() { // cai de costas (ou de lado, se tem quatro patas) e some
         const t1 = agora(); material.transparent = true; morrendo.add(function passo() {
           const k = (agora() - t1) / (calmo ? .01 : .9); if (k >= 1) { cena.remove(m); b.soltar(); material.dispose(); morrendo.delete(passo); return; }
-          m.rotation.set(-1.5 * Math.min(1, k * 2) ** 2, gira, 0, 'YXZ'); m.scale.setScalar(m.scale.y * (k > .7 ? .9 : 1)); material.opacity = Math.min(1, (1 - k) * 3);
+          const cai = 1.5 * Math.min(1, k * 2) ** 2; if (modelo.patas) { b.mover('caido', 1 / 60); m.rotation.set(0, gira, cai, 'YXZ'); } else m.rotation.set(-cai, gira, 0, 'YXZ'); m.scale.setScalar(m.scale.y * (k > .7 ? .9 : 1)); material.opacity = Math.min(1, (1 - k) * 3);
         });
       }
     };

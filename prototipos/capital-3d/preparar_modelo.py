@@ -69,6 +69,7 @@ ARMAS = {'machado_rustico': {'comprimento': .86, 'meio': .089, 'cabo': (.24, .42
          'espada_ferro': {'comprimento': .95, 'cabo': (.105, .235), 'fino': .68, 'couro': (.24, .15, .115), 'brilho': 1.4},
          'katana_laminada': {'comprimento': 1.08, 'cabo': (.17, .31), 'fino': .8, 'vira': True, 'ouro': .39, 'brilho': 1.25},  # vira = o fio veio do outro lado; ouro = desta fração da altura para baixo, o que é claro e não é vermelho é dourado
          'faca_goblin': {'comprimento': .56, 'cabo': (.08, .36), 'fino': .8, 'couro': (.27, .15, .09), 'brilho': 1.2},
+         'cajado_xama': {'comprimento': 1.5, 'cabo': (.38, .5), 'fino': .8, 'brilho': 1.15, 'emPe': True},
          'adaga_sorrateira': {'comprimento': .68, 'cabo': (.15, .305), 'fino': .8, 'brilho': 1.3, 'par': True},  # par = uma em cada mão
          'cajado_necromante': {'comprimento': 1.75, 'cabo': (.30, .42), 'fino': .8, 'couro': (.27, .17, .11), 'brilho': 1.35, 'emPe': True},
          'cajado_esperanca': {'comprimento': 1.9, 'cabo': (.25, .37), 'fino': .85, 'linho': True, 'brilho': 1.1, 'emPe': True},
@@ -86,7 +87,27 @@ MONSTROS = {'mob_goblin_batedor': {
              'dedo1': (.7, .59, .085), 'dedo1b': (.725, .53, .11), 'dedo1c': (.745, .475, .125), 'dedo2': (.735, .59, .03), 'dedo2b': (.765, .52, .033), 'dedo2c': (.785, .455, .036), 'dedo3': (.735, .59, -.045), 'dedo3b': (.76, .525, -.048), 'dedo3c': (.775, .465, -.05),
              'polegar': (.605, .655, .075), 'polegarb': (.6, .6, .125), 'polegarc': (.595, .53, .145)},
     'soma': {'bracoE': [0, 0, .4], 'bracoD': [0, 0, -.4]},
-    'tapa': ((-.4, 1.2, -.6), (.4, 1.95, -.2))}}  # tapa = caixa onde a IA deixou furos (costas do capuz)
+    'tapa': ((-.4, 1.2, -.6), (.4, 1.95, -.2))},  # tapa = caixa onde a IA deixou furos (costas do capuz)
+  # raio = grossura do braço em cada junta (ombro, cotovelo, pulso, ponta): com ela o braço é separado pela distância, não pela cor. ombro = [onde começa, onde já é só braço]; pescoco, saia e joelho = alturas
+  'mob_xama_goblin': {
+    'meio': {'quadril': (0, .62, -.02), 'tronco': (0, .74, -.02), 'cabeca': (0, 1.16, 0)},
+    'lado': {'braco': (.36, .93, .03), 'antebraco': (.46, .815, .08), 'mao': (.55, .71, .18), 'ponta': (.68, .56, .26), 'palma': (.63, .6, .235), 'perna': (.17, .46, 0), 'canela': (.185, .3, 0), 'pe': (.19, .13, -.03),
+             'dedo1': (.66, .63, .315), 'dedo1b': (.675, .58, .345), 'dedo1c': (.69, .535, .36), 'dedo2': (.69, .62, .25), 'dedo2b': (.705, .565, .265), 'dedo2c': (.72, .505, .285), 'dedo3': (.665, .615, .19), 'dedo3b': (.685, .56, .205), 'dedo3c': (.7, .505, .22), 'dedo4': (.62, .61, .135), 'dedo4b': (.64, .55, .145), 'dedo4c': (.655, .49, .165),
+             'polegar': (.545, .65, .29), 'polegarb': (.55, .6, .33), 'polegarc': (.555, .545, .35)},
+    'soma': {'bracoE': [0, 0, .25], 'bracoD': [0, 0, -.25]}, 'raio': (.1, .1, .12, .16), 'ombro': (.37, .46), 'pescoco': (1.14, 1.2), 'saia': .3, 'limpa': 1.1},
+  'mob_cogumelo_gigante': {
+    'meio': {'quadril': (0, .62, .02), 'tronco': (0, .74, .02), 'cabeca': (0, 1.2, 0)},
+    'lado': {'braco': (.42, .9, .03), 'antebraco': (.58, .74, .05), 'mao': (.74, .55, .14), 'ponta': (.84, .32, .18), 'palma': (.78, .44, .16), 'perna': (.26, .5, 0), 'canela': (.28, .3, .02), 'pe': (.3, .16, 0)},
+    'soma': {}, 'raio': (.17, .22, .26, .24), 'ombro': (.36, .48), 'pescoco': (1.08, 1.3), 'saia': 9, 'aba': .42},  # aba = mais longe que isto do meio, acima do pescoço, é chapéu
+  'mob_ent_jovem': {
+    'meio': {'quadril': (0, .55, -.1), 'tronco': (0, .7, -.1), 'cabeca': (0, 1.02, -.08)},
+    'lado': {'braco': (.35, .93, -.13), 'antebraco': (.5, .74, -.1), 'mao': (.67, .6, -.08), 'ponta': (.78, .36, -.06), 'palma': (.7, .48, -.06), 'perna': (.2, .5, -.1), 'canela': (.24, .28, -.12), 'pe': (.26, .12, -.12)},
+    'soma': {}, 'raio': (.13, .14, .17, .17), 'ombro': (.27, .38), 'pescoco': (.99, 1.05), 'inclina': .35, 'saia': 9, 'aba': .42},  # inclina = o queixo desce na frente do peito: o corte do pescoço desce junto
+  # cauda = não tem pernas: o pano de baixo segue um osso só e o corpo paira no ar. fora = [x, y] de onde para fora e para cima tudo é braço (mangas penduradas)
+  'mob_espectro_do_bosque': {
+    'meio': {'quadril': (0, .66, .02), 'tronco': (0, .8, .02), 'cabeca': (0, 1.2, .05)},
+    'lado': {'braco': (.4, 1.06, .06), 'antebraco': (.55, .95, .11), 'mao': (.68, .85, .17), 'ponta': (.84, .56, .25), 'palma': (.77, .72, .2), 'perna': (0, .6, .05), 'canela': (0, .36, .12), 'pe': (0, .1, .2)},
+    'soma': {}, 'raio': (.15, .16, .16, .16), 'ombro': (.3, .42), 'pescoco': (1.15, 1.3), 'inclina': .35, 'saia': 9, 'fora': (.38, .52), 'cauda': True}}
 
 # rosto: a IA borra os olhos dos slimes; com o desenho (5º argumento) o rosto é pintado por cima, de frente. 13 pontos iguais nos dois: [x, y no modelo pronto], [x, y no desenho, de 0 a 1]
 # ordem: olho direito dele (fora, embaixo, dentro, em cima), olho esquerdo (dentro, embaixo, fora, em cima), boca (cantos, embaixo), bochechas. corpo = cor do corpo no desenho; faixas = [altura no modelo, cor], quando o corpo muda de cor de baixo para cima; estrelas = quantas pintar fora do rosto
@@ -641,13 +662,19 @@ def pesos_monstro(v, arestas, cor, juntas):
     j = {k: np.array(p) for k, p in {**juntas['meio'], **juntas['lado']}.items()}; dedos = [d for d in DEDOS if d in j]; ossos = [*juntas['meio'], *(n + s for s in 'ED' for n in ('braco', 'antebraco', 'mao', 'perna', 'canela', 'pe', *dedos, *(d + 'b' for d in dedos)))]
     W = np.zeros((len(v), len(ossos))); i = ossos.index; x, y = np.abs(v[:, 0]), v[:, 1]; e = np.stack([x, y, v[:, 2]], 1); pele = cor[:, 1] > cor[:, 0] * 1.02; lenco = (cor[:, 0] > cor[:, 1] * 2.2) & (y < 1.2)
     def corte(a, b, c, larg): n = (j[b] - j[a]) / np.linalg.norm(j[b] - j[a]) + (j[c] - j[b]) / np.linalg.norm(j[c] - j[b]); n /= np.linalg.norm(n); return passa((e - j[b]) @ n, -larg, larg)
-    braco = np.where(y > .93, passa(x, .24, .36), x > .31 + (.95 - y) * .2) * (y < 1.15) * (y > .42) * ~lenco; cabeca = passa(y, 1.135, 1.165) * ~lenco * (1 - braco); corpo = (1 - braco) * (1 - cabeca); tronco = passa(y, .68, .82)
-    saia = ~pele & (y > .33); perna = corpo * np.where(saia, passa(y, .66, .4) * .4, passa(y, .6, .5)); cotovelo, pulso, joelho, pe = corte('braco', 'antebraco', 'mao', .05), corte('antebraco', 'mao', 'ponta', .03) * pele, corte('perna', 'canela', 'pe', .05) * ~saia, passa(y, .17, .1)
+    if 'raio' in juntas:
+        nos = [j[k] for k in ('braco', 'antebraco', 'mao', 'ponta')]; perto = np.full(len(v), np.inf)
+        for a, b, ra, rb in zip(nos, nos[1:], juntas['raio'], juntas['raio'][1:]): d = b - a; t = np.clip(((e - a) @ d) / (d @ d), 0, 1); perto = np.minimum(perto, np.linalg.norm(e - a - t[:, None] * d, axis=1) - ra - (rb - ra) * t)
+        braco = passa(perto, .04, 0) * passa(x, *juntas['ombro']); cabeca = passa(y + juntas.get('inclina', 0) * v[:, 2], *juntas['pescoco']); cabeca = np.maximum(cabeca, (x ** 2 + v[:, 2] ** 2 > juntas.get('aba', 9) ** 2) & (y > juntas['pescoco'][0])); braco = np.maximum(braco, (x > juntas.get('fora', (juntas['ombro'][1] + .16,))[0]) & (y > juntas.get('fora', (0, 0))[1])) * (1 - cabeca); saia = y > juntas['saia']; pele[:] = True
+    else: braco = np.where(y > .93, passa(x, .24, .36), x > .31 + (.95 - y) * .2) * (y < 1.15) * (y > .42) * ~lenco; cabeca = passa(y, 1.135, 1.165) * ~lenco * (1 - braco); saia = ~pele & (y > .33)
+    corpo = (1 - braco) * (1 - cabeca); tronco = passa(y, .68, .82)
+    perna = corpo * np.where(saia, passa(y, .66, .4) * .4, passa(y, .6, .5)); cotovelo, pulso, joelho, pe = corte('braco', 'antebraco', 'mao', .05), corte('antebraco', 'mao', 'ponta', .03) * pele, corte('perna', 'canela', 'pe', .05) * ~saia, passa(y, .17, .1)
+    if 'cauda' in juntas: perna, joelho, pe = corpo * passa(y, .68, .3), passa(y, .45, .25), pe * 0
     W[:, i('cabeca')] = cabeca; W[:, i('tronco')] = (corpo - perna) * tronco; W[:, i('quadril')] = (corpo - perna) * (1 - tronco)
     def ate(a, b): d = j[b] - j[a]; t = ((e - j[a]) @ d) / (d @ d); return np.linalg.norm(e - j[a] - np.clip(t, 0, 1)[:, None] * d, axis=1), t * np.linalg.norm(d)
-    base, meio = [ate(d, d + 'b') for d in dedos], [ate(d + 'b', d + 'c') for d in dedos]; qual = np.argmin([np.minimum(p[0], q[0]) for p, q in zip(base, meio)], 0)
+    base, meio = [ate(d, d + 'b') for d in dedos], [ate(d + 'b', d + 'c') for d in dedos]; qual = np.argmin([np.minimum(p[0], q[0]) for p, q in zip(base, meio)], 0) if dedos else None
     for s, l in (('E', v[:, 0]), ('D', -v[:, 0])):
-        b, p = braco * (l > 0), perna * passa(l, -.04, .04); mao = b * cotovelo * pulso
+        b, p = braco * (l > 0), perna * ((s == 'E') if 'cauda' in juntas else passa(l, -.04, .04)); mao = b * cotovelo * pulso
         W[:, i('braco' + s)] = b * (1 - cotovelo); W[:, i('antebraco' + s)] = b * cotovelo * (1 - pulso); W[:, i('perna' + s)] = p * (1 - joelho); W[:, i('canela' + s)] = p * joelho * (1 - pe); W[:, i('pe' + s)] = p * joelho * pe
         for n, d in enumerate(dedos): f1, f2 = (qual == n) * passa(base[n][1], -.02, .02), passa(meio[n][1], -.015, .015); W[:, i(d + s)], W[:, i(d + 'b' + s)] = mao * f1 * (1 - f2), mao * f1 * f2
         W[:, i('mao' + s)] = mao - sum(W[:, i(d + b + s)] for d in dedos for b in ('', 'b'))
@@ -655,7 +682,7 @@ def pesos_monstro(v, arestas, cor, juntas):
     for _ in range(3): soma = np.zeros_like(W); np.add.at(soma, i0, W[i1]); W = np.where(g > 0, W * .5 + soma / np.maximum(g, 1) * .5, W)
     ordem = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, ordem, 1); w = (w / w.sum(1, keepdims=True)).round(2); w[:, 0] += 1 - w.sum(1); assert np.isfinite(w).all(), 'peso inválido'  # duas casas: o arquivo comprime bem melhor
     lados = {k + s: [p[0] * l, p[1], p[2]] for s, l in (('E', 1), ('D', -1)) for k, p in juntas['lado'].items()}
-    return ordem, w, {'ossos': ossos, 'juntas': {**juntas['meio'], **lados}, 'soma': juntas['soma']}
+    return ordem, w, {'ossos': ossos, 'juntas': {**juntas['meio'], **lados}, 'soma': juntas['soma'], **({'flutua': True} if 'cauda' in juntas else {})}
 
 def arma(entrada, nome, tri=3000, lado=512):
     a = ARMAS[nome]; m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = np.asarray(m.vertices, float), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
@@ -689,6 +716,7 @@ def monstro(entrada, nome, tri=4000, lado=512, desenho=None):
     if desenho and 'tapa' in ROSTO[nome]:  # o remendo de um furo não tem pintura de onde copiar: ganha pontos com a cor do vizinho, e o desenho pinta por cima
         u, volta = np.unique(v.round(5), axis=0, return_inverse=True); s = trimesh.Trimesh(u, volta.ravel()[f], process=False); s.update_faces(s.nondegenerate_faces()); n = len(s.faces); t = tapar_furos(s, ROSTO[nome]['tapa'])
         if len(t.faces) > n: novos, i = trimesh.sample.sample_surface(trimesh.Trimesh(t.vertices, t.faces[n:], process=False), 60000, seed=2); cor = np.concatenate([cor, cor[cKDTree(pts).query(novos)[1]]]); pts = np.concatenate([pts, novos]); nor = np.concatenate([nor, np.tile((0., 0, 1), (len(novos), 1))])
+    if 'limpa' in MONSTROS.get(nome, {}): k = (cor.max(1) > .2) | (pts[:, 1] > MONSTROS[nome]['limpa']); pts, nor, cor = pts[k], nor[k], cor[k]  # a IA sujou a capa de preto: ali vale a cor do vizinho
     if desenho: cor = por_rosto(pts, nor, cor, ROSTO[nome], desenho)
     o.merge_vertices(merge_tex=True, merge_norm=True); print('monstro', *rigido(o, nome, tri, lado, pts, nor, cor, MONSTROS.get(nome), tapa=ROSTO.get(nome, {}).get('tapa')))
 
@@ -705,7 +733,7 @@ def lisar(s, tri, passadas, luz):
 def rigido(o, nome, tri, lado, pts, nor, cor, juntas=None, mais=None, tapa=None):
     """Reduz, recorta, pinta e grava uma arma ou um monstro."""
     s = trimesh.Trimesh(*fast_simplification.simplify(np.asarray(o.vertices, np.float32), np.asarray(o.faces, np.int32), target_count=tri, agg=4)); s.update_faces(s.nondegenerate_faces()); s.remove_unreferenced_vertices()
-    if juntas or tapa: s = tapar_furos(s, tapa or juntas['tapa'])
+    if tapa or (juntas and 'tapa' in juntas): s = tapar_furos(s, tapa or juntas['tapa'])
     nv = np.asarray(s.vertex_normals)
     if nome in LISO:
         s = trimesh.Trimesh(o.vertices, o.faces, process=False)
@@ -715,7 +743,7 @@ def rigido(o, nome, tri, lado, pts, nor, cor, juntas=None, mais=None, tapa=None)
     vm, nf, nuv = atlas[0]; P, N = np.asarray(s.vertices)[vm], nv[vm]; assert np.isfinite(N).all() and len(P) < 65536
     tex, cheio = assar(P, N, nf, nuv, lado, pts, nor, cor); Image.fromarray((tex * 255).astype(np.uint8)).save(f'modelos/{nome}.webp', quality=92, method=6)
     b64 = lambda x, t: base64.b64encode(np.asarray(x, t).tobytes()).decode(); outra = mais or {}
-    if juntas: osso, w, outra = pesos_monstro(np.asarray(s.vertices), s.edges_unique, cor[cKDTree(pts).query(s.vertices, 15)[1]].mean(1), juntas); outra.update(osso=b64(osso[vm], 'u1'), peso=b64(w[vm], '<f4'))
+    if juntas: osso, w, outra = juntas.get('pesos', pesos_monstro)(np.asarray(s.vertices), s.edges_unique, cor[cKDTree(pts).query(s.vertices, 15)[1]].mean(1), juntas); outra.update(osso=b64(osso[vm], 'u1'), peso=b64(w[vm], '<f4'))
     json.dump({**outra, 'pos': b64(P, '<f4'), 'nor': b64(N, '<f4'), 'uv': b64(nuv, '<f4'), 'idx': b64(nf, '<u2')}, open(f'modelos/{nome}.json', 'w'))
     return len(nf), 'triângulos', P.min(0).round(3), P.max(0).round(3), 'coberta', round(cheio * 100), '%'
 

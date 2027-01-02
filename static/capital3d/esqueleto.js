@@ -77,14 +77,23 @@
   const espessura = { value: .0065 }, [CONTORNO, CONTORNO_PECA, CONTORNO_ARMA] = [[true, 1], [true, 0], [false, 0]].map(([skinning, rosto]) => { const m = new T.MeshBasicMaterial({ color: 0x050201, side: T.BackSide, skinning }); m.onBeforeCompile = s => { s.uniforms.espessura = espessura; s.uniforms.rosto = { value: rosto }; s.vertexShader = 'uniform float espessura, rosto;\n' + s.vertexShader.replace('#include <begin_vertex>', 'float olhos = rosto * smoothstep( .1, .2, position.z ) * smoothstep( 1.2, 1.36, position.y ) * step( position.y, 1.6 ) * step( abs( position.x ), .37 );\n vec3 transformed = position + normal * espessura * ( 1. - olhos ) - vec3( 0., 0., .09 * olhos );'); }; return m; });
 
   const ler = (b64, Tipo) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Tipo(u.buffer); };
+  // onde os dois lados de uma folha ou pano fino se anulam, o ponto ficou sem direção e a luz pintava de preto: fica com a direção de um triângulo dele
+  function acertarLuz(nor, pos, idx) {
+    const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+    for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) {
+      const i = idx[t + k] * 3; if (nor[i] ** 2 + nor[i + 1] ** 2 + nor[i + 2] ** 2 > 1e-4) continue;
+      a.fromArray(pos, idx[t] * 3); b.fromArray(pos, idx[t + 1] * 3).sub(a); c.fromArray(pos, idx[t + 2] * 3).sub(a); b.cross(c).normalize(); if (b.lengthSq()) b.toArray(nor, i);
+    }
+    return nor;
+  }
   async function carregar(nome) {
     const r = await fetch('modelos/' + nome + '.json'); if (!r.ok) throw new Error('Não consegui abrir o modelo ' + nome); const d = await r.json();
     const mapa = await new Promise((ok, no) => new T.TextureLoader().load('modelos/' + nome + '.webp' + (d.pintura ? '?v=' + d.pintura : ''), ok, undefined, () => no(new Error('Não consegui abrir a pintura de ' + nome)))); // ?v= muda junto com a pintura: sem ele, molde novo pegava pintura antiga guardada
     const geo = new T.BufferGeometry(), por = (n, v, t) => geo.setAttribute(n, new T.BufferAttribute(v, t));
-    por('position', ler(d.pos, Float32Array), 3); por('normal', ler(d.nor, Float32Array), 3); por('uv', ler(d.uv, Float32Array), 2); if (d.osso) { por('skinIndex', ler(d.osso, Uint8Array), 4); por('skinWeight', ler(d.peso, Float32Array), 4); } geo.setIndex(new T.BufferAttribute(ler(d.idx, Uint16Array), 1));
+    por('position', ler(d.pos, Float32Array), 3); por('normal', acertarLuz(ler(d.nor, Float32Array), geo.attributes.position.array, ler(d.idx, Uint16Array)), 3); por('uv', ler(d.uv, Float32Array), 2); if (d.osso) { por('skinIndex', ler(d.osso, Uint8Array), 4); por('skinWeight', ler(d.peso, Float32Array), 4); } geo.setIndex(new T.BufferAttribute(ler(d.idx, Uint16Array), 1));
     let geoLonge = null; if (d.idx_longe) { geoLonge = new T.BufferGeometry(); for (const a in geo.attributes) geoLonge.setAttribute(a, geo.attributes[a]); geoLonge.setIndex(new T.BufferAttribute(ler(d.idx_longe, Uint16Array), 1)); } // mesmos pontos, menos triângulos
-    let geoPeito = null; if (d.pos_peito) { geoPeito = geo.clone(); geoPeito.setAttribute('position', new T.BufferAttribute(ler(d.pos_peito, Float32Array), 3)); geoPeito.setAttribute('normal', new T.BufferAttribute(ler(d.nor_peito, Float32Array), 3)); } // caimento por cima do peitoral
-    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { olhos: d.olhos, ossos: d.ossos, juntas: d.juntas, soma: d.soma, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, emPe: d.emPe, toca: d.toca, par: d.par, liso: d.liso, arco: d.arco, aljava: d.aljava, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, geoLonge, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
+    let geoPeito = null; if (d.pos_peito) { geoPeito = geo.clone(); geoPeito.setAttribute('position', new T.BufferAttribute(ler(d.pos_peito, Float32Array), 3)); geoPeito.setAttribute('normal', new T.BufferAttribute(acertarLuz(ler(d.nor_peito, Float32Array), geoPeito.attributes.position.array, geo.index.array), 3)); } // caimento por cima do peitoral
+    mapa.flipY = false; mapa.encoding = T.sRGBEncoding; mapa.anisotropy = 4; return { olhos: d.olhos, patas: d.patas, flutua: d.flutua, ossos: d.ossos, juntas: d.juntas, soma: d.soma, cobre: d.cobre, aperta: d.aperta, tira: d.tira, sob: d.sob, emPe: d.emPe, toca: d.toca, par: d.par, liso: d.liso, arco: d.arco, aljava: d.aljava, roupa: Object.fromEntries(Object.entries(d.roupa || {}).map(([k, v]) => [k, ler(v, Uint16Array)])), geo, geoPeito, geoLonge, material: new T.MeshToonMaterial({ map: mapa, skinning: !!d.osso, gradientMap: tons, side: T.DoubleSide }) };
   }
 
   // o corpo por baixo de uma peça: a mesma malha, sem os triângulos que a peça cobre, para a roupa não atravessar o metal
@@ -113,13 +122,14 @@
     }
     grupo.updateMatrixWorld(true); const esq = new T.Skeleton(bones), corpo = new T.SkinnedMesh(modelo.geo, modelo.material), contorno = new T.SkinnedMesh(modelo.geo, modelo.liso ? CONTORNO_PECA : CONTORNO); // liso = cabeça careca: o recuo do contorno no rosto virava risco na testa
      for (const m of [corpo, contorno]) { m.bind(esq, new T.Matrix4()); m.frustumCulled = false; grupo.add(m); }
-    const e = new T.Euler(), q = new T.Quaternion(), qt = new T.Quaternion(), eixo = new T.Vector3(0, 1, 0), p = new T.Vector3(), alturaPe = juntas.peE[1]; let relogio = Math.random() * 3, atual = null;
+    const e = new T.Euler(), q = new T.Quaternion(), qt = new T.Quaternion(), eixo = new T.Vector3(0, 1, 0), p = new T.Vector3(), alturaPe = juntas.peE[1]; let relogio = Math.random() * 3, voo = relogio, atual = null;
     function chao() { // o pé mais baixo fica sempre no chão, qualquer que seja o tamanho das pernas
+      if (modelo.flutua) { O.quadril.position.y = juntas.quadril[1] + .2 + .07 * Math.sin(voo * 2.2); return; }
       grupo.updateMatrixWorld(true); let y = Infinity; for (const b of solta) y = Math.min(y, grupo.worldToLocal(b.getWorldPosition(p)).y); O.quadril.position.y += alturaPe - y;
     }
     function mover(nome, dt, direto) { // cada osso persegue a pose do movimento, então a troca entre movimentos é suave
       if (nome !== atual) { atual = nome; if (DURA[nome]) relogio = 0; } // o golpe sempre começa do começo
-      relogio += dt; if (preso.D) preso.D.visible = nome !== 'trabalhar' && nome !== 'caido'; if (preso.E) preso.E.visible = nome !== 'trabalhar' && nome !== 'caido' && nome !== 'acenar'; // ali o braço bate martelo: a arma fica guardada; quem cai larga a arma
+      relogio += dt; voo += dt; if (preso.D) preso.D.visible = nome !== 'trabalhar' && nome !== 'caido'; if (preso.E) preso.E.visible = nome !== 'trabalhar' && nome !== 'caido' && nome !== 'acenar'; // ali o braço bate martelo: a arma fica guardada; quem cai larga a arma
       const cru = MOVIMENTOS[nome](direto === undefined ? relogio : direto, !preso.D), instrumento = preso.D && preso.D.toca && preso.D.visible, pose = dobrarDedos(instrumento ? tocar(cru, nome, direto === undefined ? relogio : direto) : preso.D && !LIVRES.includes(nome) ? (preso.D.emPe ? carregarCajado : preso.E ? carregarPar : carregarArma)(cru) : preso.E && preso.E.corda && preso.E.visible && nome !== 'atirar' ? carregarArco(cru, DURA[nome] || nome === 'guarda') : cru, instrumento ? {} : preso), k = direto === undefined ? 1 - Math.exp(-dt * (DURA[nome] || nome === 'trabalhar' ? 30 : 14)) : 1;
       if (preso.D && preso.E && nome === 'atacar') pose.maoE = [.9, 0, 0]; // a segunda adaga não sobe na frente do rosto
       if (pecas.cabeca && nome === 'acenar') pose.antebracoE[2] -= .3; if (pecas.cabeca && nome === 'trabalhar') { pose.bracoD[2] -= .55; pose.antebracoD[2] -= .8; } // o elmo é mais largo que a cabeça: a mão passa mais aberta
