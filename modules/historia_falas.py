@@ -6,6 +6,8 @@ aparece para aquele jogador. `quem` vazio é narração. Limite: 140 letras por 
 Momentos: "aceite", "antes_de_decidir", "decisao:<id da escolha>" e "conclusao".
 """
 
+from modules.missoes_moradores import FALAS_MORADORES
+
 V, S, T, N = "Capitão Varek", "Arquimaga Selene", "Mestre Thorek", ""
 VOZ, MORTO, M, VC = "???", "Sussurro", "Malvoren", "Você"
 
@@ -438,6 +440,9 @@ FALAS = {
 }
 
 
+FALAS.update(FALAS_MORADORES)
+
+
 def falas(quest_id: str, momento: str, quests: dict = None) -> list:
     """Balões de um momento da missão, já filtrados pelas escolhas do jogador."""
     quests = quests or {}
@@ -450,5 +455,5 @@ def falas(quest_id: str, momento: str, quests: dict = None) -> list:
 
 def historia_ate_aqui(quests: dict, missoes: dict) -> list:
     """Uma frase por missão já concluída, na ordem da história, para quem pula texto."""
-    feitas = [q for q in FALAS if ((quests or {}).get(q) or {}).get("status") == "resgatada"]
+    feitas = [q for q in FALAS if "resumo" in FALAS[q] and ((quests or {}).get(q) or {}).get("status") == "resgatada"]
     return [{"titulo": (missoes.get(q) or {}).get("titulo", ""), "texto": FALAS[q]["resumo"]} for q in feitas]

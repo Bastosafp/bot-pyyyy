@@ -49,5 +49,11 @@
       window.Cidade.REDONDOS.push([x, z, .2]);
     });
   }
-  window.Placas = { letreiro, postes };
+  // o mesmo desenho da tabuleta, para os estandartes e o piso de dentro da loja
+  function brasao(k) {
+    const nome = 'brasao_' + k; if (O.MAT[nome]) return nome;
+    const c = document.createElement('canvas'); c.width = c.height = LADO * 2; medalha(c.getContext('2d'), k, LADO, LADO, LADO); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4;
+    O.MAT[nome] = O.ajustar(new T.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .7, metalness: 0 })); return nome;
+  }
+  window.Placas = { letreiro, postes, brasao };
 })();

@@ -306,7 +306,7 @@
       if (leve && fraca) escala = d ? 1 : .7; medir(); inicio = performance.now(); baixos = 0;
   }
   // ---------- montagem ----------
-  const NOMES = { varek: 'Capitão Varek', selene: 'Arquimaga Selene', thorek: 'Mestre-Artesão Thorek', paracelso: 'Alquimista Paracelso', merlin: 'Merlin', flora: 'Lojista Flora', lyria: 'Lyria', barda: 'Barda', refinador: 'Atendente do Refino', mercadora: 'Atendente do Mercado', intendente: 'Atendente da Sede', costureira: 'Atendente da Loja', ...W.nomes };
+  const NOMES = { varek: 'Capitão Varek', selene: 'Arquimaga Selene', thorek: 'Mestre-Artesão Thorek', paracelso: 'Alquimista Paracelso', merlin: 'Merlin', flora: 'Lojista Flora', lyria: 'Lyria', barda: 'Barda', refinador: 'Refinador', mercadora: 'Mercadora', intendente: 'Intendente', costureira: 'Costureira', ...W.nomes };
   let viajando = false, sombraNova = true, perto = [], heroi = { x: W.inicio[0], z: W.inicio[1], olha: Math.PI, giro: Math.PI, anda: false }, fumaca, ar, portas = [], aves = [], borboletas = [];
   const carregar = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error('imagem não abriu')); i.src = src; });
   const respiro = t => { window.Motor.passo(t); return new Promise(r => setTimeout(r, 30)); };

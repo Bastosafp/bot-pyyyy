@@ -86,7 +86,8 @@ class FalasEDecisoes(unittest.TestCase):
 class TextoDaHistoria(unittest.TestCase):
     def test_baloes_curtos_e_sem_monologo(self):
         for quest_id, momentos in historia_falas.FALAS.items():
-            self.assertLessEqual(len(momentos["resumo"]), 90, quest_id)
+            if quest_id.startswith("q"):  # as missões dos moradores ficam fora do resumo da história
+                self.assertTrue(0 < len(momentos["resumo"]) <= 90, quest_id)
             for momento, lista in momentos.items():
                 if momento == "resumo":
                     continue

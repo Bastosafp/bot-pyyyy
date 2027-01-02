@@ -33,6 +33,23 @@
     const ATIVAS = ['ativa', 'em_andamento'];
     const CHAVE_OCULTO = 'eldora_guia_oculto';
 
+    const MORADORES = {
+        flora: 'a Flora, na Loja do Reino', costureira: 'a Costureira, na Loja de Skins', barda: 'a Barda, na Taverna',
+        paracelso: 'o Paracelso, na Casa de Alquimia', refinador: 'o Refinador, na Casa de Refino', merlin: 'o Merlin, na tenda da feira',
+        lyria: 'a Lyria, na Guilda', mercadora: 'a Mercadora, no Mercado', intendente: 'o Intendente, na Sede do Clã'
+    };
+
+    // Enquanto a história espera o próximo nível, o guia mostra a missão de um morador.
+    function missaoDeMorador(p, quests) {
+        const marcas = p.marcadores_npc || {};
+        const pronta = Object.keys(MORADORES).find(k => marcas[k] === '?');
+        if (pronta) return { titulo: 'Missão pronta', texto: `Volte a falar com ${MORADORES[pronta]}.`, npc: pronta };
+        const ativa = Object.keys(quests).find(id => /^m\d/.test(id) && ATIVAS.includes(quests[id]?.status));
+        if (ativa) return { titulo: quests[ativa].titulo || 'Missão em andamento', texto: quests[ativa].objetivo || '', npc: null };
+        const nova = Object.keys(MORADORES).find(k => marcas[k] === '!');
+        return nova ? { titulo: 'Um morador precisa de ajuda', texto: `Fale com ${MORADORES[nova]}.`, npc: nova } : null;
+    }
+
     function proximoPasso(p) {
         const quests = (p && typeof p.quests === 'object' && p.quests) || {};
         const nivel = Number(p.level || p.nivel || 1) || 1;
@@ -48,7 +65,7 @@
                 };
             }
             if (nivel < passo.nivel) {
-                return {
+                return missaoDeMorador(p, quests) || {
                     titulo: 'Próxima missão',
                     texto: `Chegue ao nível ${passo.nivel} caçando monstros. Depois fale com ${passo.nome}.`,
                     npc: null
@@ -56,7 +73,7 @@
             }
             return { titulo: 'Próximo objetivo', texto: `Fale com ${passo.nome} na Capital.`, npc: passo.npc };
         }
-        return null;
+        return missaoDeMorador(p, quests);
     }
 
     function criarElementos() {
@@ -194,8 +211,8 @@
             if (m && m.active && m.text === marca) return;
             if (m) m.destroy();
             m = cena.add.text(npc.x, npc.y, marca, {
-                fontFamily: 'Georgia, serif', fontSize: '22px', fontStyle: 'bold',
-                color: marca === '?' ? '#fde047' : '#fbbf24', stroke: '#3b2405', strokeThickness: 5
+                fontFamily: 'Georgia, serif', fontSize: '34px', fontStyle: 'bold',
+                color: marca === '?' ? '#fde047' : '#fbbf24', stroke: '#3b2405', strokeThickness: 7
             }).setOrigin(0.5, 1).setDepth(31).setResolution(2);
             npc.marcadorMissao = m;
         });

@@ -1,6 +1,7 @@
 # modules/missoes.py
 from bson import ObjectId
 from modules.historia_falas import falas, historia_ate_aqui
+from modules.missoes_moradores import MISSOES_MORADORES
 from modules.player.core import users_collection
 
 # ==========================================
@@ -573,6 +574,9 @@ QUESTS_DATA = {
     }
 }
 
+QUESTS_DATA.update(MISSOES_MORADORES)
+
+
 def regiao_tem_monstros(regiao: str) -> bool:
     """Indica se a região já tem monstros posicionados no mapa.
 
@@ -986,6 +990,10 @@ def obter_status_npc(player_data: dict, npc_id: str) -> dict:
                 }
                 pode_entregar = False
 
+            pacote["nomes_itens"] = {
+                item_id: _nome_item_diario(item_id)
+                for item_id in {**(q_data.get("req_itens") or {}), **((q_data.get("recompensas") or {}).get("itens") or {})}
+            }
             if pode_entregar:
                 missoes_concluidas.append(
                     pacote
@@ -1074,6 +1082,15 @@ NOMES_NPC_DIARIO = {
     "varek": "Capitão Varek",
     "selene_arquimaga": "Arquimaga Selene",
     "thorek_mestre": "Mestre Thorek",
+    "flora": "Flora, da Loja do Reino",
+    "costureira": "Costureira, da Loja de Skins",
+    "barda": "Barda, da Taverna",
+    "paracelso": "Paracelso, da Casa de Alquimia",
+    "refinador": "Refinador, da Casa de Refino",
+    "merlin": "Merlin, da tenda na feira",
+    "lyria": "Lyria, da Guilda",
+    "mercadora": "Mercadora, do Mercado",
+    "intendente": "Intendente, da Sede do Clã",
 }
 
 
@@ -1879,13 +1896,16 @@ def entregar_missao(
             "$inc"
         ] = update_inc
 
-    users_collection.update_one(
+    # O filtro do status garante um prêmio só, mesmo com dois pedidos ao mesmo tempo.
+    resultado = users_collection.update_one(
         {
-            "_id":
-                ObjectId(user_id)
+            "_id": ObjectId(user_id),
+            f"quests.{quest_id}.status": {"$in": ["ativa", "em_andamento"]},
         },
         update_query
     )
+    if not resultado.modified_count:
+        return {"success": False, "error": "Esta missão já foi concluída."}
 
     return {
         "success": True,

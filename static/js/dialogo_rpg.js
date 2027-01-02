@@ -30,7 +30,8 @@
 
     function retratoDe(nome) {
         const n = String(nome || '');
-        return RETRATOS.find(r => r.chave.test(n)) || null;
+        const doMapa = window.Capital3D?.retrato?.(n); // moradores que só existem na cidade 3D
+        return RETRATOS.find(r => r.chave.test(n)) || (doMapa ? { url: doMapa } : null);
     }
 
     function estilos() {

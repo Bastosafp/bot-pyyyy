@@ -93,7 +93,7 @@
     // corpo, arma e roupas de alguém, para a arena do Coliseu; classe ainda sem corpo 3D aparece como aventureiro
     function aparencia(skin, vestido) { const s = window.resolverArquivoSkinGenero(skin); const corpo = CORPOS[s] || (/_f$/.test(s) ? 'aventureira' : 'aventureiro'); return { corpo, arma: armaDe(vestido), roupas: roupasDe(vestido, corpo) }; }
     const VIZINHOS_3D = 6; // os mais próximos ganham corpo 3D; o resto da multidão fica no desenho, que é leve
-    const VERSAO = 46, QUALIDADE = 'eldora_capital3d_qualidade';
+    const VERSAO = 47, QUALIDADE = 'eldora_capital3d_qualidade';
     const METRO = 0.045;             // um pixel do desenho 2D em metros
     const VEL_2D = 150, VEL_MAX = 175; // px/s: velocidade do teclado e o máximo que o servidor aceita com folga
     const el = id => document.getElementById(id);
@@ -257,6 +257,7 @@
     const portaDe = (M, k) => Object.values(M.SALAS || {}).find(s => s.gente.some(g => g[0] === k))?.porta; // quem trabalha num prédio só ganha corpo quando alguém entra: até lá, está na porta
     function moverNpcs(c) {
         const npcs = c.cena.motorNPC?.npcs || {}, dentro = c.M.lugar();
+        if (c.cena.motorNPC?.npcs) for (const k of MORADORES) npcs[k] ||= { active: true, x: -9999, y: -9999, setPosition(x, y) { this.x = x; this.y = y; } }; // só existem em 3D: aqui vão apenas o lugar, para a seta do guia e a marca de missão
         for (const k in npcs) {
             const n = npcs[k]; if (!n || !n.active) continue;
             const a = c.M.atores.find(o => o.id === k), porta = (!a || a.lugar !== 'cidade') && portaDe(c.M, k); if (!a && !porta) continue;
@@ -384,18 +385,18 @@
     }
     function naTela(c, o) {
         const { M, cena } = c, rua = M.lugar() === 'cidade';
+        for (const k in cena.motorNPC?.npcs || {}) { // nome e marca de missão dos moradores
+            const n = cena.motorNPC.npcs[k]; if (!n || (o !== n.label && o !== n.marcadorMissao)) continue;
+            const g = c.gente.find(q => q.npc === k), porta = !g && rua && portaDe(M, k);
+            if (!g && !(porta && o === n.marcadorMissao)) return null;
+            const t = g ? M.paraTela(g.x, g.alt, g.z) : M.paraTela(porta.x, 3.4, porta.z), sobe = o === n.label ? 10 : n.y - 40 - o.y + (n.label ? 24 : 6);
+            return t.ve && t.frente < 34 ? { x: t.x, y: t.y - sobe } : null;
+        }
         for (const k in R.pontos) { // presos a um ponto fixo da cidade
             const q = R.pontos[k], dx = o.x - q.p2[0], dy = o.y - q.p2[1]; if (Math.abs(dx) > 40 || Math.abs(dy) > (k === 'cla' ? 70 : 24)) continue;
             const g = q.npc ? c.gente.find(n => n.npc === q.npc) : q; if (!g || !rua) return null;
             const t = M.paraTela(g.x, q.npc ? g.alt : q.y, g.z); if (!t.ve || t.frente > 40) return null;
             const y = t.y + (q.npc ? -4 : dy), topo = o.getBounds ? o.getBounds().y - o.y : 0; return { x: t.x + dx, y: Math.max(y, 8 - topo) }; // a mensagem da estátua não some por cima da tela
-        }
-        for (const k in cena.motorNPC?.npcs || {}) { // nome e marca de missão dos moradores
-            const n = cena.motorNPC.npcs[k]; if (!n || (o !== n.label && o !== n.marcadorMissao)) continue;
-            const g = c.gente.find(q => q.npc === k), porta = !g && rua && portaDe(M, k);
-            if (!g && !(porta && o === n.marcadorMissao)) return null;
-            const t = g ? M.paraTela(g.x, g.alt, g.z) : M.paraTela(porta.x, 4.2, porta.z), sobe = o === n.label ? 10 : n.y - 40 - o.y + (n.label ? 24 : 6);
-            return t.ve && t.frente < 34 ? { x: t.x, y: t.y - sobe } : null;
         }
         const g = donoDe(c, o);
         if (g) { if (!rua && !g.eu) return null; const t = M.paraTela(g.x, g.alt, g.z); const de = (o === g.o.indicadorAlvo && g.o.casa) || g.o; return t.ve && t.frente < 44 ? { x: t.x + o.x - de.x - desvio(g.o), y: t.y + o.y - de.y + Math.abs(g.o.displayHeight) * g.o.originY + 4 } : null; }
@@ -486,6 +487,14 @@
     const chamar = (nome, ...a) => { if (typeof window[nome] === 'function') window[nome](...a); else window.avisoEldora?.('Esta tela ainda não abriu. Tente de novo em instantes.'); };
     const objeto = (c, teste) => c.cena.children.list.find(o => o.input && teste(o));
     const npcDoJogo = (c, id) => { const n = c.cena.motorNPC?.npcs?.[id]; if (n) acionar(c, n, true); };
+    const MORADORES = ['flora', 'costureira', 'barda', 'paracelso', 'refinador', 'merlin', 'lyria', 'mercadora', 'intendente'];
+    const PEDIDO = { '!': ['Que bom que você passou aqui. Pode me fazer um favor?', 'Ouvir o pedido'], '?': ['Você voltou! Me conte tudo.', 'Entregar a missão'], ativa: ['E então, como vai aquele favor?', 'Ver a missão'] };
+    // "!" nova, "?" pronta (o servidor manda) ou "ativa"; o id da missão é mNN_<morador>_<assunto>
+    function missaoDe(id) {
+        if (!MORADORES.includes(id)) return null;
+        const p = window.perfilDadosGlobais || {};
+        return p.marcadores_npc?.[id] || (Object.entries(p.quests || {}).some(([q, v]) => /^m\d/.test(q) && q.split('_')[1] === id && ['ativa', 'em_andamento'].includes(v?.status)) ? 'ativa' : null);
+    }
     const GENTE = {
         varek: c => npcDoJogo(c, 'varek'), selene: c => npcDoJogo(c, 'selene'), paracelso: c => npcDoJogo(c, 'paracelso'), grom: c => npcDoJogo(c, 'grom'), elara: c => npcDoJogo(c, 'elara'), sylas: c => npcDoJogo(c, 'sylas'), borin: c => npcDoJogo(c, 'borin'),
         bruxa: c => { const o = objeto(c, q => q.texture?.key === 'npc_bruxa_pocoes'); if (o) acionar(c, o, true); },
@@ -499,8 +508,10 @@
         barda: { texto: 'Puxe uma cadeira! O fogo está bom e a noite ainda tem muita história.', op: [['Conversar com os aventureiros', () => el('btn-chat-mapa')?.click()], ['Ouvir os rumores', c => dizer(c, 'Os viajantes juram que a estrada sussurra à noite. Desde que a caravana parou de chegar, ninguém quer passar por lá sem companhia.')]] }
     };
     function falar(c, id) {
-        const g = GENTE[id]; if (!g) return; const { M } = c, a = M.atores.find(o => o.id === id);
+        let g = GENTE[id]; if (!g) return; const { M } = c, a = M.atores.find(o => o.id === id);
         if (a) M.heroi.olha = Math.atan2(a.x - M.heroi.x, a.z - M.heroi.z);
+        const pedido = PEDIDO[missaoDe(id)];
+        if (pedido) g = { texto: pedido[0], op: [[pedido[1], () => window.motorMissoesNPC?.interagir(id, M.NOMES[id], RETRATO(id))], ...(g.op || [[id === 'paracelso' ? 'Conversar' : 'Ver a loja', g]])] };
         if (typeof g === 'function') { g(c); return; }
         c.falando = id; M.falar(id); const f = el('c3d-fala'); f.querySelector('img').src = RETRATO(id) || ''; f.querySelector('h2').textContent = M.NOMES[id]; dizer(c, g.texto, g.op); f.hidden = false;
     }
@@ -552,6 +563,7 @@
 
     // ---------- para o resto do jogo ----------
     window.Capital3D = {
+        retrato: nome => RETRATO(String(nome).toLowerCase()),
         preparar, segurar, ativa, usando: () => !!C, // usando: vale desde a abertura, para o servidor já conferir pela cidade 3D
         // posição na tela de um ponto do mapa 2D, para o que é desenhado em HTML
         paraTela(x, y) { if (!ativa()) return null; const p = C.cena.player, eu = Math.hypot(x - p.x, y - p.y) < 30, [a, b] = eu ? [C.M.heroi.x, C.M.heroi.z] : para3d(x, y), t = C.M.paraTela(a, 1, b); return { x: t.x, y: t.y }; },

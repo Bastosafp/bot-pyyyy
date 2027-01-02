@@ -181,7 +181,6 @@ class MotorDeMissoesNPC {
             const data = await res.json();
             
             if (data.success) {
-                this.notificarMissoesProntas(data.status);
                 this.renderizarMissao(data.status, npc_id, nome_npc, url_imagem);
             } else {
                 conteudo.innerHTML = `
@@ -282,7 +281,7 @@ class MotorDeMissoesNPC {
                 if (m.data.recompensas.gold) htmlRecompensas += `🪙 ${m.data.recompensas.gold} Ouro<br>`;
                 if (m.data.recompensas.itens) {
                     for (const [item, qtd] of Object.entries(m.data.recompensas.itens)) {
-                        const nomeBonito = item.replace(/_/g, ' ').toUpperCase();
+                        const nomeBonito = m.nomes_itens?.[item] || item.replace(/_/g, ' ').toUpperCase();
                         htmlRecompensas += `📦 ${nomeBonito} x${qtd}<br>`;
                     }
                 }
@@ -423,7 +422,7 @@ class MotorDeMissoesNPC {
                     const concluido =
                         item.concluido === true;
 
-                    const nomeBonito =
+                    const nomeBonito = m.nomes_itens?.[itemId] ||
                         itemId
                             .replace(/_/g, ' ')
                             .replace(/\b\w/g, letra =>
@@ -667,24 +666,6 @@ class MotorDeMissoesNPC {
         `;
     }
 
-    notificarMissoesProntas(status) {
-        const prontas = Array.isArray(status?.prontas_para_entrega)
-            ? status.prontas_para_entrega
-            : [];
-        if (!prontas.length || typeof window.alertaEldora !== 'function') return;
-
-        const missao = prontas[0];
-        const usuario = localStorage.getItem('jogadorEldoraID') || 'anonimo';
-        const chave = `eldora-missao-pronta-${usuario}-${missao.id}`;
-        if (localStorage.getItem(chave) === '1') return;
-        localStorage.setItem(chave, '1');
-        window.alertaEldora(
-            'Objetivo concluído',
-            `Você cumpriu os requisitos de “${missao.data.titulo}”. Fale com ${document.getElementById('npc-nome-missao')?.textContent || 'o NPC'} para prestar contas.`,
-            'sucesso'
-        );
-    }
-
     async tocarFalas(falas) {
         this.fecharModal();
         await window.EldoraDialogoRPG?.sequencia(falas);
@@ -798,8 +779,6 @@ class MotorDeMissoesNPC {
                 await window.carregarMeuPerfil();
             }
 
-            const usuario = localStorage.getItem('jogadorEldoraID') || 'anonimo';
-            localStorage.removeItem(`eldora-missao-pronta-${usuario}-${quest_id}`);
 
             this.interagir(npc_id, nome_npc, url_imagem);
         } else {
