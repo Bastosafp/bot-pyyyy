@@ -2771,17 +2771,6 @@ def handle_disconnect():
             broadcast=True
         )
 
-@socketio.on('pedirCuraCatedral')
-def curar_jogador_catedral(data):
-    player = _authenticated_socket_player(data.get('player_id'))
-    if not player:
-        return
-    player_id = player['char_id']
-    pdata = users_collection.find_one({"_id": ObjectId(player_id)})
-    if pdata:
-        users_collection.update_one({"_id": ObjectId(player_id)}, {"$set": {"current_hp": pdata.get('max_hp', 100)}})
-        emit('pocaoUsadaSucesso', {'player_id': player_id, 'msg': 'Cura Divina!', 'cor': '#2ecc71'}, broadcast=True)
-
 @socketio.on('sofrerDanoInvasao')
 def handle_sofrer_dano_invasao(dados):
     dados = dados if isinstance(dados, dict) else {}
