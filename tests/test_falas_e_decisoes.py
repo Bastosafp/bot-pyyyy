@@ -112,8 +112,10 @@ class TextoDaHistoria(unittest.TestCase):
             lista = historia_falas.falas("q14_selene_o_que_ela_guardava", "antes_de_decidir",
                                          {"q3_varek_provacao": caravana})
             return [texto for quem, texto in lista if quem == "Bento"]
-        self.assertEqual(bento(decisao_alma="ignorar"), ["Bento. Ninguém tinha perguntado."])
+        self.assertEqual(bento(decisao_alma="ignorar")[0], "Bento. Ninguém tinha perguntado.")
         self.assertIn("me deixou ir", bento(decisao_alma="libertar")[0])
+        for alma in ("ignorar", "libertar"):  # o pedido para Anselmo vem sempre
+            self.assertIn("meu pai", bento(decisao_alma=alma)[-1])
 
     def test_resumo_so_conta_o_que_ja_aconteceu(self):
         r = historia_falas.historia_ate_aqui(

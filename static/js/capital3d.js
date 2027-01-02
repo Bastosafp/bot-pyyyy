@@ -506,8 +506,9 @@
         intendente: { texto: 'Clã forte se faz com gente e com organização.', op: [['Abrir o clã', () => chamar('abrirTelaCla')]] },
         mercadora: { texto: 'Aqui um aventureiro vende e o outro compra.', op: [['Abrir o mercado', c => c.cena.abrirMercadoReal()]] },
         costureira: { texto: 'Traga seus fragmentos de skin e saia daqui com cara de lenda.', op: [['Ver as skins', c => { const o = objeto(c, q => /^icone_loja_skins/.test(q.texture?.key || '')); if (o) acionar(c, o, true); }]] },
-        anselmo: { texto: 'A sopa está no fogo e a sua cama está feita. Precisa de alguma coisa?', op: [
-            ['Perguntar do quarto', c => dizer(c, 'Era do meu mais velho. Ele servia na Guarda. Um dia te conto.')], ['Perguntar do sonho', c => dizer(c, 'Você fala dormindo. Assobia também. Nunca te ensinei esse assobio.')]] },
+        anselmo: { get texto() { return window.EldoraCenas?.bento() === 'contado' ? 'Hoje a sopa é a que o Bento gostava. Senta, come primeiro.' : 'A sopa está no fogo e a sua cama está feita. Precisa de alguma coisa?'; }, get op() { const b = window.EldoraCenas?.bento(); return [
+            b === 'contar' ? ['Contar sobre o Bento', () => window.EldoraCenas.contarBento(window.perfilDadosGlobais?.gender)]
+                : ['Perguntar do quarto', c => dizer(c, b ? 'É dos dois. Ele ia gostar de você. Ia esconder as suas botas, mas ia gostar.' : 'Era do meu mais velho. Saiu com uma caravana da Guarda faz dois invernos. Deixei a cama feita.')], ['Perguntar do sonho', c => dizer(c, 'Você fala dormindo. Assobia também. Nunca te ensinei esse assobio.')]]; } },
         barda: { texto: 'Puxe uma cadeira! O fogo está bom e a noite ainda tem muita história.', op: [['Conversar com os aventureiros', () => el('btn-chat-mapa')?.click()], ['Ouvir os rumores', c => dizer(c, 'Os viajantes juram que a estrada sussurra à noite. Desde que a caravana parou de chegar, ninguém quer passar por lá sem companhia.')]] }
     };
     function falar(c, id) {

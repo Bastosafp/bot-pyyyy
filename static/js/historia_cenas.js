@@ -96,5 +96,40 @@
         }
     }
 
-    window.EldoraCenas = { abertura, vaiAbrir };
+    // Depois que Bento diz o nome (q14), só o jogador pode contar a Anselmo.
+    // shortcut: lembrado só neste aparelho; em outro a conversa pode se repetir. Levar ao servidor se um dia valer prêmio.
+    const chaveBento = () => `eldora-bento-${localStorage.getItem('jogadorEldoraID') || ''}`;
+    function bento() {
+        if (window.perfilDadosGlobais?.quests?.q14_selene_o_que_ela_guardava?.status !== 'resgatada') return null;
+        return localStorage.getItem(chaveBento()) ? 'contado' : 'contar';
+    }
+
+    async function contarBento(genero) {
+        const A = 'Anselmo', filha = /^f/i.test(genero || '');
+        const fundo = abrirFundo();
+        fundo.className = 'quarto';
+        try {
+            await falar([
+                [A, 'Você entrou sem fazer barulho. Você só faz isso quando é coisa séria.'],
+            ]);
+            const jeito = await responder(['Eu encontrei o Bento.', 'O nome dele era Bento. Não era?', 'Senta um pouco, pai.']);
+            await falar([
+                ['', 'Anselmo para de enxugar a caneca.'],
+                [A, ['Encontrou onde? Não. Espera. Eu já sei pela sua cara.', 'Era. Ninguém diz esse nome aqui faz dois invernos.', 'Você nunca me chamou assim. Então é o Bento.'][jeito]],
+                [A, 'Eu ponho um prato a mais toda noite. Digo que é pra você repetir.'],
+                [A, 'Ele tinha medo do escuro, sabia? E foi ser guarda.'],
+                [A, 'Só me responde uma coisa. Ele estava sozinho?'],
+            ]);
+            const fim = await responder(['Não. Eu estava com ele.', 'Ele ainda guardava a estrada. Salvou um viajante.', 'Ele sentiu o cheiro da sua sopa.']);
+            await falar([
+                [A, ['Então está bom. Era só isso que eu queria saber.', 'Mesmo depois? É. É bem a cara dele.', 'Da sopa. Ele reclamava dela todo dia, aquele menino.'][fim]],
+                ['', 'Ele ri. Depois não ri mais. Você fica ali até passar.'],
+                [A, 'A estrada me levou um filho. E a praça me deu ' + (filha ? 'uma filha' : 'outro') + '.'],
+                [A, 'Deixa a capa na parede. O quarto é dos dois.'],
+            ]);
+            localStorage.setItem(chaveBento(), '1');
+        } finally { fundo.remove(); }
+    }
+
+    window.EldoraCenas = { abertura, vaiAbrir, bento, contarBento };
 })();
