@@ -917,6 +917,10 @@
                         <span><img src="/static/assets/loja/pocao-xp.svg" alt="" aria-hidden="true"></span>
                         <strong>${pocoesXpG} Poções Grandes de XP · ×2 por 60 min</strong>
                     </div>
+                    <div class="loja-premium-beneficio">
+                        <span><img src="https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/itens/incubadora_pet.png" alt="" aria-hidden="true"></span>
+                        <strong>Até 3 Incubadoras por mês · com 100, 500 e 1.500 vitórias</strong>
+                    </div>
                 </div>
             </div>
 
