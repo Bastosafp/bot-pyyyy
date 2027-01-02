@@ -1,0 +1,243 @@
+{% raw %}<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17120f">
+<meta name="robots" content="noindex">
+<title>Tesouro de Eldora</title>
+<link rel="icon" href="/static/assets/loja/bau-gemas.svg">
+<style>
+:root{--fundo:#17120f;--caixa:#241c17;--linha:#4d3c2a;--ouro:#f0c869;--texto:#f6ecd8;--fraco:#c9b898;--verde:#8fe08a;--erro:#ffb19c}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;min-height:100dvh;background:var(--fundo);color:var(--texto);font:17px/1.45 system-ui,'Segoe UI',Roboto,sans-serif;padding-bottom:calc(env(safe-area-inset-bottom) + 92px)}
+header{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 16px) 18px 10px}
+header img{width:40px;height:40px}
+h1{flex:1;margin:0;font:700 22px/1.15 Cinzel,Georgia,serif;color:var(--ouro)}
+h2{margin:22px 0 10px;font:700 17px/1.2 Cinzel,Georgia,serif;color:var(--ouro)}
+main{max-width:620px;margin:auto;padding:0 18px}
+main>section[hidden]{display:none}
+button,input{font:inherit;color:inherit}
+button{min-height:50px;padding:10px 16px;border:0;border-radius:10px;background:#3a2d22;font-weight:700;cursor:pointer;touch-action:manipulation}
+button.forte{background:linear-gradient(#f3d38a,#d9a94a);color:#23150a}
+button.perigo{background:#4a211c;color:#ffd2c6}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input{width:100%;min-height:52px;padding:10px 14px;border:1px solid #7a6242;border-radius:10px;background:#0f0b09}
+label{display:block;margin:16px 0 6px;color:var(--fraco);font-size:15px}
+.caixa{margin:0 0 12px;padding:14px;border-radius:12px;background:var(--caixa);box-shadow:inset 0 0 0 1px var(--linha)}
+.topo{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.topo b{font-size:19px;overflow-wrap:anywhere}
+.valor{color:var(--ouro);font-weight:700;white-space:nowrap}
+.fraco{color:var(--fraco);font-size:15px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.recibo{display:block;width:100%;margin-top:12px;padding:0;min-height:0;background:#0f0b09;overflow:hidden}
+.recibo img{display:block;width:100%;max-height:340px;object-fit:contain}
+.recibo span{display:block;padding:16px}
+.heroi{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font-weight:400}
+.heroi img{width:54px;height:54px;border-radius:50%;object-fit:cover;background:#0f0b09;flex:none}
+.heroi div{flex:1;min-width:0}
+.heroi b{display:block;font-size:18px;overflow-wrap:anywhere}
+.saldo{display:flex;align-items:center;gap:5px;font-weight:700;white-space:nowrap}
+.saldo img{width:22px;height:22px;border-radius:0;background:none}
+.fichas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fichas button{flex:1 0 74px;min-height:46px}
+.fichas button[aria-pressed=true]{background:var(--ouro);color:#23150a}
+.resumo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.resumo .caixa:first-child{grid-column:1/-1}
+.resumo strong{display:block;font-size:22px}
+.resumo .caixa:first-child strong{font-size:34px;color:var(--ouro)}
+.mes{display:flex;align-items:center;gap:10px;margin:8px 0 14px}
+.mes b{flex:1;text-align:center;font-size:18px}
+.mes b::first-letter{text-transform:uppercase}
+#motivos button{flex-basis:45%}
+ul{list-style:none;margin:0;padding:0}
+li.linha{padding:12px 0;border-bottom:1px solid var(--linha)}
+nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,1fr);background:#211914;border-top:1px solid var(--linha);padding:6px 6px calc(env(safe-area-inset-bottom) + 6px)}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:64px;background:none;color:var(--fraco);font-size:14px}
+nav button[aria-current]{background:#3d2f20;color:var(--ouro)}
+nav img{width:28px;height:28px}
+nav span{position:relative}
+#conta{position:absolute;left:calc(50% + 10px);top:-34px;min-width:22px;padding:0 6px;border-radius:11px;background:#d6303f;color:#fff;font-size:14px;line-height:22px}
+#aviso{position:fixed;left:18px;right:18px;bottom:calc(env(safe-area-inset-bottom) + 92px);max-width:584px;margin:auto;padding:14px 16px;border-radius:12px;background:#1f4024;color:#dfffdc;font-weight:600;box-shadow:0 10px 30px #000a}
+#aviso.erro{background:#54211a;color:#ffe0d8}
+#aviso:empty{display:none}
+dialog{width:min(440px,calc(100vw - 28px));padding:20px;border:1px solid #b98a3c;border-radius:14px;background:#1f1813;color:var(--texto)}
+dialog::backdrop{background:#000b}
+dialog p{margin:0 0 6px}
+dialog .grande{font-size:20px;font-weight:700}
+#ver{width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:#000}
+#ver div{width:100%;height:100%;overflow:auto}
+#ver img{display:block;width:100%;min-height:100%;object-fit:contain}
+#ver button{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 18px)}
+</style>
+</head>
+<body>
+<header><img src="/static/assets/loja/bau-gemas.svg" alt=""><h1>Tesouro de Eldora</h1><button id="sair" type="button">Sair</button></header>
+<main>
+  <section id="t-pedidos"><div id="pedidos"><p class="fraco">Carregando pedidos...</p></div><button id="atualizar" type="button" style="width:100%">Atualizar pedidos</button></section>
+  <section id="t-dar" hidden>
+    <form id="busca"><label for="nome">Nome do herói</label><input id="nome" type="search" autocomplete="off" autocapitalize="words" enterkeyhint="search" maxlength="40"><button class="forte" style="width:100%;margin-top:10px">Procurar</button></form>
+    <div id="achados" style="margin-top:16px"></div>
+    <form id="envio" hidden>
+      <div id="escolhido"></div>
+      <label for="qtd">Quantas Gemas</label><input id="qtd" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off">
+      <div class="fichas" id="valores"></div>
+      <label for="motivo">Motivo</label><input id="motivo" maxlength="120" autocomplete="off">
+      <div class="fichas" id="motivos"></div>
+      <button class="forte" style="width:100%;margin-top:18px">Entregar Gemas</button>
+      <div class="par"><button type="button" id="outro">Outro herói</button><button type="button" id="retirar" class="perigo">Retirar Gemas</button></div>
+    </form>
+  </section>
+  <section id="t-historico" hidden>
+    <div class="mes"><button type="button" id="antes" aria-label="Mês anterior">‹</button><b id="mes"></b><button type="button" id="depois" aria-label="Próximo mês">›</button></div>
+    <div id="historico"></div>
+  </section>
+</main>
+<div id="aviso" role="status"></div>
+<nav aria-label="Telas">
+  <button type="button" data-tela="pedidos" aria-current="page"><img src="/static/assets/loja/pedidos.svg" alt=""><span>Pedidos<i id="conta" hidden></i></span></button>
+  <button type="button" data-tela="dar"><img src="/static/assets/loja/gema.svg" alt=""><span>Dar Gemas</span></button>
+  <button type="button" data-tela="historico"><img src="/static/assets/loja/cofre-real-gemas.svg" alt=""><span>Histórico</span></button>
+</nav>
+<dialog id="caixa"></dialog>
+<dialog id="ver"><div><img alt="Comprovante"></div><button type="button" class="forte">Fechar</button></dialog>
+<script>
+(() => {
+'use strict';
+const el = id => document.getElementById(id);
+const novo = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
+const botao = (texto, classe, acao) => { const b = novo('button', classe, texto); b.type = 'button'; b.onclick = acao; return b; };
+const reais = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const num = n => Number(n).toLocaleString('pt-BR');
+const quando = iso => iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) : '';
+let relogio;
+const avisar = (texto, erro = false) => { const a = el('aviso'); a.textContent = texto; a.className = erro ? 'erro' : ''; clearTimeout(relogio); relogio = setTimeout(() => { a.textContent = ''; }, erro ? 7000 : 4500); };
+
+async function pedir(url, corpo) {
+  let r, d;
+  try { r = await fetch(url, corpo === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); d = await r.json(); }
+  catch (_) { const e = new Error('Sem resposta do servidor. Veja a internet e tente de novo.'); e.semResposta = true; throw e; }
+  if (r.status === 401) { location.href = '/admin/tesouro'; throw new Error('Entre de novo.'); }
+  if (!d.success) { const e = new Error(d.error || 'Não deu certo.'); e.semResposta = r.status >= 500; throw e; }
+  return d;
+}
+
+// pergunta antes de qualquer coisa que mexe em dinheiro ou Gemas; com campo, devolve o texto digitado
+function perguntar(linhas, sim, classe = 'forte', campo) {
+  return new Promise(ok => {
+    const c = el('caixa'); c.replaceChildren(...linhas.map(([t, k]) => novo('p', k, t)));
+    let entrada; if (campo) { const l = novo('label', '', campo); l.htmlFor = 'campo'; entrada = novo('input'); entrada.id = 'campo'; entrada.maxLength = 200; c.append(l, entrada); }
+    const par = novo('div', 'par'); let resposta = false;
+    par.append(botao('Voltar', '', () => c.close()), botao(sim, classe, () => { resposta = campo ? entrada.value.trim() || 'Pagamento não encontrado' : true; c.close(); })); c.append(par);
+    c.onclose = () => ok(resposta); c.showModal();
+  });
+}
+
+// ---------- pedidos ----------
+let ocupado = false;
+function cartao(p) {
+  const c = novo('article', 'caixa'), topo = novo('div', 'topo'); topo.append(novo('b', '', p.personagem_nome || 'Aventureiro'), novo('span', 'valor', p.valor_formatado)); c.append(topo);
+  c.append(novo('div', '', p.tipo_produto === 'gemas' ? `${num(p.gemas)} Gemas` : p.pacote_nome));
+  const vencido = p.status === 'aguardando_pagamento' && p.expira_em && new Date(p.expira_em) < new Date();
+  c.append(novo('div', 'fraco', `Pedido ${p.codigo}, ${quando(p.criado_em)}${vencido ? '. O prazo já venceu' : ''}`));
+  if (p.tem_comprovante) {
+    const url = '/admin/api/premium/comprovante/' + encodeURIComponent(p.codigo), pdf = p.comprovante.mime_type === 'application/pdf';
+    const r = botao('', 'recibo', () => { if (pdf) { location.href = url; return; } el('ver').querySelector('img').src = url; el('ver').showModal(); });
+    if (pdf) r.append(novo('span', '', 'Abrir comprovante em PDF')); else { const i = novo('img'); i.src = url; i.alt = 'Comprovante. Toque para ampliar'; i.loading = 'lazy'; r.append(i); } c.append(r);
+  }
+  const par = novo('div', 'par'); par.append(botao('Recusar', 'perigo', () => decidir(p, false)), botao('Aprovar', 'forte', () => decidir(p, true))); c.append(par);
+  return c;
+}
+async function carregarPedidos() {
+  const caixa = el('pedidos');
+  try {
+    const { pedidos } = await pedir('/admin/api/premium/pedidos?limite=200'), conferir = pedidos.filter(p => p.status !== 'aguardando_pagamento'), espera = pedidos.filter(p => p.status === 'aguardando_pagamento');
+    caixa.replaceChildren();
+    el('conta').hidden = !conferir.length; el('conta').textContent = conferir.length;
+    if (!pedidos.length) caixa.append(novo('p', 'fraco', 'Nenhum pedido agora. Quando alguém comprar na loja, ele aparece aqui.'));
+    if (conferir.length) caixa.append(novo('h2', '', 'Para conferir'), ...conferir.map(cartao));
+    if (espera.length) caixa.append(novo('h2', '', 'Ainda sem comprovante'), ...espera.map(cartao));
+  } catch (e) { caixa.replaceChildren(novo('p', 'fraco', e.message)); }
+}
+async function decidir(p, aprovar) {
+  if (ocupado) return;
+  const oque = p.tipo_produto === 'gemas' ? `${num(p.gemas)} Gemas` : p.pacote_nome;
+  const r = aprovar
+    ? await perguntar([[`O Pix de ${p.valor_formatado} já caiu no seu banco?`, 'grande'], [`${p.personagem_nome} vai receber: ${oque}.`], ['Comprovante pode ser falso. Confira no app do banco.', 'fraco']], 'Sim, aprovar')
+    : await perguntar([[`Recusar o pedido de ${p.personagem_nome}?`, 'grande'], [`${oque}, ${p.valor_formatado}`]], 'Recusar', 'perigo', 'Motivo (o jogador vai ver)');
+  if (!r) return;
+  ocupado = true; avisar('Enviando...');
+  try { await pedir('/admin/api/premium/' + (aprovar ? 'aprovar' : 'recusar'), aprovar ? { codigo_pedido: p.codigo } : { codigo_pedido: p.codigo, motivo: r }); avisar(aprovar ? `Pronto. ${p.personagem_nome} recebeu ${oque}.` : 'Pedido recusado.'); }
+  catch (e) { avisar(e.message, true); }
+  ocupado = false; carregarPedidos();
+}
+
+// ---------- dar Gemas ----------
+let heroi = null, chave = null; // a chave só muda depois da resposta: repetir o mesmo envio não entrega duas vezes
+function linhaHeroi(h, toque) {
+  const b = novo(toque ? 'button' : 'div', 'heroi caixa'), foto = novo('img'), meio = novo('div'), s = novo('span', 'saldo'), g = novo('img');
+  foto.src = h.foto; foto.alt = ''; foto.onerror = () => { foto.onerror = null; foto.src = '/static/images/app/icon-192.png'; }; g.src = '/static/assets/loja/gema.svg'; g.alt = 'Gemas';
+  meio.append(novo('b', '', h.nome), novo('span', 'fraco', `${h.classe}, nível ${h.nivel}${h.premium_ate ? ', Premium' : ''}`)); s.append(g, num(h.gemas)); b.append(foto, meio, s);
+  if (toque) { b.type = 'button'; b.onclick = toque; } return b;
+}
+function escolher(h) { heroi = h; chave = null; el('busca').hidden = el('achados').hidden = !!h; el('envio').hidden = !h; if (h) el('escolhido').replaceChildren(linhaHeroi(h)); }
+el('busca').onsubmit = async ev => {
+  ev.preventDefault(); el('nome').blur(); const lugar = el('achados'); lugar.replaceChildren(novo('p', 'fraco', 'Procurando...'));
+  try { const { herois } = await pedir('/admin/api/tesouro/buscar', { nome: el('nome').value }); lugar.replaceChildren(...(herois.length ? herois.map(h => linhaHeroi(h, () => escolher(h))) : [novo('p', 'fraco', 'Nenhum herói com esse nome.')])); }
+  catch (e) { lugar.replaceChildren(novo('p', 'fraco', e.message)); }
+};
+const fichas = (id, campo, lista) => lista.forEach(v => el(id).append(botao(String(v), '', () => { el(campo).value = v; })));
+fichas('valores', 'qtd', [10, 50, 100, 500]); fichas('motivos', 'motivo', ['Prêmio', 'Sorteio', 'Pagou por fora', 'Correção']);
+el('qtd').oninput = () => { el('qtd').value = el('qtd').value.replace(/\D/g, ''); };
+async function enviar(sinal) {
+  const qtd = parseInt(el('qtd').value, 10) || 0, motivo = el('motivo').value.trim();
+  if (ocupado) return; if (!qtd) { avisar('Escolha quantas Gemas.', true); return; } if (motivo.length < 3) { avisar('Escreva o motivo.', true); return; }
+  const nome = heroi.nome, fica = heroi.gemas + sinal * qtd;
+  if (!await perguntar([[sinal > 0 ? `Entregar ${num(qtd)} Gemas para ${nome}?` : `Retirar ${num(qtd)} Gemas de ${nome}?`, 'grande'], [`Saldo: ${num(heroi.gemas)} → ${num(fica)}`], ['Motivo: ' + motivo, 'fraco']], sinal > 0 ? 'Entregar' : 'Retirar', sinal > 0 ? 'forte' : 'perigo')) return;
+  const pacote = JSON.stringify([heroi.id, sinal * qtd, motivo]); if (!chave || chave.pacote !== pacote) chave = { pacote, id: crypto.randomUUID() };
+  ocupado = true; avisar('Enviando...');
+  try {
+    const d = await pedir('/admin/api/tesouro/dar', { heroi_id: heroi.id, quantidade: sinal * qtd, motivo, chave: chave.id });
+    avisar(`Pronto. ${d.nome} agora tem ${num(d.saldo)} Gemas.`); el('qtd').value = el('motivo').value = ''; escolher({ ...heroi, gemas: d.saldo });
+  } catch (e) { if (!e.semResposta) chave = null; avisar(e.semResposta ? e.message + ' Pode tocar de novo: não entrega em dobro.' : e.message, true); }
+  ocupado = false;
+}
+el('envio').onsubmit = ev => { ev.preventDefault(); enviar(1); };
+el('retirar').onclick = () => enviar(-1);
+el('outro').onclick = () => { escolher(null); el('achados').replaceChildren(); el('nome').value = ''; el('nome').focus(); };
+
+// ---------- histórico ----------
+const agora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })); let mes = new Date(agora.getFullYear(), agora.getMonth(), 1);
+async function carregarHistorico() {
+  const pedido = mes, lugar = el('historico'); el('mes').textContent = mes.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); el('depois').disabled = mes.getFullYear() === agora.getFullYear() && mes.getMonth() === agora.getMonth();
+  lugar.replaceChildren(novo('p', 'fraco', 'Carregando...'));
+  try {
+    const d = await pedir('/admin/api/tesouro/historico', { mes: `${mes.getFullYear()}-${String(mes.getMonth() + 1).padStart(2, '0')}` }); if (pedido !== mes) return;
+    const r = novo('div', 'resumo'); for (const [t, v] of [['Vendido no mês', reais(d.total_centavos)], ['Vendas', num(d.vendas)], ['Gemas dadas', num(d.gemas_dadas)]]) { const c = novo('div', 'caixa'); c.append(novo('span', 'fraco', t), novo('strong', '', v)); r.append(c); }
+    const ul = novo('ul'); for (const l of d.linhas) {
+      const li = novo('li', 'linha'), t = novo('div', 'topo'); t.append(novo('b', '', l.nome || 'Herói'), novo('span', 'valor', l.tipo === 'venda' ? reais(l.centavos) : `${l.gemas > 0 ? '+' : ''}${num(l.gemas)} Gemas`));
+      li.append(t, novo('div', 'fraco', `${l.tipo === 'venda' ? 'Comprou ' + l.produto : l.motivo}, ${quando(l.em)}`)); ul.append(li);
+    }
+    lugar.replaceChildren(r, d.linhas.length ? ul : novo('p', 'fraco', 'Nada neste mês.'));
+  } catch (e) { if (pedido === mes) lugar.replaceChildren(novo('p', 'fraco', e.message)); }
+}
+const mudar = n => { mes = new Date(mes.getFullYear(), mes.getMonth() + n, 1); carregarHistorico(); };
+el('antes').onclick = () => mudar(-1); el('depois').onclick = () => mudar(1);
+
+// ---------- telas ----------
+document.querySelectorAll('nav button').forEach(b => { b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(o => o === b ? o.setAttribute('aria-current', 'page') : o.removeAttribute('aria-current'));
+  for (const t of ['pedidos', 'dar', 'historico']) el('t-' + t).hidden = t !== b.dataset.tela;
+  scrollTo(0, 0); if (b.dataset.tela === 'pedidos') carregarPedidos(); if (b.dataset.tela === 'historico') carregarHistorico();
+}; });
+el('atualizar').onclick = carregarPedidos;
+el('sair').onclick = async () => { if (await perguntar([['Sair do Tesouro?', 'grande'], ['Você vai precisar da senha para entrar de novo.']], 'Sair')) { await fetch('/admin/logout').catch(() => {}); location.href = '/admin/tesouro'; } };
+el('ver').querySelector('button').onclick = () => el('ver').close();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !el('t-pedidos').hidden && !ocupado && !el('caixa').open && !el('ver').open) carregarPedidos(); });
+carregarPedidos();
+})();
+</script>
+</body>
+</html>{% endraw %}

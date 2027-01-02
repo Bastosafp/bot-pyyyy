@@ -1,5 +1,6 @@
 # rotas/admin.py
 import os
+import time
 import traceback
 
 from functools import wraps
@@ -47,6 +48,20 @@ ADMIN_PASSWORD_HASH = str(
 ).strip()
 
 
+# shortcut: conta os erros de todo mundo junto, porque o servidor não vê o IP real atrás do nginx; separar por IP quando vir.
+MAX_ERROS_LOGIN, JANELA_LOGIN = 10, 900
+_erros_login = []
+
+
+def _login_travado():
+    _erros_login[:] = [quando for quando in _erros_login if time.time() - quando < JANELA_LOGIN]
+    return len(_erros_login) >= MAX_ERROS_LOGIN
+
+
+def _pagina_inicial():
+    return url_for("admin_bp.tesouro" if request.args.get("ir") == "tesouro" else "admin_bp.abrir_painel_admin")
+
+
 def admin_required(funcao):
 
     @wraps(funcao)
@@ -69,7 +84,8 @@ def admin_required(funcao):
 
             return redirect(
                 url_for(
-                    "admin_bp.admin_login"
+                    "admin_bp.admin_login",
+                    ir="tesouro" if request.path == "/admin/tesouro" else None,
                 )
             )
 
@@ -133,6 +149,14 @@ def admin_login():
             )
 
 
+        elif _login_travado():
+
+            erro = (
+                "Muitas tentativas. "
+                "Aguarde 15 minutos."
+            )
+
+
         elif (
             usuario == ADMIN_USERNAME
             and check_password_hash(
@@ -141,7 +165,11 @@ def admin_login():
             )
         ):
 
+            _erros_login.clear()
+
             session.clear()
+
+            session.permanent = True
 
             session[
                 "eldora_admin_autenticado"
@@ -153,13 +181,13 @@ def admin_login():
 
 
             return redirect(
-                url_for(
-                    "admin_bp.abrir_painel_admin"
-                )
+                _pagina_inicial()
             )
 
 
         else:
+
+            _erros_login.append(time.time())
 
             erro = (
                 "Usuário ou senha incorretos."
@@ -191,21 +219,34 @@ def admin_logout():
 
 # --- ROTAS DE GESTÃO DO PASSE E RECURSOS ---
 
-@admin_bp.route('/admin/add_gems/<nome_personagem>/<int:quantidade>')
+@admin_bp.route('/admin/tesouro')
 @admin_required
-def admin_add_gems(nome_personagem, quantidade):
-    pdata = users_collection.find_one({"character_name": nome_personagem})
-    if pdata:
-        nova_quantidade = pdata.get("gems", 0) + quantidade
-        users_collection.update_one(
-            {"_id": pdata["_id"]}, 
-            {"$set": {"gems": nova_quantidade}}
-        )
-        return jsonify({
-            "status": "success", 
-            "msg": f"💎 {quantidade} Gemas enviadas para {nome_personagem}! Saldo total: {nova_quantidade}"
-        })
-    return jsonify({"status": "error", "msg": "Personagem não encontrado!"}), 404
+def tesouro():
+    return render_template('admin_tesouro.html')
+
+
+@admin_bp.route('/admin/api/tesouro/<acao>', methods=['POST'])
+@admin_required
+def api_tesouro(acao):
+    from modules import tesouro as regras
+    from modules.market_manager import MarketError
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return jsonify({"success": False, "error": "Dados inválidos."}), 400
+    try:
+        if acao == 'buscar':
+            return jsonify({"success": True, "herois": regras.buscar(dados.get('nome'))})
+        if acao == 'dar':
+            return jsonify({"success": True, **regras.dar_gemas(dados.get('heroi_id'), dados.get('quantidade'), dados.get('motivo'),
+                                                                dados.get('chave'), session.get('eldora_admin_usuario', 'admin'))})
+        if acao == 'historico':
+            return jsonify({"success": True, **regras.historico(dados.get('mes'))})
+        return jsonify({"success": False, "error": "Ação desconhecida."}), 404
+    except MarketError as erro:
+        return jsonify({"success": False, "error": str(erro)}), 400
+    except Exception:
+        traceback.print_exc()
+        return jsonify({"success": False, "error": "O servidor não respondeu direito. Confira o histórico antes de repetir."}), 500
 
 @admin_bp.route('/admin/add_xp/<nome_personagem>/<int:quantidade>')
 @admin_required
