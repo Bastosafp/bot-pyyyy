@@ -65,11 +65,17 @@
       grupo, ossos: O, corpo, contorno, recomecar() { atual = null; }, segurar() {}, vestir() {}, soltar() { esq.dispose(); },
       mover(nome, dt, direto) {
         nome = LADINHO[nome] || nome; if (nome !== atual) { atual = nome; if (DURA[nome]) relogio = 0; } relogio += dt;
-        const pose = MOVIMENTOS[nome](direto === undefined ? relogio : direto), k = direto === undefined ? 1 - Math.exp(-dt * (DURA[nome] ? 28 : 13)) : 1; solto += ((pose.livre || 0) - solto) * k;
+        const pose = MOVIMENTOS[nome](direto === undefined ? relogio : direto), k = direto === undefined ? 1 - Math.exp(-dt * (DURA[nome] ? 28 : 13)) : 1; if (modelo.rasteja) rastejar(pose, nome, direto === undefined ? relogio : direto); solto += ((pose.livre || 0) - solto) * k;
         for (const n of nomes) { const [x, y, z] = pose[n] || [0, 0, 0], d = n === 'pescoco' || n === 'cabeca' ? dobra : 1; q.setFromEuler(e.set(x * d, y * d, z * d)); if (torto[n]) q.multiply(torto[n]); if (desfaz[n]) q.premultiply(desfaz[n]); firme[n].slerp(q, k); O[n].quaternion.copy(firme[n]); }
         chao(pose.pula || 0); return pose;
       }
     };
+  }
+  // lagarta: sem patas que andam; o meio do corpo sobe e desce para ir adiante
+  function rastejar(pose, nome, t) {
+    for (const s of 'ED') for (const p of 'ft') for (const n of '123') delete pose[p + n + s];
+    const anda = nome === 'andar' || nome === 'correr', h = anda ? .17 * (1 - Math.cos(t * (nome === 'correr' ? 11 : 7))) : .02 * (1 + S(t * 2)), c = pose.corpo || [0, 0, 0], q = pose.peito || [0, 0, 0], r = pose.rabo || [0, 0, 0];
+    if (anda) pose.livre = pose.pula = 0; pose.corpo = [c[0] - h, c[1], 0]; pose.peito = [q[0] + 2 * h, q[1], 0]; pose.rabo = [r[0] * .5 - h * .6, r[1], 0];
   }
   window.Bicho = { criar, MOVIMENTOS };
 })();

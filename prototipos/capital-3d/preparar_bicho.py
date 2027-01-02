@@ -25,7 +25,11 @@ BICHOS.update({
     'caida': [-.25, .12], 'firme': .45, 'ondeCabeca': lambda x, y, z: passa(z + .5 * (y - 1.3), .7, 1), 'ondePescoco': lambda x, y, z: passa(z, .3, .7)},
   'mob_basilisco_jovem': {'meio': {'corpo': (0, .85, -.5), 'peito': (0, .8, 0), 'pescoco': (0, .9, .25), 'cabeca': (0, 1.2, .52)}, 'grosso': {'f': (.19, .24), 't': (.2, .28)}, 'alto': (.95, .62), 'barriga': .34,
     'f': [(.34, .76, .2), (.42, .48, .12), (.42, .2, .3), (.42, 0, .45)], 't': [(.32, .85, -.56), (.38, .52, -.42), (.38, .27, -.72), (.4, 0, -.6)], 'rabo': [(.05, .78, -.85), (.38, .75, -1.2), (.8, .7, -1.63)], 'grossoRabo': (.34, .22),
-    'caida': [-.25, -.05], 'firme': .7, 'ondeCabeca': lambda x, y, z: passa(y + .5 * (z - .4), 1.05, 1.3), 'ondePescoco': lambda x, y, z: passa(y + .6 * (z - .3), .82, 1.08)}})
+    'caida': [-.25, -.05], 'firme': .7, 'ondeCabeca': lambda x, y, z: passa(y + .5 * (z - .4), 1.05, 1.3), 'ondePescoco': lambda x, y, z: passa(y + .6 * (z - .3), .82, 1.08)},
+  # rasteja = lagarta: as patinhas não têm osso que pese (alto e barriga abaixo do chão) e o corpo anda se curvando
+  'mob_verme_de_seda': {'meio': {'corpo': (0, .7, -.8), 'peito': (0, .75, .15), 'pescoco': (0, .85, .7), 'cabeca': (0, 1.15, 1.15)}, 'grosso': {'f': (.01, .01), 't': (.01, .01)}, 'alto': (-1, -2), 'barriga': -1,
+    'f': [(.45, .5, .8), (.45, .3, .8), (.45, .12, .8), (.45, 0, .8)], 't': [(.45, .5, -.85), (.45, .3, -.85), (.45, .12, -.85), (.45, 0, -.85)], 'rabo': [(0, .7, -1.25), (0, .7, -1.55), (0, .85, -1.8)], 'grossoRabo': (1.2, 1),
+    'ondeRabo': lambda x, y, z: passa(z, -1.05, -1.4), 'caida': [0, .6], 'firme': .5, 'rasteja': True, 'ondeCabeca': lambda x, y, z: passa(z, 1.15, 1.42) * passa(y, .62, .88), 'ondePescoco': lambda x, y, z: passa(z + .5 * (y - 1), .55, 1.05)}})
 OSSOS = ['corpo', 'peito', 'pescoco', 'cabeca', 'rabo', 'rabo2'] + [p + n + s for s in 'ED' for p in 'ft' for n in '123']
 
 def endireitar(v):
@@ -65,13 +69,20 @@ def pesos(v, arestas, cor, j):
     juntas = {n: list(p) for n, p in j['meio'].items()}; juntas.update(rabo=list(r0), rabo2=list(r1), ponta=list(r2))
     for s, l in (('E', 1), ('D', -1)):
         for p in 'ft': juntas.update({p + str(n + 1) + s: [q[0] * l, q[1], q[2]] for n, q in enumerate(j[p])})
-    return ordem, w, {**{k: j[k] for k in ('caida', 'firme') if k in j}, 'patas': True, 'ossos': OSSOS, 'juntas': juntas}
+    return ordem, w, {**{k: j[k] for k in ('caida', 'firme', 'rasteja') if k in j}, 'patas': True, 'ossos': OSSOS, 'juntas': juntas}
+
+def olhos_vivos(p, cor):
+    """Os olhos vieram como dois buracos escuros: ganham íris cor de mel e um brilho."""
+    for l in (-1, 1):
+        k = (cor.max(1) < .3) & (p[:, 0] * l > .2) & (p[:, 2] > 1.1) & (p[:, 1] > .95) & (p[:, 1] < 1.5); c = np.median(p[k], 0); r = np.percentile(np.linalg.norm(p[k] - c, axis=1), 80); d = lambda x, y: np.hypot(p[:, 0] - c[0] - x * r, p[:, 1] - c[1] - y * r) / r; perto = (np.linalg.norm(p - c, axis=1) < r * 1.3) & (cor.max(1) < .6)
+        iris = perto & (d(0, 0) < .85) & (d(0, .22) > .62); cor[iris] = (.72, .42, .1); cor[perto & (d(-.28, .38) < .24)] = (1, 1, .97); cor[perto & (d(.3, -.3) < .1)] = (1, .93, .75); print('olho', c.round(2), round(r, 2))
 
 def bicho(entrada, nome, tri=5000, lado=512):
     m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = endireitar(np.asarray(m.vertices, float)), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
     if 'espinha' in BICHOS[nome]: v = esticar(v * 2, *BICHOS[nome]['espinha']) / 2
     f = pm.so_pele(v, f, chao=True); o = trimesh.Trimesh(v * 2, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1)
     cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]; o.merge_vertices(merge_tex=True, merge_norm=True)
+    if nome == 'mob_verme_de_seda': olhos_vivos(pts, cor)
     ilhas = trimesh.graph.connected_component_labels(o.face_adjacency, len(o.faces)); n = np.bincount(ilhas); print('ilhas', len(n), 'maiores', np.sort(n)[-6:]); o.update_faces(n[ilhas] >= 400); o.remove_unreferenced_vertices()  # lascas soltas de pelo viravam triângulos pretos
     print(nome, *pm.rigido(o, nome, tri, lado, pts, nor, cor, {**BICHOS[nome], 'pesos': pesos}))
     n = f'modelos/{nome}'; d = json.load(open(n + '.json')); d['pintura'] = hashlib.md5(open(n + '.webp', 'rb').read()).hexdigest()[:8]; json.dump(d, open(n + '.json', 'w'))
