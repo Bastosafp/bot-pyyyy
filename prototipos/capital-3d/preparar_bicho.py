@@ -30,6 +30,9 @@ BICHOS.update({
   'mob_verme_de_seda': {'meio': {'corpo': (0, .7, -.8), 'peito': (0, .75, .15), 'pescoco': (0, .85, .7), 'cabeca': (0, 1.15, 1.15)}, 'grosso': {'f': (.01, .01), 't': (.01, .01)}, 'alto': (-1, -2), 'barriga': -1,
     'f': [(.45, .5, .8), (.45, .3, .8), (.45, .12, .8), (.45, 0, .8)], 't': [(.45, .5, -.85), (.45, .3, -.85), (.45, .12, -.85), (.45, 0, -.85)], 'rabo': [(0, .7, -1.25), (0, .7, -1.55), (0, .85, -1.8)], 'grossoRabo': (1.2, 1),
     'ondeRabo': lambda x, y, z: passa(z, -1.05, -1.4), 'caida': [0, .6], 'firme': .5, 'rasteja': True, 'ondeCabeca': lambda x, y, z: passa(z, 1.15, 1.42) * passa(y, .62, .88), 'ondePescoco': lambda x, y, z: passa(z + .5 * (y - 1), .55, 1.05)}})
+BICHOS['mob_javali_com_presas'] = {'meio': {'corpo': (0, 1, -.5), 'peito': (0, 1.05, .1), 'pescoco': (0, 1.15, .5), 'cabeca': (0, 1.1, .8)}, 'grosso': {'f': (.24, .3), 't': (.24, .32)}, 'alto': (.72, .44), 'barriga': .32,
+  'f': [(.4, .74, .42), (.37, .42, .44), (.35, .2, .5), (.35, 0, .56)], 't': [(.4, .72, -.52), (.37, .42, -.62), (.35, .2, -.62), (.35, 0, -.56)], 'rabo': [(0, 1.12, -.86), (0, .9, -1.18), (0, .6, -1.34)], 'grossoRabo': (.34, .24),
+  'ondeRabo': lambda x, y, z: passa(z, -.84, -.93), 'caida': [-.3, 0], 'firme': .5, 'refaz': 1, 'ondeCabeca': lambda x, y, z: passa(z - .12 * (y - 1), .66, .88), 'ondePescoco': lambda x, y, z: passa(z, .25, .62)}
 OSSOS = ['corpo', 'peito', 'pescoco', 'cabeca', 'rabo', 'rabo2'] + [p + n + s for s in 'ED' for p in 'ft' for n in '123']
 
 def endireitar(v):
@@ -80,8 +83,9 @@ def olhos_vivos(p, cor):
 def bicho(entrada, nome, tri=5000, lado=512):
     m = trimesh.load(entrada, force='mesh', process=False); v, f, uv = endireitar(np.asarray(m.vertices, float)), np.asarray(m.faces), np.asarray(m.visual.uv); img = np.asarray(m.visual.material.baseColorTexture.convert('RGB'), float) / 255; H, L = img.shape[:2]
     if 'espinha' in BICHOS[nome]: v = esticar(v * 2, *BICHOS[nome]['espinha']) / 2
-    f = pm.so_pele(v, f, chao=True); o = trimesh.Trimesh(v * 2, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1)
-    cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]; o.merge_vertices(merge_tex=True, merge_norm=True)
+    refaz = BICHOS[nome].get('refaz'); nova = pm.refazer(v, f, refaz) if refaz else None  # pele nova e fechada: tapa os furinhos da crina
+    f = pm.so_pele(v, f, chao=True, lados=bool(refaz)); o = trimesh.Trimesh(v * 2, f, process=False); pts, fi = trimesh.sample.sample_surface(o, 600000, seed=1); q = (uv[f[fi]] * trimesh.triangles.points_to_barycentric(o.triangles[fi], pts)[..., None]).sum(1)
+    cor = img[np.clip(((1 - q[:, 1]) * H).astype(int), 0, H - 1), np.clip((q[:, 0] * L).astype(int), 0, L - 1)]; nor = o.face_normals[fi]; o = trimesh.Trimesh(np.asarray(nova.vertices) * 2, nova.faces, process=False) if refaz else o; o.merge_vertices(merge_tex=True, merge_norm=True)
     if nome == 'mob_verme_de_seda': olhos_vivos(pts, cor)
     ilhas = trimesh.graph.connected_component_labels(o.face_adjacency, len(o.faces)); n = np.bincount(ilhas); print('ilhas', len(n), 'maiores', np.sort(n)[-6:]); o.update_faces(n[ilhas] >= 400); o.remove_unreferenced_vertices()  # lascas soltas de pelo viravam triângulos pretos
     print(nome, *pm.rigido(o, nome, tri, lado, pts, nor, cor, {**BICHOS[nome], 'pesos': pesos}))
