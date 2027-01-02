@@ -98,9 +98,11 @@ window.criarTerreno = function (d) {
     const im = g.getImageData(0, 0, n, n), gr = O.TEX.grama(), tg = gr.map.image, li = v => ((v % tg.width) + tg.width) % tg.width | 0;
     for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const q = v => (v / e - LADO / 2) * .043 * tg.width; im.data[(z * n + x) * 4 + 2] = Math.min(255, 510 * Math.pow(tg.data[(li(q(z)) * tg.width + li(q(x))) * 4 + 1] / 255, 2.2)); } // manchas largas do gramado
     g.globalCompositeOperation = 'copy'; g.putImageData(im, 0, 0); const mascara = new T.CanvasTexture(c); mascara.flipY = false;
+    if (matchMedia('(pointer: coarse)').matches) gr.map.anisotropy = 1; // no celular, o filtro caro do gramado custava 1 ms por quadro
     const te = texTerra(), laje = d.piso && texLaje(), margem = Rio.margem, M = O.ajustar(new T.MeshStandardMaterial({ roughness: .95, map: gr.map, normalMap: te.normalMap, vertexColors: true }), { recorte: false });
     // cor do vértice: vermelho = quanto é pedra, verde = quanto é neve, azul = altura (para a pedra não esticar na encosta)
-    const pintura = perto => s => {
+    const LARGO = p => `sin(${p}.x*.13+sin(${p}.y*.09)*2.)*sin(${p}.y*.11+sin(${p}.x*.08+1.)*2.)`;
+    const pintura = perto => s => { // no leve, nuvem e manchas largas são contadas só nos cantos da malha, e a pedra só onde há pedra
       Object.assign(s.uniforms, { uTempo: O.U.tempo, tTer: { value: te.map }, tMas: { value: mascara }, tMargem: { value: margem } }); if (d.piso) Object.assign(s.uniforms, { tPiso: { value: d.piso }, tLaje: { value: laje.map } });
       s.fragmentShader = 'uniform sampler2D tTer,tMas,tPiso,tLaje; float misto;\n' + O.NUVEM + GLSL + s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
         float grama=gramaRio(vUv); if(grama<0.) discard;
@@ -108,10 +110,15 @@ window.criarTerreno = function (d) {
         vec3 mk=texture2D(tMas,vUv/${LADO.toFixed(1)}+.5).rgb; float onda=mk.b*.5, borda=g1.g*3.2-.42;
         misto=smoothstep(.4,.62,mk.r+borda*.34);${d.piso ? ` vec3 ps=texture2D(tPiso,(vUv+${(39 + .325).toFixed(3)})/78.65).rgb; misto=1.-smoothstep(.38,.6,ps.b+borda*.3); vec3 lj=mapTexelToLinear(texture2D(tLaje,vUv*.12)).rgb; te=mix(te,lj*vec3(.6,.575,.55),smoothstep(.36,.62,ps.r+borda*.3)); te=mix(te,vec3(.62,.27,.035)*(.35+tc.g*1.1),smoothstep(.2,.55,ps.g+borda*.4)*.8);` : ''}
         vec3 gm=g1*${vec(d.grama || [1.02, 1.3, .72])}*(.72+onda*3.6);${d.folhas ? ` gm=mix(gm,vec3(.2,.105,.04)*(.3+g1.g*5.),smoothstep(.045,.13,onda+borda*.05)*${d.folhas.toFixed(2)});` : ''} gm=mix(gm,${vec(d.orla || [.23, .17, .06])}*(.5+g1.g*4.),smoothstep(.12,.5,mk.r+borda*.2)*.55);
-        float largo=sin(vUv.x*.13+sin(vUv.y*.09)*2.)*sin(vUv.y*.11+sin(vUv.x*.08+1.)*2.); gm*=mix(vec3(.84,.94,.9),vec3(1.2,1.08,.84),largo*.5+.5); te*=1.+.16*largo+(onda-.2)*.35;
-        ${d.nevasca ? 'gm=vec3(.86,.9,.96)*(.5+onda*1.5);' : ''}${d.areia ? 'float rug=sin(vUv.y*5.2+vUv.x*1.4+sin(vUv.x*.55+vUv.y*.2)*1.7+sin(vUv.x*1.7)*.5); gm=mix(vec3(.7,.43,.18)*(.72+onda*.9)*(1.+.1*rug),gm,smoothstep(2.3,1.,grama+borda*.6)*.9);' : ''} float duro=smoothstep(.3,.62,vColor.r+borda*.3); vec2 pe=vec2((vUv.x+vUv.y)*.7,vColor.b*30.); float veio=texture2D(map,pe*vec2(.035,.11)).g, fina=texture2D(map,pe*vec2(.16,.3)).g; vec3 ro=mix(vec3(.065,.06,.06),vec3(.2,.17,.14),smoothstep(.24,.36,veio+.12*sin(vColor.b*42.+vUv.x*.35)))*(.2+fina*2.6)*(.7+onda*1.2);${d.coberto ? ' ro*=vec3(.8,.74,1.2);' : ''}${d.nevasca ? ' ro*=vec3(.8,1.05,1.75);' : ''}${d.areia ? ' ro*=vec3(3.1,2.,1.15);' : ''} gm=mix(gm,ro,duro); gm=mix(gm,vec3(.86,.9,.96)${d.nevasca ? '*(.5+onda*1.5)' : ''},smoothstep(.35,.65,vColor.g+borda*.25));
+        ${perto ? `float largo=${LARGO('vUv')};` : 'float largo=vLargo;'} gm*=mix(vec3(.84,.94,.9),vec3(1.2,1.08,.84),largo*.5+.5); te*=1.+.16*largo+(onda-.2)*.35;
+        ${d.nevasca ? 'gm=vec3(.86,.9,.96)*(.5+onda*1.5);' : ''}${d.areia ? 'float rug=sin(vUv.y*5.2+vUv.x*1.4+sin(vUv.x*.55+vUv.y*.2)*1.7+sin(vUv.x*1.7)*.5); gm=mix(vec3(.7,.43,.18)*(.72+onda*.9)*(1.+.1*rug),gm,smoothstep(2.3,1.,grama+borda*.6)*.9);' : ''} float duro=smoothstep(.3,.62,vColor.r+borda*.3); vec2 pe=vec2((vUv.x+vUv.y)*.7,vColor.b*30.); ${perto ? '' : 'if(duro>0.){ '}float veio=texture2D(map,pe*vec2(.035,.11)).g, fina=texture2D(map,pe*vec2(.16,.3)).g; vec3 ro=mix(vec3(.065,.06,.06),vec3(.2,.17,.14),smoothstep(.24,.36,veio+.12*sin(vColor.b*42.+vUv.x*.35)))*(.2+fina*2.6)*(.7+onda*1.2);${d.coberto ? ' ro*=vec3(.8,.74,1.2);' : ''}${d.nevasca ? ' ro*=vec3(.8,1.05,1.75);' : ''}${d.areia ? ' ro*=vec3(3.1,2.,1.15);' : ''} gm=mix(gm,ro,duro);${perto ? '' : ' }'} gm=mix(gm,vec3(.86,.9,.96)${d.nevasca ? '*(.5+onda*1.5)' : ''},smoothstep(.35,.65,vColor.g+borda*.25));
         ${d.piso ? 'misto*=1.-duro;' : ''}
-        diffuseColor.rgb*=mix(gm,te*${d.terra ? vec(d.terra) + '*' : ''}(.95+onda*.7),misto)*(1.-.5*mk.g)*(.5+.5*smoothstep(0.,.3,grama))${d.coberto ? '' : '*nuvem(vUv)'};${d.piso ? ' misto*=1.-.9*smoothstep(.36,.62,ps.r+borda*.3);' : ''}`);
+        diffuseColor.rgb*=mix(gm,te*${d.terra ? vec(d.terra) + '*' : ''}(.95+onda*.7),misto)*(1.-.5*mk.g)*(.5+.5*smoothstep(0.,.3,grama))${d.coberto ? '' : perto ? '*nuvem(vUv)' : '*(1.-.3*smoothstep(.35,1.35,vNuvem))'};${d.piso ? ' misto*=1.-.9*smoothstep(.36,.62,ps.r+borda*.3);' : ''}`);
+      if (!perto) {
+        s.fragmentShader = 'varying float vNuvem,vLargo;\n' + s.fragmentShader;
+        s.vertexShader = 'uniform float uTempo; varying float vNuvem,vLargo;\n' + s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+        vec2 pn=vUv+vec2(.6,.25)*uTempo; vNuvem=sin(pn.x*.1+sin(pn.y*.07)*1.6)+sin(pn.y*.12+sin(pn.x*.06+1.3)*1.7)+.4*sin((pn.x+pn.y)*.31+2.); vLargo=${LARGO('vUv')};`);
+      }
       if (perto) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', T.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vUv \)/g, 'texture2D( normalMap, vUv*.27 )').replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*max(misto,duro);'));
     };
     M.onBeforeCompile = pintura(true); M.customProgramCacheKey = () => 'chaoRegiao'; const leve = O.barato(M); leve.onBeforeCompile = pintura(false); leve.customProgramCacheKey = () => 'chaoRegiaoLeve';
