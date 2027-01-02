@@ -739,3 +739,4 @@ def assar(P, N, F, UV, lado, pts, nor, cor, lados=.02):
 if __name__ == '__main__':
     (arma if sys.argv[2] in ARMAS else monstro if sys.argv[2].startswith('mob_') else main)(sys.argv[1], sys.argv[2], *map(int, sys.argv[3:5]), *sys.argv[5:6])
     n = f'modelos/{sys.argv[2]}'; d = json.load(open(n + '.json')); d['pintura'] = hashlib.md5(open(n + '.webp', 'rb').read()).hexdigest()[:8]; json.dump(d, open(n + '.json', 'w'))  # o jogo baixa a pintura de novo quando ela muda
+    if sys.argv[2].startswith('mob_'): import olhos; olhos.aplicar(sys.argv[2])

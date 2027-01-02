@@ -263,7 +263,7 @@
     if (d.fogo.length) { const c = brilho(0xff7a22, 5); c.position.copy(d.fogo[0]); c.position.y = 1; c.material.opacity = .35; g.add(c); }
     for (const [id, x, z, rota] of d.gente) { ator(sprites[id], x, z, { id: NOMES[id] ? id : undefined, pose: true, braco: id === 'thorek' && [sprites.thorek_braco, -.291, .445], alt: 2.2, piso: ['thorek', 'barda'].includes(id) || !NOMES[id] ? 0 : .42, lugar: k, rota, // quem atende no balcão fica num degrau
       aceno: ACENO[id] }); if (!rota) d.redondos.push([x, z, .3]); }
-    if (leve) baratear(g, true); if (!d.luzes || d.luzes.length < 3) console.error('Sala com menos de 3 luzes: ' + k);
+    if (simples()) baratear(g); if (!d.luzes || d.luzes.length < 3) console.error('Sala com menos de 3 luzes: ' + k);
   }
   function ir(para) {
     if (viajando || para === lugar) return; viajando = true; el('veu').classList.add('fechado');
@@ -372,10 +372,10 @@
   // Monstros que já têm modelo (modelos/mob_<id>): o desenho do Phaser vale até o modelo chegar, e continua valendo se ele falhar.
   const MOBS_3D = ['pequeno_slime', 'slime_verde', 'slime_terra', 'slime_escuridao', 'goblin_batedor', 'slime_azul', 'slime_brilhante', 'slime_venenoso', 'slime_eletrico', 'slime_magma', 'rei_slime'], BRILHO = { slime_terra: .08, slime_azul: .2, slime_eletrico: .2, slime_venenoso: .28, slime_magma: .12, slime_brilhante: .2, rei_slime: .15 }, PORTE = { rei_slime: 1.7 }, TRACO = { slime_eletrico: 'faisca', slime_magma: 'brasa', slime_venenoso: 'bolha', slime_brilhante: 'cintila' }, ARMA_MOB = { goblin_batedor: 'faca_goblin' }, modelosMob = {}, morrendo = new Set(), agora = () => performance.now() / 1000;
   const mobDe = nome => /^ss_mob_/.test(nome || '') && MOBS_3D.find(id => nome.endsWith('_' + id));
-  function pedirMob(id) { const p = modelosMob[id] = modelosMob[id] || { m: null }; if (!p.pedido) p.pedido = Promise.all([window.Esqueleto.carregar('mob_' + id), ARMA_MOB[id] && window.Esqueleto.carregar(ARMA_MOB[id])]).then(([m, arma]) => { if (TRACO[id]) m.traco = TRACO[id]; if (arma) m.arma = { ...arma, material: pintura3d(arma) }; if (m.ossos) { m.geo.computeBoundingSphere(); m.geo.boundingSphere.radius *= 1.4; } p.m = m; }).catch(e => { console.error(e); }); return p; }
+  function pedirMob(id) { const p = modelosMob[id] = modelosMob[id] || { m: null }; if (!p.pedido) p.pedido = Promise.all([window.Esqueleto.carregar('mob_' + id), ARMA_MOB[id] && window.Esqueleto.carregar(ARMA_MOB[id])]).then(([m, arma]) => { m.id = id; if (TRACO[id]) m.traco = TRACO[id]; if (arma) m.arma = { ...arma, material: pintura3d(arma) }; if (m.ossos) { m.geo.computeBoundingSphere(); m.geo.boundingSphere.radius *= 1.4; } p.m = m; }).catch(e => { console.error(e); }); return p; }
   // o traço de cada slime: um punhado de pontos que sai da pele, num desenho só por monstro, calculado na placa de vídeo
   const TRACOS = { // quantos, tamanho, soma luz?, movimento (p = ponto na pele, k = vida de 0 a 1, a = força), desenho (q de -1 a 1)
-    faisca: [9, .34, true, 'float n=floor(t*5.+s.x*9.); k=fract(t*5.+s.x*9.); p*=1.06+.1*fract(n*.37+s.y); a=step(.62,fract(sin(n*12.9+s.y*78.)*43758.5))*(1.-k*.7); giro=n*2.1+s.y*6.;', 'float z=abs(q.x-(abs(fract(q.y*1.5+.25)-.5)*1.1-.28)); c=mix(vec3(1.,.78,.12),vec3(1.,1.,.85),smoothstep(.16,.03,z)); f=smoothstep(.24,.05,z)*smoothstep(1.,.7,abs(q.y));'],
+    faisca: [9, .28, true, 'float n=floor(t*5.+s.x*9.); k=fract(t*5.+s.x*9.); p*=1.06+.1*fract(n*.37+s.y); a=step(.62,fract(sin(n*12.9+s.y*78.)*43758.5))*(1.-k*.7); giro=n*2.1+s.y*6.;', 'float z=abs(q.x-(abs(fract(q.y*1.5+.25)-.5)*1.1-.28)); c=mix(vec3(1.,.78,.12),vec3(1.,1.,.85),smoothstep(.16,.03,z)); f=smoothstep(.24,.05,z)*smoothstep(1.,.7,abs(q.y));'],
     brasa: [12, .13, true, 'k=fract(t*(.35+s.y*.25)+s.x); p+=vec3(sin(t*2.+s.x*30.)*.09,k*.75,cos(t*1.7+s.y*30.)*.09); a=smoothstep(0.,.12,k)*(1.-k); giro=0.;', 'float d=length(q); c=mix(vec3(1.,.3,.04),vec3(1.,.85,.4),smoothstep(.5,.0,d)); f=smoothstep(1.,.1,d);'],
     bolha: [9, .2, false, 'k=fract(t*(.28+s.y*.2)+s.x); p+=vec3(sin(t*1.6+s.x*30.)*.06,k*.55,cos(t*1.3+s.y*30.)*.06); a=smoothstep(0.,.1,k)*smoothstep(1.,.93,k); giro=0.;', 'float d=length(q); c=mix(vec3(.45,.85,.12),vec3(.93,1.,.7),smoothstep(.34,.1,length(q-vec2(-.34,-.36)))); f=smoothstep(1.,.88,d)*max(.42,max(smoothstep(.6,.9,d),smoothstep(.34,.1,length(q-vec2(-.34,-.36)))));'],
     cintila: [8, .34, true, 'float n=floor(t*.55+s.x*7.); k=fract(t*.55+s.x*7.); p*=1.04; a=pow(sin(k*3.1416),3.); giro=0.;', 'float d=sqrt(abs(q.x))+sqrt(abs(q.y)); c=mix(vec3(1.,.86,.5),vec3(1.),smoothstep(.9,.4,d)); f=smoothstep(1.,.7,d)+.35*smoothstep(.6,.0,length(q));']
@@ -383,7 +383,8 @@
   function traco(modelo) {
     const tipo = modelo.traco, [quantos, tam, soma, anda, pinta] = TRACOS[tipo];
     if (!modelo.geoTraco) {
-      const pele = modelo.geo.attributes.position, p = [], s = []; for (let n = 0; n < 400 && p.length < quantos * 3; n++) { const i = Math.floor(rnd(0, pele.count)); if (pele.getY(i) < .25 || Math.hypot(pele.getX(i), pele.getZ(i)) < .15) continue; p.push(pele.getX(i), pele.getY(i), pele.getZ(i)); s.push(rnd(), rnd()); }
+      const pele = modelo.geo.attributes.position, p = [], s = []; for (let n = 0; n < 400 && p.length < quantos * 3; n++) { const i = Math.floor(rnd(0, pele.count)); if (pele.getY(i) < .25 || Math.hypot(pele.getX(i), pele.getZ(i)) < .15 || (pele.getZ(i) > .12 && Math.abs(pele.getX(i)) < .4 && pele.getY(i) < .7)) continue; // nada na frente do rosto
+        p.push(pele.getX(i), pele.getY(i), pele.getZ(i)); s.push(rnd(), rnd()); }
       const g = modelo.geoTraco = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('s', new T.Float32BufferAttribute(s, 2));
     }
     const mat = tintaTraco[tipo] = tintaTraco[tipo] || new T.ShaderMaterial({
@@ -396,18 +397,33 @@
   const escTraco = { value: 1 };
   // um pulo de gelatina: agacha, salta esticada, bate no chão e treme. t de 0 a 1 → [altura, quanto estica]
   const pulo = t => t < .25 ? [0, 1 - .2 * Math.sin(t / .25 * 1.57)] : t < .6 ? [Math.sin((t - .25) / .35 * Math.PI), .8 + .36 * Math.sin((t - .25) / .35 * Math.PI)] : [0, 1 - .26 * Math.exp(-(t - .6) * 9) * Math.cos((t - .6) * 34)];
+  // rosto do slime: a pálpebra é desenhada por cima do olho pintado. cara.x = quanto fechou (piscar), cara.y = 1 na cara de dor (> <)
+  const PALPEBRA = `uniform vec2 cara; uniform vec4 olhoA, olhoB; uniform vec3 peleA, peleB; varying vec3 vCara;
+    void palpebra( inout vec3 c, vec4 o, vec3 pele, float lado ) {
+      vec2 q = ( vCara.xy - o.xy ) / ( o.zw * 1.2 ); float d = length( q ), x = q.x * lado, cobre, linha; if ( d > 1. ) return;
+      if ( cara.y > .5 ) { cobre = 1.; linha = ( 1. - smoothstep( .09, .16, abs( abs( q.y ) - ( .55 - x ) * .5 ) ) ) * step( x, .62 ) * step( -.7, x ); }
+      else { float y = mix( 1.1, -.25 + .4 * q.x * q.x, cara.x ); linha = ( 1. - smoothstep( .07, .14, abs( q.y - y ) ) ) * step( abs( q.x ), .8 ); cobre = max( cara.x > .9 ? 1. : smoothstep( -.05, .05, q.y - y ), linha ); }
+      c = mix( c, mix( pele, pele * vec3( .1, .1, .16 ), linha ), cobre * ( 1. - smoothstep( .93, 1., d ) ) );
+    }
+    `;
   function gelatina(modelo, brilho = .5) {
-    const material = pintura3d(modelo), pintar = material.onBeforeCompile, mola = { value: new T.Vector2() }; material.transparent = true;
+    const material = pintura3d(modelo), pintar = material.onBeforeCompile, mola = { value: new T.Vector2() }, cara = { value: new T.Vector2() }, olhos = modelo.olhos; material.transparent = true;
     material.onBeforeCompile = s => { pintar(s); s.uniforms.mola = mola; s.vertexShader = 'uniform vec2 mola;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xz += mola * position.y * position.y;');
       // gelatina: mais clara em cima e na beirada, com um ponto de luz do sol
       s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nvec3 paraCam = normalize( vViewPosition ), paraSol = normalize( ( viewMatrix * vec4( sol, 0. ) ).xyz ); float beira = pow( 1. - abs( dot( normal, paraCam ) ), 2.4 );\nreflectedLight.directDiffuse *= mix( .62, 1.22, dot( normal, ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) * .5 + .5 );\nreflectedLight.directDiffuse += ( reflectedLight.directDiffuse * 1.3 + diffuse * .05 ) * beira + diffuse * ' + brilho.toFixed(2) + ' * smoothstep( ' + (brilho < .5 ? '.93, 1.' : '.965, .99') + ', dot( normal, normalize( paraSol + paraCam ) ) );'); };
-    material.customProgramCacheKey = () => 'gelatina' + brilho;
+    const semRosto = material.onBeforeCompile; if (olhos) material.onBeforeCompile = s => {
+      semRosto(s); const [a, b] = olhos, pele = o => new T.Color(o[4], o[5], o[6]).convertSRGBToLinear(); Object.assign(s.uniforms, { cara, olhoA: { value: new T.Vector4(...a) }, olhoB: { value: new T.Vector4(...b) }, peleA: { value: pele(a) }, peleB: { value: pele(b) } });
+      s.vertexShader = 'varying vec3 vCara;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCara = position;');
+      s.fragmentShader = PALPEBRA + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif ( vCara.z > 0. && cara.x + cara.y > .01 ) { palpebra( diffuseColor.rgb, olhoA, peleA, 1. ); palpebra( diffuseColor.rgb, olhoB, peleB, -1. ); }');
+    };
+    let pisca = agora() + rnd(1, 5); const rosto = (t, dor) => { if (t > pisca + .2) pisca = t + (Math.random() < .2 ? .12 : rnd(2, 5)); cara.value.set(calmo || t < pisca ? 0 : Math.min(1, 1.6 * Math.sin((t - pisca) / .2 * Math.PI)), dor ? 1 : 0); };
+    material.customProgramCacheKey = () => 'gelatina' + brilho + !!olhos;
     const m = new T.Mesh(modelo.geo, material); m.name = 'monstro'; cena.add(m); const sai = modelo.traco && !calmo && traco(modelo); if (sai) m.add(sai); let olha = rnd(-.7, .7), gira = olha, ritmo = rnd(2.6, 4), t0 = agora() - rnd(0, 3), antes = agora(), base = [0, 0, 0, 1];
     const por = (y, estica, tam) => { const l = tam / Math.sqrt(estica); m.position.set(base[0], base[1] + y, base[2]); m.scale.set(l, tam * estica, l); m.rotation.set(-.12, gira, 0, 'YXZ'); };
     return {
-      m, material,
+      m, material, id: modelo.id,
       viver(x, y, z, tam) { // devolve a altura do pulo, para a sombra encolher
-        const t = agora(), dt = Math.min(.1, t - antes), dx = heroi.x - x, dz = heroi.z - z, longe = Math.hypot(dx, dz), perto = lugar === 'cidade' && longe < 5; antes = t; base = [x, y, z, tam]; if (sai) sai.visible = longe < (leve ? 7 : 12);
+        const t = agora(), dt = Math.min(.1, t - antes), dx = heroi.x - x, dz = heroi.z - z, longe = Math.hypot(dx, dz), perto = lugar === 'cidade' && longe < 5; antes = t; base = [x, y, z, tam]; if (sai) sai.visible = longe < (leve ? 7 : 12); rosto(t, false);
         if (t - t0 > ritmo) { t0 = t; ritmo = perto ? rnd(1, 1.5) : rnd(2.4, 4.6); if (!perto) olha = rnd(-.9, .9); }
         const d = (perto ? Math.atan2(dx, dz) : olha) - giro, r = giro + Math.max(-.75, Math.min(.75, Math.atan2(Math.sin(d), Math.cos(d)))) - gira; // nunca dá as costas para a câmera: o rosto é a graça dele
          gira += Math.atan2(Math.sin(r), Math.cos(r)) * Math.min(1, dt * 6);
@@ -416,11 +432,11 @@
         por(alto * tam * .42, estica, tam); return alto;
       },
       posar(x, y, z, tam, ang, p, dt) { // na luta, quem manda na pose é luta.js
-        const t = agora(), d = ang - gira; antes = t; base = [x, y, z, tam]; olha = ang; if (sai) sai.visible = true; gira += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10);
-        mola.value.set(calmo ? 0 : .06 * Math.sin(t * 3), 0); por(p.alto, p.acao || calmo ? p.estica : 1 + .05 * Math.sin(t * 4), tam); m.rotation.x = -.12 + p.inclina;
+        const t = agora(), d = ang - gira; antes = t; base = [x, y, z, tam]; olha = ang; if (sai) sai.visible = true; rosto(t, p.dor > t); gira += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10);
+        mola.value.set(calmo ? 0 : .06 * Math.sin(t * 3), 0); por(p.alto, p.acao || calmo ? p.estica : 1 + .05 * Math.sin(t * 4), tam); m.rotation.x = -.12 + p.inclina; m.rotation.y += p.gira;
       },
       morrer() { // derrete no lugar
-        if (sai) m.remove(sai); const t1 = agora(); morrendo.add(function passo() {
+        if (sai) m.remove(sai); cara.value.set(0, 1); const t1 = agora(); morrendo.add(function passo() {
           const k = (agora() - t1) / (calmo ? .01 : .6); if (k >= 1) { cena.remove(m); material.dispose(); morrendo.delete(passo); return; }
           const e = 1 - k * k; m.position.set(base[0], base[1], base[2]); m.scale.set(base[3] * (1 + k * .7), base[3] * Math.max(.03, e), base[3] * (1 + k * .7)); material.opacity = Math.min(1, (1 - k) * 2);
         });
@@ -482,7 +498,7 @@
   // ---------- luta em grupo (Invasão): corpos próprios, soltos no fim ----------
   const sombraPe = () => { const pe = new T.Mesh(new T.PlaneGeometry(1, .62).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tBrilho, color: 0x05060c, transparent: true, opacity: .6, depthWrite: false })); cena.add(pe); return pe; };
   async function lutadorHeroi({ corpo, arma, roupas }) {
-    const c = ator3d(await modelo3d(corpo + '_leve').catch(() => modelo3d('aventureiro_leve')), 0, 0); atores.splice(atores.indexOf(c), 1); c.longe = true; if (leve) baratear(c.m, true); c.boneco.contorno.visible = !leve; armar(c, arma); trajar(c, roupas);
+    const c = ator3d(await modelo3d(corpo + '_leve').catch(() => modelo3d('aventureiro_leve')), 0, 0); atores.splice(atores.indexOf(c), 1); c.longe = true; if (simples()) baratear(c.m); c.boneco.contorno.visible = !leve; armar(c, arma); trajar(c, roupas);
     c.soltar = () => { cena.remove(c.m, c.pe); c.arma = null; trajar(c); c.boneco.soltar(); c.material.dispose(); (c.pinturaArma || []).forEach(p => p.dispose()); c.pe.geometry.dispose(); c.pe.material.dispose(); }; return c;
   }
   // monstro: corpo 3D quando já existe; senão o desenho de combate em pé, virado para a câmera
@@ -515,7 +531,7 @@
   const modelo3d = nome => modelos[nome] = modelos[nome] || window.Esqueleto.carregar(nome);
   function armar(c, nome) { // a arma equipada aparece na mão; sem modelo 3D ainda, a mão fica livre
     if (c.arma === nome) return; c.arma = nome; (c.pinturaArma || []).forEach(p => p.dispose()); c.pinturaArma = null; c.boneco.segurar(null); if (!nome) return;
-    modelo3d(nome).then(async m => [m, m.aljava && await modelo3d(m.aljava)]).then(([m, bolsa]) => { if (c.arma !== nome) return; c.pinturaArma = [m, bolsa].filter(Boolean).map(pintura3d); c.boneco.segurar({ ...m, material: c.pinturaArma[0], aljava: bolsa && { ...bolsa, material: c.pinturaArma[1] } }); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
+    modelo3d(nome).then(async m => [m, m.aljava && await modelo3d(m.aljava)]).then(([m, bolsa]) => { if (c.arma !== nome) return; c.pinturaArma = [m, bolsa].filter(Boolean).map(pintura3d); c.boneco.segurar({ ...m, material: c.pinturaArma[0], aljava: bolsa && { ...bolsa, material: c.pinturaArma[1] } }); if (simples()) baratear(c.m); }).catch(e => { console.error(e); });
   }
   function trajar(c, nomes = []) { // as peças de roupa equipadas aparecem no corpo; null = ainda carregando
     const t = c.traje = c.traje || {};
@@ -523,7 +539,7 @@
     for (const n of nomes) if (!(n in t)) { t[n] = null; modelo3d(n).then(m => { if (t[n] !== null) return; t[n] = pintura3d(m); c.boneco.vestir(n, { ...m, material: t[n], semContorno: c.longe && leve }); }).catch(e => { console.error(e); }); }
   }
   function corpo3d(nome, arma, roupas) {
-    if (nome && !(nome in corpos)) { corpos[nome] = null; modelo3d(nome).then(m => { const c = corpos[nome] = ator3d(m, heroi.x, heroi.z, { olha: heroi.olha }); atores.splice(atores.indexOf(c), 1); if (leve) baratear(c.m, true); }).catch(e => { console.error(e); }); }
+    if (nome && !(nome in corpos)) { corpos[nome] = null; modelo3d(nome).then(m => { const c = corpos[nome] = ator3d(m, heroi.x, heroi.z, { olha: heroi.olha }); atores.splice(atores.indexOf(c), 1); if (simples()) baratear(c.m); }).catch(e => { console.error(e); }); }
     for (const n in corpos) if (n !== nome && corpos[n]) corpos[n].m.visible = corpos[n].pe.visible = false;
     heroi.corpo = nome && corpos[nome] || null; if (heroi.corpo) { armar(heroi.corpo, arma); trajar(heroi.corpo, roupas); } return !!heroi.corpo;
   }
@@ -531,7 +547,7 @@
   // corpo 3D de outro jogador: anda para onde o servidor manda. por() devolve false enquanto o modelo não chegou
   function vizinho(nome) {
     let c = null, saiu = false, antes = agora(), andou = 0;
-    modelo3d(nome + '_leve').then(m => { if (saiu) return; c = ator3d(m, 0, 0, { x: null }); c.longe = true; atores.splice(atores.indexOf(c), 1); c.boneco.corpo.frustumCulled = true; if (leve) baratear(c.m, true); }).catch(e => { console.error(e); });
+    modelo3d(nome + '_leve').then(m => { if (saiu) return; c = ator3d(m, 0, 0, { x: null }); c.longe = true; atores.splice(atores.indexOf(c), 1); c.boneco.corpo.frustumCulled = true; if (simples()) baratear(c.m); }).catch(e => { console.error(e); });
     return {
       nome,
       por(x, z, arma, alfa, roupas) {
@@ -545,11 +561,16 @@
   }
 
   // ---------- qualidade ----------
-  const baratear = (g, l) => g.traverse(o => { if (!o.isMesh) return; if (o.name === 'capim') o.visible = !l; const m = o.material; if (Array.isArray(m)) { o.varios = m; if (l) o.material = O.barato(MAT.liso); } else if (!l && o.varios) o.material = o.varios; else if (l && m.isMeshStandardMaterial) o.material = O.barato(m); else if (!l && m.caro) o.material = m.caro; });
+  // celular no alto: mesma paisagem, grama e distância do PC, mas com os materiais e a sombra baratos (a placa dele paga por ponto de tela)
+  const simples = () => leve || toque;
+  const baratear = g => g.traverse(o => {
+    if (!o.isMesh) return; if (o.name === 'capim') o.visible = !leve; const puro = o.varios || o.material.caro || o.material;
+    if (Array.isArray(puro)) { o.varios = puro; o.material = leve ? O.barato(MAT.liso) : toque ? puro.map(m => O.barato(m)) : puro; } else o.material = simples() && puro.isMeshStandardMaterial ? O.barato(puro) : puro;
+  });
   function qualidade(l) {
     leve = l; sol.shadow.mapSize.setScalar(l ? 1024 : 2048); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; }
-    baratear(cena, l);
-    render.shadowMap.type = l ? T.BasicShadowMap : T.PCFSoftShadowMap; // no leve, uma leitura de sombra por ponto em vez de 17
+    baratear(cena);
+    render.shadowMap.type = simples() ? T.BasicShadowMap : T.PCFSoftShadowMap; // no leve, uma leitura de sombra por ponto em vez de 17
     cena.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     escala = l && fraca && lugar === 'cidade' ? .7 : 1; misturarLuz(1); acertarLuzes();
     medir();
@@ -561,7 +582,7 @@
     for (const o of miudezas) { const e = o.geometry.boundingSphere; o.visible = !leve || Math.hypot(e.center.x - ancora.x, e.center.z - ancora.y) - e.radius < LONGE; }
   }
   function medir() {
-    const w = innerWidth, h = innerHeight; render.setPixelRatio(Math.min(devicePixelRatio, leve ? (lutando ? 1.4 : 1) : toque ? 1.6 : 1.75) * escala); render.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    const w = innerWidth, h = innerHeight; render.setPixelRatio(Math.min(devicePixelRatio, leve ? (lutando ? 1.4 : 1) : toque ? 1.35 : 1.75) * escala); render.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
     escTraco.value = h * render.getPixelRatio() / (2 * Math.tan(cam.fov * Math.PI / 360)); sistemas.forEach(m => { m.uniforms.esc.value = escTraco.value; }); sombraNova = true;
   }
   addEventListener('resize', medir);
@@ -634,7 +655,7 @@
     else if (!la && (W.acoes || []).some(a => Math.hypot(heroi.x - a.x, heroi.z - a.z) < a.r && (acao = a.ac))) ;
     else if (CAPITAL && !la && Math.hypot(heroi.x + 46, heroi.z - 32.6) < 3) acao = { tipo: 'coliseu', texto: 'Entrar no Coliseu' };
     else if (la ? Math.hypot(heroi.x, heroi.z - 5) < 1.7 : porta) acao = la ? { tipo: 'sair', texto: 'Sair para a rua' } : { tipo: 'entrar', sala: porta, texto: 'Entrar: ' + SALAS[porta].placa };
-    quadros++; if (ms - marca > 1000) { fps = Math.round(quadros * 1000 / (ms - marca)); marca = ms; quadros = 0; if (ms - inicio > 2500) { baixos = fps < 25 ? baixos + 1 : 0; if (baixos > 1 && !leve && !escolheu) { qualidade(true); baixos = -2; } else if (baixos > 1 && leve && escala > .6) { escala -= .2; baixos = -1; medir(); } } }
+    quadros++; if (ms - marca > 1000) { fps = Math.round(quadros * 1000 / (ms - marca)); marca = ms; quadros = 0; if (ms - inicio > 2500) { baixos = fps < 25 ? baixos + 1 : 0; if (baixos > 1 && !leve && !escolheu) { qualidade(true); baixos = -2; } else if (baixos > 1 && (leve || escolheu) && escala > .6) { escala -= .2; baixos = -1; medir(); } } }
   }
   // quem morreu volta no altar da catedral (catedral.js); só a Capital tem uma
   const renasce = window.Catedral?.renascimento({ cena, heroi, tBrilho, calmo });

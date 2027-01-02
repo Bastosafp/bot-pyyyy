@@ -9,6 +9,8 @@
     pulo_na_cabeca: ['salto', 0x9fe8ff], gosma_pegajosa: ['cuspe', 0x6fdc3a], terremoto_local: ['tremor', 0xb98a55], drenar_vida: ['dreno', 0xa64dff], golpe_sujo: ['areia', 0xe2c07a],
     bola_de_fogo_menor: ['cuspe', 0xff7a2a], raio_congelante: ['cuspe', 0x7dd3fc], laminas_de_vento: ['cuspe', 0xd8f5ee], ferrao_toxico: ['cuspe', 0x86efac], toque_frio: ['dreno', 0x9fd4ff], esmagar: ['tremor', 0xb98a55]
   };
+  // ataque comum de cada monstro (id do modelo): só muda o jeito de encenar, o dano é o mesmo que o servidor mandou
+  const DELE = { pequeno_slime: ['pulinhos', 0x9fe8ff], slime_verde: ['chicote', 0x8fe85a], slime_terra: ['pedrada', 0xb98a55], slime_escuridao: ['sombra', 0xa64dff], slime_azul: ['onda', 0x5ab8ff], slime_brilhante: ['clarao', 0xfff0b0], slime_venenoso: ['veneno', 0x86d83a], slime_eletrico: ['raio', 0xffe14a], slime_magma: ['erupcao', 0xff7a2a], rei_slime: ['real', 0xffc933] };
   const LONGE = 2.5, ENCOSTA = 1.0, ANGULOS = [40, -40, 25, -25, 60, -60, 85, -85, 10, 120, -120, 150, -150, 180]; // graus em volta da pessoa, a partir da direção em que a câmera olha
   const lim = v => Math.min(1, Math.max(0, v)), suave = (k, a = 0, b = 1) => { k = lim((k - a) / (b - a)); return k * k * (3 - 2 * k); }, rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -29,16 +31,24 @@
       solto(s, dura, k => { s.position.lerpVectors(de, para, k); s.position.y += Math.sin(k * Math.PI) * arco; s.scale.setScalar(tam * (1 + .15 * Math.sin(k * 40))); if (!calmo && k - rastro > .12) { rastro = k; const r = luzinha(cor, soma, .7), x = s.position.clone(); solto(r, .3, q => { r.position.copy(x); r.scale.setScalar(tam * .7 * (1 - q)); r.material.opacity = .7 * (1 - q); }); } });
     }
     function anel(p, cor, raio, vida = .5) { const m = new T.Mesh(new T.RingGeometry(.78, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: tinta(cor), toneMapped: false, transparent: true, depthWrite: false, side: T.DoubleSide, fog: false })); solto(m, vida, k => { m.position.set(p.x, altura(p.x, p.z) + .09, p.z); m.scale.setScalar(.2 + raio * (1 - (1 - k) ** 2)); m.material.opacity = .8 * (1 - k); }); }
-    function pedras(p, n = 9) { for (let i = 0; i < (calmo ? 3 : n); i++) { const m = new T.Mesh(new T.IcosahedronGeometry(rnd(.07, .17)), new T.MeshLambertMaterial({ color: tinta([0xb07a42, 0x8f6236, 0xc99a5e][i % 3]), flatShading: true })), a = rnd(0, 6.283), r = rnd(.1, .75), h = rnd(1.8, 3.4), g = rnd(-8, 8), v = rnd(.55, .85); solto(m, v, k => { const q = k * v; m.position.set(p.x + Math.cos(a) * r * (1 + k), altura(p.x, p.z) + Math.max(.04, h * q - 4.6 * q * q), p.z + Math.sin(a) * r * (1 + k)); m.rotation.set(g * q, g * q * .7, 0); }); } }
+    function pedras(p, n = 9) { for (let i = 0; i < (calmo ? 3 : n); i++) { const m = new T.Mesh(new T.IcosahedronGeometry(rnd(.07, .17)), new T.MeshLambertMaterial({ color: tinta([0xb07a42, 0x8f6236, 0xc99a5e][i % 3]) })), a = rnd(0, 6.283), r = rnd(.1, .75), h = rnd(1.8, 3.4), g = rnd(-8, 8), v = rnd(.55, .85); solto(m, v, k => { const q = k * v; m.position.set(p.x + Math.cos(a) * r * (1 + k), altura(p.x, p.z) + Math.max(.04, h * q - 4.6 * q * q), p.z + Math.sin(a) * r * (1 + k)); m.rotation.set(g * q, g * q * .7, 0); }); } }
+    function raio(de, para, cor, vida = .26) { // faixa em zigue-zague virada para a câmera
+      const n = 9, p = [], ix = [], lado = para.clone().sub(de).cross(cam.position.clone().sub(de)).normalize(); for (let i = 0; i <= n; i++) { const c = de.clone().lerp(para, i / n), j = i && i < n ? rnd(-.22, .22) : 0; c.addScaledVector(lado, j); c.y += j * .4; for (const s of [-.045, .045]) { const q = c.clone().addScaledVector(lado, s); p.push(q.x, q.y, q.z); } if (i < n) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: tinta(cor), toneMapped: false, transparent: true, depthWrite: false, side: T.DoubleSide, fog: false })); m.frustumCulled = false; solto(m, vida, k => { m.material.opacity = (1 - k) * (calmo || Math.sin(k * 50) > -.4 ? 1 : .3); });
+    }
+    function rocha(de, para, dura) { const m = new T.Mesh(new T.IcosahedronGeometry(.24), new T.MeshLambertMaterial({ color: tinta(0x8f7a62) })); solto(m, dura, k => { m.position.lerpVectors(de, para, k); m.position.y += Math.sin(k * Math.PI) * .8; m.rotation.set(k * 9, k * 6, 0); }); }
+    // um de cada efeito fica guardado para sempre: sem isso a placa de vídeo esquece a receita quando o último some e a luta engasga no golpe seguinte
+    const quentes = new T.Group(); quentes.name = 'quentes'; quentes.scale.setScalar(1e-4); cena.add(quentes);
+    { const g = new T.PlaneGeometry(1, 1); quentes.add(luzinha(0xffffff, true), new T.Mesh(g, new T.MeshBasicMaterial({ toneMapped: false, transparent: true, depthWrite: false, side: T.DoubleSide, fog: false })), new T.Mesh(g, new T.MeshLambertMaterial())); quentes.children.forEach(o => { o.frustumCulled = false; }); let vezes = 0; quentes.children[2].onAfterRender = () => { if (++vezes > 2) quentes.visible = false; }; }
     const tremer = f => { if (!calmo) treme = Math.max(treme, f); };
 
     // ---------- lutadores: cada um tem um lugar fixo e faz uma ação por vez; no fim dela volta à guarda ----------
     const ponto = (a, h = .55) => new T.Vector3(a.x, altura(a.x, a.z) + a.alt * h, a.z);
-    const novo = (x, z, alt, raio = 0) => ({ x, z, alt, raio, casa: { x, z }, ida: 0, lado: 0, alto: 0, faz: 'guarda', estica: 1, inclina: 0, tomba: 0, branco: 0, acao: null, fim: false });
+    const novo = (x, z, alt, raio = 0) => ({ x, z, alt, raio, casa: { x, z }, ida: 0, lado: 0, alto: 0, faz: 'guarda', estica: 1, inclina: 0, gira: 0, dor: 0, tomba: 0, branco: 0, acao: null, fim: false });
     function agir(a, dura, fn, faz) { // a ação nova corta a anterior; fn recebe de 0 a 1
-      Object.assign(a, { lado: 0, alto: 0, estica: 1, inclina: 0, faz: faz || 'guarda', deNovo: true }); a.acao = { t0: agora(), dura, fn };
+      Object.assign(a, { lado: 0, alto: 0, estica: 1, inclina: 0, gira: 0, faz: faz || 'guarda', deNovo: true }); a.acao = { t0: agora(), dura, fn };
     }
-    const seguir = a => { const c = a.acao; if (!c) return; const k = lim((agora() - c.t0) / c.dura); c.fn(k); if (k >= 1 && a.acao === c) { a.acao = null; if (!a.fim) Object.assign(a, { ida: 0, lado: 0, alto: 0, estica: 1, inclina: 0, faz: 'guarda' }); } };
+    const seguir = a => { const c = a.acao; if (!c) return; const k = lim((agora() - c.t0) / c.dura); c.fn(k); if (k >= 1 && a.acao === c) { a.acao = null; if (!a.fim) Object.assign(a, { ida: 0, lado: 0, alto: 0, estica: 1, inclina: 0, gira: 0, faz: 'guarda' }); } };
     const vaiEVolta = (k, a, b, c, d) => suave(k, a, b) * (1 - suave(k, c, d));
 
     async function flechada(a, m, cor) { // sai do arco e voa até o monstro; habilidade deixa rastro da cor dela
@@ -60,7 +70,7 @@
 
     // golpe do monstro: ataque comum ou o golpe próprio dele. Também devolve o instante do acerto
     async function golpeDoMob(skill) {
-      const a = L.mob, h = L.heroi, dele = L, gente = L.corpo.gente, [jeito, cor] = GOLPES[skill] || ['comum', 0xffffff], vivo = () => L === dele;
+      const a = L.mob, h = L.heroi, dele = L, gente = L.corpo.gente, [jeito, cor] = GOLPES[skill] || DELE[L.corpo.id] || ['comum', 0xffffff], vivo = () => L === dele;
       if (jeito === 'salto') { // agacha, salta e cai na cabeça
         agir(a, 1.25, k => { const v = lim((k - .22) / .38); a.ida = 1.32 * suave(k, .22, .58) * (1 - suave(k, .72, 1)); a.alto = k < .6 ? (h.alt * .82 + .15) * Math.sin(lim((k - .22) / .24) * Math.PI * .5) - .15 * suave(k, .48, .6) : h.alt * .82 * (1 - suave(k, .62, .85)); a.estica = k < .22 ? 1 - .45 * suave(k, 0, .2) : k < .58 ? 1.3 : k < .72 ? .62 : 1; });
         await espera(1.25 * .6); if (vivo()) { estouro(ponto(h, .95), cor, 9, { forca: 1.8 }); tremer(.12); } return;
@@ -84,6 +94,48 @@
         for (let i = 0; i < (calmo ? 3 : 14); i++) { const s = luzinha(cor, false, .8), fim = para.clone().add(new T.Vector3(rnd(-.35, .35), rnd(-.3, .3), rnd(-.35, .35))), v = rnd(.24, .4), tam = rnd(.12, .4); solto(s, v, k => { s.position.lerpVectors(de, fim, k); s.position.y += Math.sin(k * Math.PI) * .25; s.scale.setScalar(tam * (.4 + k)); s.material.opacity = .85 * (1 - k * k); }); }
         await espera(.3); if (!vivo()) return; if (h.faz === 'guarda') agir(h, .4, () => {}, 'defender');
       }
+      if (jeito === 'pulinhos') { // dois pulinhos e uma cabeçada
+        agir(a, 1, k => { const s = lim((k - .1) / .5), q = s * 3 % 1; a.ida = suave(k, .1, .6) * (1 - suave(k, .7, 1)); a.alto = k > .1 && k < .6 ? Math.sin(q * Math.PI) * (.22 + .4 * s) : 0; a.estica = k < .1 ? .8 : k < .6 ? .88 + .34 * Math.sin(q * Math.PI) : 1 - .3 * vaiEVolta(k, .6, .65, .68, .85); a.inclina = .5 * vaiEVolta(k, .45, .6, .62, .8); });
+        await espera(.6); if (vivo()) { estouro(ponto(h, .6), cor, 7, { tam: .22, vida: .35 }); tremer(.05); } return;
+      }
+      if (jeito === 'chicote') { // joga o corpo para trás e desce como um chicote
+        agir(a, 1, k => { a.ida = .85 * vaiEVolta(k, .2, .46, .62, 1); a.inclina = -.65 * vaiEVolta(k, 0, .3, .36, .46) + .8 * vaiEVolta(k, .38, .5, .56, .85); a.estica = 1 + .35 * vaiEVolta(k, .1, .4, .5, .75); });
+        await espera(.5); if (vivo()) { estouro(ponto(h, .7), cor, 11, { soma: false, queda: 4, tam: .26, vida: .5 }); tremer(.08); } return;
+      }
+      if (jeito === 'pedrada') { // incha e arremessa uma pedra do corpo
+        agir(a, 1, k => { a.estica = 1 + .2 * vaiEVolta(k, 0, .28, .32, .42) - .22 * vaiEVolta(k, .34, .44, .5, .8); a.inclina = -.4 * vaiEVolta(k, 0, .28, .32, .42) + .5 * vaiEVolta(k, .34, .44, .55, .85); });
+        await espera(.38); if (!vivo()) return; rocha(ponto(a, 1), ponto(h, .6), .36); await espera(.36); if (vivo()) { pedras(h, 6); estouro(ponto(h, .6), 0xcbb08a, 6, { soma: false, tam: .4 }); tremer(.14); } return;
+      }
+      if (jeito === 'sombra') { // vira poça, escorrega até a pessoa e sobe debaixo dela
+        agir(a, 1.25, k => { a.estica = k < .5 ? 1 - .88 * suave(k, 0, .2) : k < .62 ? .12 + 1.38 * suave(k, .5, .6) : 1 + .5 * (1 - suave(k, .62, .85)); a.ida = .95 * suave(k, .18, .48) * (1 - suave(k, .72, 1)); }); anel(a, cor, 1.2, .5);
+        await espera(.72); if (vivo()) { estouro(ponto(h, .4), cor, 12, { queda: -1, tam: .34 }); anel(h, cor, 1.1); tremer(.1); } return;
+      }
+      if (jeito === 'onda') { // achata e vem deslizando feito onda
+        agir(a, 1, k => { a.estica = 1 - .38 * vaiEVolta(k, 0, .15, .38, .46) + .3 * vaiEVolta(k, .4, .5, .54, .75); a.ida = suave(k, .18, .46) * (1 - suave(k, .62, 1)); a.inclina = .45 * vaiEVolta(k, .2, .46, .5, .75); });
+        await espera(.46); if (vivo()) { estouro(ponto(h, .5), cor, 16, { soma: false, forca: 2.2, queda: 6, tam: .26, vida: .6, sobe: 1.2 }); anel(h, cor, 1.3); tremer(.08); } return;
+      }
+      if (jeito === 'clarao') { // gira, sobe e solta um clarão
+        agir(a, 1.1, k => { a.gira = calmo ? 0 : 12.566 * suave(k, .05, .6); a.alto = .55 * vaiEVolta(k, .05, .4, .6, .85); a.estica = 1 + .18 * vaiEVolta(k, .1, .4, .6, .8); });
+        await espera(.6); if (!vivo()) return; const s = luzinha(0xffffff, true), p = ponto(a, .9); solto(s, .4, k => { s.position.copy(p); s.scale.setScalar(.6 + 3.2 * k); s.material.opacity = (1 - k) * (calmo ? .35 : .8); }); bola(p, ponto(h, .6), cor, .14, { arco: 0, tam: .8 }); await espera(.14); if (vivo()) { estouro(ponto(h, .6), cor, 12, { queda: 1, tam: .3 }); anel(h, cor, 1.1); } return;
+      }
+      if (jeito === 'veneno') { // três cusparadas seguidas
+        agir(a, 1.15, k => { for (const q of [.26, .37, .48]) { const s = vaiEVolta(k, q - .07, q, q + .01, q + .06); a.inclina = q === .26 ? .4 * s : a.inclina + .4 * s; } a.estica = 1 + .18 * vaiEVolta(k, 0, .18, .46, .6) - .15 * vaiEVolta(k, .5, .58, .6, .85); });
+        for (let i = 0; i < 3; i++) setTimeout(() => { if (vivo()) { const q = ponto(h, .5 + .15 * i); q.x += (i - 1) * .2; bola(ponto(a, .55), q, cor, .28, { arco: .5 + .2 * i, tam: .5, soma: false }); } }, 280 + i * 120);
+        await espera(.82); if (vivo()) { estouro(ponto(h, .55), cor, 12, { soma: false, queda: 4, tam: .3, vida: .7 }); estouro(ponto(h, .1), 0xb8f06a, 5, { soma: false, queda: -1.2, forca: .7, tam: .2, vida: .9 }); anel(h, cor, .9, .7); } return;
+      }
+      if (jeito === 'raio') { // treme carregando e descarrega
+        agir(a, 1.05, k => { const s = vaiEVolta(k, 0, .4, .48, .55); a.lado = calmo ? 0 : .05 * s * Math.sin(k * 130); a.estica = 1 - .22 * s + .3 * vaiEVolta(k, .5, .56, .62, .85); });
+        for (let i = 1; i < 4; i++) setTimeout(() => { if (vivo()) estouro(ponto(a, .8), cor, 3, { forca: 1.2, queda: 0, tam: .2, vida: .25 }); }, i * 130);
+        await espera(.55); if (!vivo()) return; for (const c of [cor, 0xffffff]) raio(ponto(a, .8), ponto(h, .6), c); setTimeout(() => vivo() && raio(ponto(a, .8), ponto(h, .45), cor, .2), 90); estouro(ponto(h, .6), cor, 10, { forca: 2.2, queda: 1, tam: .24, vida: .35 }); tremer(.12); return;
+      }
+      if (jeito === 'erupcao') { // bate no chão e o fogo sobe embaixo da pessoa
+        agir(a, 1.1, k => { a.alto = k > .15 && k < .45 ? Math.sin((k - .15) / .3 * Math.PI) * .8 : 0; a.estica = k < .15 ? 1 - .3 * suave(k, 0, .14) : k < .43 ? 1.2 : 1 - .42 * vaiEVolta(k, .43, .48, .55, .85); });
+        await espera(.5); if (!vivo()) return; anel(a, cor, 2.6, .4); tremer(.1); await espera(.2); if (vivo()) { const p = ponto(h, .05); estouro(p, 0xff4a12, 12, { forca: 1, queda: -3, tam: .55, vida: .6, sobe: 2 }); estouro(p, 0xffc04a, 8, { forca: .6, queda: -4, tam: .35, vida: .5, sobe: 2.4 }); anel(h, cor, 1); tremer(.16); } return;
+      }
+      if (jeito === 'real') { // o Rei: salto alto, queda com o peso todo e onda no chão
+        agir(a, 1.35, k => { a.alto = k > .2 && k < .55 ? Math.sin((k - .2) / .35 * Math.PI) * 1.15 : 0; a.ida = suave(k, .22, .54) * (1 - suave(k, .7, 1)); a.estica = k < .2 ? 1 - .3 * suave(k, 0, .18) : k < .52 ? 1.16 : 1 - .36 * vaiEVolta(k, .52, .57, .64, .88); });
+        await espera(.74); if (vivo()) { anel(a, cor, 3.2, .6); setTimeout(() => vivo() && anel(a, 0xffffff, 2.4, .5), 90); estouro(ponto(h, .5), cor, 12, { forca: 2.2 }); pedras(h, 5); tremer(.32); } return;
+      }
       if (gente) { const dura = DURA.atacar * .92; agir(a, dura, k => { a.ida = vaiEVolta(k, 0, .34, .62, .95); }, 'atacar'); await espera(dura * .4); }
       else { agir(a, .85, k => { a.ida = suave(k, .18, .42) * (1 - suave(k, .5, .95)); a.alto = k > .18 && k < .46 ? Math.sin((k - .18) / .28 * Math.PI) * .55 : k > .5 ? .2 * Math.sin(lim((k - .5) / .4) * Math.PI) : 0; a.estica = k < .18 ? 1 - .3 * suave(k, 0, .16) : k < .4 ? 1.25 : 1 - .3 * vaiEVolta(k, .4, .46, .5, .7); }); await espera(.85 * .42); }
       if (vivo()) { estouro(ponto(h, .6), jeito === 'areia' ? cor : 0xffffff, 6, { tam: .2, vida: .35 }); tremer(.05); }
@@ -93,7 +145,7 @@
     const quem = e => L && (typeof e === 'object' ? e : e ? L.heroi : L.mob);
     function reagir(eHeroi, nome, forte) {
       const a = quem(eHeroi); if (!a || a.fim) return; const f = forte ? 1.6 : 1, corpo = L.grupo ? a.heroi || a.corpo.gente : eHeroi || L.corpo.gente;
-      if (nome === 'apanhar') { a.branco = agora() + .12; agir(a, corpo ? DURA.apanhar : .45, k => { const s = vaiEVolta(k, 0, .2, .3, 1); a.ida = -.14 * f * s; if (!corpo) { a.estica = 1 - .3 * f * Math.sin(k * 16) * (1 - k); a.inclina = -.35 * s; } }, corpo && 'apanhar'); if (forte) tremer(.2); }
+      if (nome === 'apanhar') { a.branco = agora() + .12; a.dor = agora() + (forte ? .75 : .5); agir(a, corpo ? DURA.apanhar : .45, k => { const s = vaiEVolta(k, 0, .2, .3, 1); a.ida = -.14 * f * s; if (!corpo) { a.estica = 1 - .3 * f * Math.sin(k * 16) * (1 - k); a.inclina = -.35 * s; } }, corpo && 'apanhar'); if (forte) tremer(.2); }
       if (nome === 'esquivar') agir(a, DURA.esquivar, k => { a.lado = .75 * L.fuga * vaiEVolta(k, 0, .3, .5, 1); if (!corpo) a.alto = .4 * Math.sin(lim(k * 1.6) * Math.PI); }, corpo && 'esquivar');
       if (nome === 'defender') { agir(a, DURA.defender, k => { if (!corpo) a.estica = 1 - .3 * vaiEVolta(k, 0, .2, .5, 1); }, corpo && 'defender'); estouro(ponto(a), 0x9fd8ff, 6, { forca: 1.4, tam: .24, vida: .35 }); }
     }
@@ -107,7 +159,7 @@
       const { corpo, pe, x, z, alt, larg } = f, hx = heroi.x, hz = heroi.z; let alvo = null, lado = 1;
       for (const g of ANGULOS) { const a = vira + Math.PI - g * Math.PI / 180, q = [hx + Math.sin(a) * LONGE, hz + Math.cos(a) * LONGE]; let ok = true; for (let d = .5; d <= LONGE + .4; d += .4) ok = ok && livre(hx + Math.sin(a) * d, hz + Math.cos(a) * d, .35); if (ok || !alvo) { alvo = q; lado = g > 0 ? 1 : -1; } if (ok) break; }
       L = { corpo, pe, larg, tam: alt, vira, fuga: lado, // para que lado se esquiva sem entrar na frente do outro
-        heroi: novo(hx, hz, 2.1), mob: novo(alvo[0], alvo[1], Math.max(.7, alt * (corpo.gente ? 1 : .85))), area: null }; if (Math.hypot(x - hx, z - hz) < 9) L.mob.agora = { x, z }; perto = 0; treme = 0; foto = {};
+        heroi: novo(hx, hz, 2.1), mob: novo(alvo[0], alvo[1], Math.max(.7, alt * (corpo.gente ? 1 : .85)), corpo.gente ? 0 : Math.max(0, alt * .73 - .95)), area: null }; if (Math.hypot(x - hx, z - hz) < 9) L.mob.agora = { x, z }; perto = 0; treme = 0; foto = {};
     }
     function fechar() { if (!L) return; L.alvo && cena.remove(L.alvo); L = null; perto = 0; }
 
