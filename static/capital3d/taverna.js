@@ -94,7 +94,7 @@
   function gato(x, z) { // dorme perto do fogo
     const g = (r, a, b, c, dx, dy, dz, cor) => por('liso', new T.SphereGeometry(r, 10, 7), TR(x + dx, dy, z + dz).multiply(new T.Matrix4().makeScale(a, b, c)), cor);
     g(.3, 1.35, .72, 1, 0, .2, 0, 0xc77f3c); g(.17, 1, .9, 1, .34, .2, .16, 0xd08a45); g(.08, 1, .7, 1, .42, .15, .29, 0xf0e0c8); for (const s of [0, .15]) por('liso', new T.ConeGeometry(.055, .12, 4), TR(x + .27 + s, .38, z + .15), 0xb06c30);
-    por('liso', new T.TorusGeometry(.32, .055, 5, 14, 2.6), TR(x, .1, z, 0, Math.PI / 2, .5), 0xb06c30); redondos.push([x, z, .35]);
+    por('liso', new T.TorusGeometry(.32, .055, 5, 14, 2.6), TR(x, .1, z, 0, Math.PI / 2, .5), 0xb06c30);
   }
 
   // e: { baixo, alto, viga, piso: 'pedra' ou cores de tábua, fundo: [x das janelas], lados: false }
@@ -135,19 +135,17 @@
     mesa(4.6, 2.4, ['pao', 'queijo', 'sopa']); cadeira(6, 2.4, -Math.PI / 2); cadeira(4.6, 3.8, Math.PI); cadeira(3.2, 2.2, Math.PI / 2);
     // quadro de avisos
     dentro(TR(-1.33, 2.15, -Z + .1), () => { caixa('tabua', 0, 0, 0, 1.2, 1, .08, 0x8a5c36); for (const s of [1, -1]) { caixa('madeira', 0, s * .53, .03, 1.35, .1, .12, VIGA); caixa('madeira', s * .63, 0, .03, .1, 1.1, .12, VIGA); } for (let i = 0; i < 6; i++) caixa('liso', -.38 + (i % 3) * .38, .22 - Math.floor(i / 3) * .45, .06, .26, .34, .01, 0xeadfc2, { rz: rnd(-.12, .12) }); });
-    C.barril(7.2, 4.6); C.barril(6.4, 4.8); C.barril(6.9, 4.7, 1); C.caixote(-7.2, 4.6, .8); C.caixote(-7.2, 4.6, .55, .8); gato(-5.2, -2.9);
+    C.barril(7.2, 4.6); C.barril(6.4, 4.8); C.barril(6.9, 4.7, 1); C.caixote(-7.2, 4.6, .8); C.caixote(-7.2, 4.6, .55, .8); gato(-5.2, -2.9); redondos.push([-5.2, -2.9, .35]);
     cilindro('pedra', 2, .3, 4.9, .34, .24, .6, 0xa65a3c, 12); folhagem(26, .6, v => v.set(2 + rnd(-.4, .4), rnd(.7, 1.6), 4.9 + rnd(-.35, .35)), [2, .7, 4.9, .9], [0x5f8a35, 0x4c7a2c]); redondos.push([2, 4.9, .35]);
   });
   // o quarto do jogador, em cima da taverna. CAMA é onde ele acorda (motor.js)
   const CAMA = { x: -2.3, z: -2.3, topo: .74, pe: [-.75, -1.6] };
   const quarto = () => sala({ tamanho: [4.4, 3.9], fundo: [.25], lados: false, trave: false, fechada: true, baixo: ['tabua', 0x9a6b42] }, () => {
     dentro(TR(0, 0, -Z), () => { for (const s of [1, -1]) viga(s * X, 2.9, 0, H + .2, .12, .2, VIGA); }); // caibros do telhado
-    // cama com a cabeceira na parede, colcha de retalhos dobrada no pé
+    // cama com a cabeceira na parede
     dentro(TR(CAMA.x, 0, CAMA.z), () => {
       for (const a of [1, -1]) { caixa('madeira', a * .92, .7, -1.42, .14, 1.4, .14, VIGA); bola('madeira', a * .92, 1.45, -1.42, .11, CLARA); caixa('madeira', a * .92, .4, 1.3, .14, .8, .14, VIGA); bola('madeira', a * .92, .85, 1.3, .1, CLARA); caixa('madeira', a * .92, .38, -.05, .1, .26, 2.6, CLARA); }
       caixa('tabua', 0, .92, -1.42, 1.75, .8, .08, CLARA); caixa('tabua', 0, .48, 1.3, 1.75, .42, .08, CLARA); caixa('pano', 0, .58, -.05, 1.74, .26, 2.62, 0xefe6d2);
-      por('pano', new T.SphereGeometry(.5, 14, 10).applyMatrix4(new T.Matrix4().makeScale(1.25, .26, .6)), TR(0, .78, -1), 0xfaf5e8);
-      const R = [0x3f6f8f, 0xa3423a, 0xd9ab4a, 0x4f7a4a, 0xe9dcc0]; for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) caixa('pano', -.72 + i * .36, .75, .72 + j * .36, .355, .1, .355, R[(i + j * 2) % 5]); for (const a of [1, -1]) caixa('pano', a * .91, .6, .9, .04, .36, .74, R[0]);
     }); solidos.push([CAMA.x - 1, -Z, CAMA.x + 1, -.85]);
     // o baú da família, no pé da cama
     dentro(TR(-2.3, 0, -.28), () => {
@@ -156,9 +154,9 @@
       caixa('metal', 0, .62, .44, .26, .3, .06, 0xf0cf78); caixa('liso', 0, .6, .475, .05, .11, .02, 0x2a1b10); for (const s of [1, -1]) caixa('madeira', s * .6, .05, 0, .2, .1, .84, VIGA);
     }); solidos.push([-3.1, -.72, -1.5, .16]);
     // criado-mudo com a vela, escrivaninha debaixo da janela
-    caixa('tabua', -3.85, .36, -3.45, .7, .72, .6, CLARA); caixa('metal', -3.85, .45, -3.13, .1, .05, .04, 0xd9ab4a); vela(-3.85, .72, -3.45); luzes.push(new T.Vector3(-3.5, 1.9, -2.6)); solidos.push([-4.4, -Z, -3.4, -3]);
+    caixa('tabua', -3.85, .36, -3.45, .7, .72, .6, CLARA); caixa('metal', -3.85, .45, -3.13, .1, .05, .04, 0xd9ab4a); luzes.push(new T.Vector3(-3.5, 1.9, -2.6)); solidos.push([-4.4, -Z, -3.4, -3]);
     caixa('madeira', .25, .84, -3.4, 1.5, .09, .8, CLARA); for (const a of [1, -1]) for (const b of [1, -1]) caixa('madeira', .25 + a * .65, .4, -3.4 + b * .3, .09, .8, .09, VIGA); solidos.push([-.5, -Z, 1, -2.95]);
-    caixa('liso', .05, .9, -3.35, .42, .015, .52, 0xf3e8cb, { ry: .15 }); for (let i = 0; i < 3; i++) caixa('liso', .72, .92 + i * .07, -3.5, .36, .065, .28, [0x7a2f2f, 0x2f4f7a, 0x3f6b45][i], { ry: i * .2 }); cilindro('metal', .4, .95, -3.6, .05, .06, .12, 0x23262b, 8); caixa('liso', .43, 1.1, -3.6, .02, .28, .05, 0xf7f2e4, { rz: -.3 }); vela(-.25, .88, -3.55);
+    caixa('liso', .05, .9, -3.35, .42, .015, .52, 0xf3e8cb, { ry: .15 }); for (let i = 0; i < 3; i++) caixa('liso', .72, .92 + i * .07, -3.5, .36, .065, .28, [0x7a2f2f, 0x2f4f7a, 0x3f6b45][i], { ry: i * .2 }); cilindro('metal', .4, .95, -3.6, .05, .06, .12, 0x23262b, 8); caixa('liso', .43, 1.1, -3.6, .02, .28, .05, 0xf7f2e4, { rz: -.3 });
     // a porta da escada, com a luz da taverna subindo
     dentro(TR(3.1, 0, -Z + .05), () => {
       caixa('liso', 0, 1.3, .01, 1.35, 2.6, .02, 0x1c110a); for (let i = 0; i < 4; i++) caixa('madeira', 0, .05 + i * .1, .05 + i * .004, 1.3, .02, .03, 0x6b4527); caixa('lanterna', 0, .3, .03, .9, .34, .01, 0xe08a3a);
@@ -169,11 +167,9 @@
     caixa('madeira', 1.65, 2.35, -Z + .12, .9, .12, .1, VIGA); for (const x of [1.4, 1.9]) bola('madeira', x, 2.3, -Z + .24, .06, CLARA);
     for (let i = 0; i < 4; i++) caixa('pano', 1.27 + i * .11, 1.72, -Z + .2 + (i % 2) * .04, .12, 1.15, .05, 0x2c4fae); por('metal', new T.SphereGeometry(.2, 14, 9, 0, 6.283, 0, 1.75), TR(1.9, 2.25, -Z + .3), 0xaeb6be); caixa('metal', 1.9, 2.18, -Z + .5, .05, .2, .04, 0xd9ab4a);
     dentro(TR(1.95, 1.45, -Z + .16, 0, 0, .2), () => { caixa('madeira', 0, 0, 0, .1, .9, .04, CLARA); caixa('madeira', 0, -.42, .01, .34, .08, .07, VIGA); caixa('madeira', 0, -.6, 0, .07, .3, .05, VIGA); });
-    // guarda-roupa, estante baixa, tapete e planta
+    // guarda-roupa. Manta, tapete, luzes, parede, canto e troféus são trocáveis: quarto.js
     caixa('tabua', 3.95, 1.1, .1, .8, 2.2, 1.5, 0x96643a); for (const s of [1, -1]) caixa('tabua', 3.53, 1.15, .1 + s * .36, .05, 1.9, .66, CLARA); for (const s of [1, -1]) bola('metal', 3.48, 1.1, .1 + s * .09, .05, 0xd9ab4a); caixa('madeira', 3.95, 2.25, .1, .95, .12, 1.65, VIGA); solidos.push([3.45, -.75, X, .95]);
-    cilindro('liso', .6, .015, .4, 1.35, 1.35, .03, 0x2f5f6b, 32); for (const [a, b, c] of [[1.06, 1.16, 0xd9ab4a], [.55, .72, 0xa3423a], [0, .3, 0xd9ab4a]]) por('liso', a ? new T.RingGeometry(a, b, 36) : new T.CircleGeometry(b, 24), TR(.6, .035, .4, 0, -Math.PI / 2), c);
-    cilindro('pedra', -3.85, .24, 3.2, .28, .2, .48, 0xa65a3c, 12); folhagem(18, .45, v => v.set(-3.85 + rnd(-.3, .3), rnd(.55, 1.15), 3.2 + rnd(-.25, .25)), [-3.85, .55, 3.2, .7], [0x5f8a35, 0x4c7a2c]); redondos.push([-3.85, 3.2, .3]);
     luzes.push(new T.Vector3(0, 2.8, 1.2));
   });
-  window.Interior = { quarto, CAMA, sala, vela, cadeira, lustre, caneca, prato, taverna, bater: (s, r) => { solidos.push(...s); if (r) redondos.push(...r); }, luz: (x, y, z) => luzes.push(new T.Vector3(x, y, z)), chama: (x, y, z) => fogo.push(mundo(x, y, z)), X, Z, H };
+  window.Interior = { quarto, CAMA, gato, sala, vela, cadeira, lustre, caneca, prato, taverna, bater: (s, r) => { solidos.push(...s); if (r) redondos.push(...r); }, luz: (x, y, z) => luzes.push(new T.Vector3(x, y, z)), chama: (x, y, z) => fogo.push(mundo(x, y, z)), X, Z, H };
 })();

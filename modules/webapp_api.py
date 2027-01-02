@@ -2739,9 +2739,8 @@ def _item_do_bau(chave, valor):
     }
 
 
-@webapp_bp.route('/api/presente-do-dia/<acao>', methods=['POST'])
-def api_presente_do_dia(acao):
-    from modules import login_diario
+def _responder_conta(executar, falha):
+    """Ações da conta: confere a sessão e o herói e chama executar(herói, conta, dados)."""
     from modules.portal_auth import PlayerSessionError, current_account, require_csrf, require_player_identity
     try:
         require_csrf()
@@ -2750,18 +2749,7 @@ def api_presente_do_dia(acao):
             return jsonify({"sucesso": False, "erro": "Dados inválidos."}), 400
         heroi = str(dados.get('user_id') or '')
         require_player_identity(heroi)
-        conta = current_account()['_id']
-        if acao == 'coletar':
-            login_diario.coletar(heroi, conta)
-        elif acao != 'ver':
-            return jsonify({"sucesso": False, "erro": "Ação desconhecida."}), 404
-        presente = login_diario.ver(conta)
-        moedas = (("gems", "gemas", "Gemas"), ("gold", "ouro", "de ouro"))
-        presente["premios"] = [
-            [{"moeda": imagem, "nome": nome, "qtd": premio[campo]} for campo, imagem, nome in moedas if campo in premio]
-            + [_item_do_bau(item, quantidade) for item, quantidade in premio.get("itens", {}).items()]
-            for premio in presente["premios"]]
-        return jsonify({"sucesso": True, "presente": presente})
+        return jsonify({"sucesso": True, **executar(heroi, current_account(), dados)})
     except PlayerSessionError as erro:
         return jsonify({"sucesso": False, "erro": str(erro)}), erro.status_code
     except market_manager.MarketError as erro:
@@ -2770,8 +2758,49 @@ def api_presente_do_dia(acao):
         return jsonify({"sucesso": False, "erro": str(erro)}), 403
     except Exception:
         from flask import current_app
-        current_app.logger.exception('Falha no presente do dia')
-        return jsonify({"sucesso": False, "erro": "O presente não abriu. Tente novamente."}), 500
+        current_app.logger.exception(falha)
+        return jsonify({"sucesso": False, "erro": f"{falha} Tente novamente."}), 500
+
+
+@webapp_bp.route('/api/quarto/<acao>', methods=['POST'])
+def api_quarto(acao):
+    from modules import quarto
+    from modules.player.stats import get_player_total_stats
+    from modules.portal_auth import character_owner_query, require_player_identity
+
+    def executar(heroi, conta, dados):
+        if acao == 'comprar':
+            quarto.comprar(heroi, conta['_id'], dados.get('tema'), dados.get('peca'), dados.get('preco'))
+        elif acao == 'usar':
+            quarto.usar(conta['_id'], dados.get('escolha'))
+        elif acao == 'descansar':
+            player = require_player_identity(heroi)
+            totais = _run_async(get_player_total_stats(player))
+            quarto.descansar(player, int(totais.get("max_hp", 100)), int(totais.get("max_mana", 50)))
+        elif acao != 'ver':
+            raise market_manager.MarketError("Ação desconhecida.")
+        herois = market_manager.users_col.find(character_owner_query(conta), {"torre": 1, "bestiario": 1})
+        return {"quarto": quarto.ver(require_player_identity(heroi), conta['_id'], herois)}
+    return _responder_conta(executar, 'O quarto não abriu.')
+
+
+@webapp_bp.route('/api/presente-do-dia/<acao>', methods=['POST'])
+def api_presente_do_dia(acao):
+    from modules import login_diario
+
+    def executar(heroi, conta, _dados):
+        if acao == 'coletar':
+            login_diario.coletar(heroi, conta['_id'])
+        elif acao != 'ver':
+            raise market_manager.MarketError("Ação desconhecida.")
+        presente = login_diario.ver(conta['_id'])
+        moedas = (("gems", "gemas", "Gemas"), ("gold", "ouro", "de ouro"))
+        presente["premios"] = [
+            [{"moeda": imagem, "nome": nome, "qtd": premio[campo]} for campo, imagem, nome in moedas if campo in premio]
+            + [_item_do_bau(item, quantidade) for item, quantidade in premio.get("itens", {}).items()]
+            for premio in presente["premios"]]
+        return {"presente": presente}
+    return _responder_conta(executar, 'O presente não abriu.')
 
 
 @webapp_bp.route('/api/bau/<acao>', methods=['POST'])
